@@ -697,7 +697,7 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     expect(empty.compareDocumentPosition(today.querySelector("[data-plan]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     const own = screen.getByRole("region", { name: "Свои миссии" });
-    expect(own.querySelector(".own-missions__count")?.textContent).toBe("0 из 20");
+    expect(own.querySelector(".own-missions__count")?.textContent).toBe("Новых: 0 из 20");
     expect(own.querySelector('[data-empty="own"] .lx-empty__line')?.textContent).toBe("Своих миссий пока нет.");
     fireEvent.click(screen.getByRole("button", { name: "Ресурсы" }));
     expect(document.querySelector('.lx-empty[data-empty="resources"] .lx-empty__line')?.textContent).toBe("Сферы заполнятся после первой миссии.");
@@ -717,7 +717,7 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     const own = within(view).getByRole("region", { name: "Свои миссии" });
     // Above the «Новая миссия» form.
     expect(own.compareDocumentPosition(within(view).getByRole("form", { name: "Новая миссия" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(own.querySelector(".own-missions__count")?.textContent).toBe("2 из 20");
+    expect(own.querySelector(".own-missions__count")?.textContent).toBe("Новых: 2 из 20");
     expect([...own.querySelectorAll("[data-mission]")].map((row) => row.getAttribute("data-mission"))).toEqual(["o1", "o2", "od1"]);
     expect(own.querySelector('[data-mission="od1"] .mission__trash')).toBeNull();
     expect(own.querySelector('[data-mission="od1"] .mission__meta')?.textContent).toBe("Дом · выполнена · +10 XP получено");
@@ -737,7 +737,7 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     fireEvent.click(yes);
     await waitFor(() => expect(own.querySelector('[data-mission="o2"]')).toBeNull());
     expect(api.calls.some((call) => call.method === "DELETE" && call.url === "/goals/o2")).toBe(true);
-    expect(own.querySelector(".own-missions__count")?.textContent).toBe("1 из 20");
+    expect(own.querySelector(".own-missions__count")?.textContent).toBe("Новых: 1 из 20");
   });
 
   it("«Свои миссии» lists only missions the player created: no template / catalog / seed missions, even done today", async () => {
@@ -753,6 +753,9 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     ];
     expect(ownBoard(goals).rows.map((row) => row.id)).toEqual(["o2", "o1r", "o1"]);
     expect(ownBoard(goals).count).toBe(1);
+    // P1 (S-3): the «Повторить завтра» copy is listed but not in the 20 limit.
+    expect(ownBoard(goals).repeats).toBe(1);
+    expect(ownBoard(goals).rows.map((row) => row.repeat)).toEqual([false, true, false]);
     server(goals);
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
@@ -760,7 +763,7 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     expect([...own.querySelectorAll("[data-mission]")].map((row) => row.getAttribute("data-mission"))).toEqual(["o2", "o1r", "o1"]);
     expect(own.textContent).not.toContain("Написать близкому человеку");
     expect(own.textContent).not.toContain("Утренняя прогулка");
-    expect(own.querySelector(".own-missions__count")?.textContent).toBe("1 из 20");
+    expect(own.querySelector(".own-missions__count")?.textContent).toBe("Новых: 1 из 20");
   });
 
   it("hint «Помощник» on an empty day: robot_hint_left, no tap marker; × hides it until the next player day", async () => {

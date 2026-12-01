@@ -61,12 +61,15 @@ export function MissionItem({
   actions,
   reducedMotion,
   variant = "list",
+  alsoIn,
 }: {
   row: MissionRow;
   goal: Goal;
   actions: MissionActions;
   reducedMotion: boolean;
   variant?: "list" | "own";
+  /** P1 (S-4): the same mission is also listed in this block above («Доступны» / «Завтра»). */
+  alsoIn?: string;
 }) {
   void reducedMotion;
   // cycle2 P-C3: an open copy for a later day («Повторить завтра») cannot be done before its day.
@@ -105,7 +108,7 @@ export function MissionItem({
       <div className="mission__body">
         <span className="mission__ttl">{row.title}</span>
         <span className="mission__meta">
-          {own ? row.placeName : rowWhere(row)} · <b className="mission__st">{status.toLowerCase()}</b>
+          {own ? row.placeName : rowWhere(row)}{own && row.repeat ? " · повтор" : null} · <b className="mission__st">{status.toLowerCase()}</b>
           {row.doneOn && !own ? ` · ${row.doneOn}` : null}
           {/* cycle2 P-C3: a copy for a later day promises no XP today; its day is shown instead (list rows: on the right). */}
           {waiting ? (own ? ` · с ${row.from}` : null) : (
@@ -115,6 +118,7 @@ export function MissionItem({
             </>
           )}
         </span>
+        {own && alsoIn ? <span className="mission__also" data-also={alsoIn}>также в «{alsoIn}»</span> : null}
         {row.reflection && !own ? <span className="mission__refl">{row.reflection}</span> : null}
         {locked && !own ? <span className="mission__refl">{locked}</span> : null}
         {deletable && confirming ? <DeleteMission row={row} goal={goal} actions={actions} confirming setConfirming={setConfirming} /> : null}
@@ -155,12 +159,12 @@ export function MissionItem({
   );
 }
 
-function List({ rows, goals, actions, reducedMotion, variant = "list" }: { rows: MissionRow[]; goals: readonly Goal[]; actions: MissionActions; reducedMotion: boolean; variant?: "list" | "own" }) {
+function List({ rows, goals, actions, reducedMotion, variant = "list", alsoIn }: { rows: MissionRow[]; goals: readonly Goal[]; actions: MissionActions; reducedMotion: boolean; variant?: "list" | "own"; alsoIn?: ReadonlyMap<string, string> }) {
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
   return (
     <ul className={variant === "own" ? "missions own-missions__list" : "missions"}>
       {rows.map((row) => (
-        <MissionItem key={row.id} row={row} goal={byId.get(row.id)!} actions={actions} reducedMotion={reducedMotion} variant={variant} />
+        <MissionItem key={row.id} row={row} goal={byId.get(row.id)!} actions={actions} reducedMotion={reducedMotion} variant={variant} alsoIn={alsoIn?.get(row.id)} />
       ))}
     </ul>
   );
@@ -247,12 +251,20 @@ export function MissionsView({
 
       {(place === null || place === ANYWHERE) && onTemplate ? <Placeless goals={goals} busy={actions.busy} onTemplate={onTemplate} /> : null}
 
-      <OwnMissions rows={own.rows} count={own.count} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+      <OwnMissions
+        rows={own.rows}
+        count={own.count}
+        repeats={own.repeats}
+        alsoIn={new Map([...board.open.map((row) => [row.id, "Доступны"] as const), ...board.later.map((row) => [row.id, "Завтра"] as const)])}
+        goals={goals}
+        actions={actions}
+        reducedMotion={reducedMotion}
+      />
 
-      <NewMission key={place ?? "all"} states={states} place={place === ANYWHERE ? null : place} busy={actions.busy} onCreate={onCreate} full={activeOwnCount(goals) >= ACTIVE_OWN_MISSIONS_MAX} />
+      <NewMission key={`new-${place ?? "all"}`} states={states} place={place === ANYWHERE ? null : place} busy={actions.busy} onCreate={onCreate} full={activeOwnCount(goals) >= ACTIVE_OWN_MISSIONS_MAX} />
 
       {board.done.length > 0 ? (
-        <DoneHistory key={place ?? "all"} rows={board.done} recent={board.doneRecent} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+        <DoneHistory key={`done-${place ?? "all"}`} rows={board.done} recent={board.doneRecent} goals={goals} actions={actions} reducedMotion={reducedMotion} />
       ) : null}
     </section>
   );
@@ -303,15 +315,16 @@ export function EmptyState({ kind, art, line, reducedMotion }: { kind?: string; 
  * «Свои миссии» (scene17), above the form: open own missions and today's finished ones, with the
  * «N из 20» counter (open ones, the same count as the 20 limit; never red) and «Удалить» on open rows.
  */
-function OwnMissions({ rows, count, goals, actions, reducedMotion }: { rows: MissionRow[]; count: number; goals: readonly Goal[]; actions: MissionActions; reducedMotion: boolean }) {
+function OwnMissions({ rows, count, repeats, alsoIn, goals, actions, reducedMotion }: { rows: MissionRow[]; count: number; repeats: number; alsoIn: ReadonlyMap<string, string>; goals: readonly Goal[]; actions: MissionActions; reducedMotion: boolean }) {
   return (
     <section className="own-missions" aria-labelledby="own-missions-title">
       <div className="own-missions__head">
         <h3 id="own-missions-title">Свои миссии</h3>
-        <span className="own-missions__count" data-own-count={count}>{count} из {ACTIVE_OWN_MISSIONS_MAX}</span>
+        <span className="own-missions__count" data-own-count={count}>Новых: {count} из {ACTIVE_OWN_MISSIONS_MAX}</span>
       </div>
+      {repeats > 0 ? <p className="own-missions__note" data-own-repeats={repeats}>Повторы на завтра в лимит не входят.</p> : null}
       {rows.length > 0 ? (
-        <List rows={rows} goals={goals} actions={actions} reducedMotion={reducedMotion} variant="own" />
+        <List rows={rows} goals={goals} actions={actions} reducedMotion={reducedMotion} variant="own" alsoIn={alsoIn} />
       ) : (
         <EmptyState kind="own" art="empty_own" line="Своих миссий пока нет." reducedMotion={reducedMotion} />
       )}

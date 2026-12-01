@@ -103,11 +103,14 @@ export interface AvatarStatus {
 
 export class ApiError extends Error {
   readonly status: number;
+  /** No answer from the game server itself: a network failure, or a 5xx without the server's own error (proxy). */
+  readonly unreachable: boolean;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, unreachable = false) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.unreachable = unreachable;
   }
 }
 
@@ -131,7 +134,16 @@ const KNOWN: Record<string, string> = {
   "only an open mission can be deleted": "Выполненную миссию удалить нельзя: она уже в истории",
 };
 
-export const NO_CONNECTION = "Нет связи с API. В другом терминале: npm run dev:api";
+/** An action failed because the server could not be reached (network or a 5xx from the proxy). */
+export const NO_CONNECTION = "Не удалось связаться с сервером. Изменения не сохранены — попробуй ещё раз.";
+
+/**
+ * The very first load failed because the server is down (network or any 5xx): the app shows the
+ * «Сервер игры не отвечает» screen instead of a header with zero XP and a fresh map.
+ */
+export function isServerDown(err: unknown): boolean {
+  return err instanceof ApiError && (err.unreachable || err.status >= 500);
+}
 
 export async function loadRoom(): Promise<RoomData> {
   const [player, goals, room] = await Promise.all([
@@ -257,7 +269,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   try {
     response = await fetch(path, { ...init, cache: "no-store" });
   } catch {
-    throw new ApiError(NO_CONNECTION, 0);
+    throw new ApiError(NO_CONNECTION, 0, true);
   }
   const text = await response.text();
   let payload: unknown = null;
@@ -269,7 +281,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     }
   }
   if (!response.ok) {
-    throw new ApiError(translate(readError(payload) ?? "Запрос не выполнен"), response.status);
+    const own = readError(payload);
+    // A 5xx without the server's own error is the dev proxy (or a gateway) saying the API is not there.
+    if (!own && response.status >= 500) throw new ApiError(NO_CONNECTION, response.status, true);
+    throw new ApiError(translate(own ?? "Запрос не выполнен"), response.status);
   }
   return payload as T;
 }
