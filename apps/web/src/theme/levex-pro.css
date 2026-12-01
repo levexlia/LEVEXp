@@ -130,8 +130,7 @@ html { font-feature-settings: "cv11", "ss01"; }
 /* the token uses var(--place), so it is re-declared on the dome itself, where --place is set (HomeMap) */
 .dome.is-current { --lx-glow-place-current: drop-shadow(0 0 10px color-mix(in srgb, var(--place) 55%, transparent)); filter: var(--lx-glow-place-current); }
 
-/* ---------- фокус: видимое кольцо вместо свечения */
-.lx-btn:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: 2px; }
+/* ---------- фокус: видимое кольцо вместо свечения — см. блок «Кольца фокуса» в конце файла */
 
 /* ---------- базовый текст */
 body { background: var(--lx-bg); color: var(--lx-text); }
@@ -315,7 +314,10 @@ h1, h2, h3 { letter-spacing: 0; }
 
 /* ---------- 390: фильтры мест — одна прокручиваемая строка */
 @media (max-width: 1023px) {
-  .place-filter { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * var(--lx-page-pad-m)); padding-right: var(--lx-page-pad-m); scrollbar-width: none; }
+  .place-filter { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * var(--lx-page-pad-m)); padding-right: var(--lx-page-pad-m); scrollbar-width: none;
+    /* focus PR: room for the 2px ring + 2px offset inside the scroll box (it clips both axes); the negative margins
+       keep the chips exactly where they were */
+    padding-block: var(--lx-ring-room); margin-block: calc(-1 * var(--lx-ring-room)); padding-left: var(--lx-ring-room); margin-left: calc(-1 * var(--lx-ring-room)); }
   .place-filter > * { flex: none; }
   /* карта на телефоне — 284px в ширину, как на макете (робот 64px не наезжает на «Учебный центр») */
   .map-frame { width: 284px; max-width: 100%; margin: 4px auto 0; }
@@ -577,4 +579,47 @@ html.has-sticky-top .map-column { isolation: isolate; }
 }
 @media (max-width: 599px) and (prefers-reduced-motion: reduce) {
   .top.top--sticky .screen-title { transition: none; }
+}
+
+/* ================= Кольца фокуса (focus PR) =================
+   One ring for the whole game: 2px, --lx-cyan-soft (#7ff3ff — 15:1 on --lx-bg, ≥ 3:1 on every dark fill below).
+   · Unclipped controls (quiet text buttons, «Добавить: …», filter chips, swatches): the outline ring --lx-ring.
+   · Cut-corner controls (clip-path clips outlines and outer shadows): the ring is drawn INSIDE the clip — the edge
+     layer is recoloured to the ring colour and the inner layer gets an inset ring (+1px dark line so it reads as a
+     ring against light content). No blur anywhere: these are rings, not glows; the primary button keeps its own
+     glow token unchanged, focus adds nothing to `filter`.
+   · Forced colours: backgrounds and shadows are replaced by the system, so the clip is removed and a Highlight
+     outline is used instead. */
+:root {
+  --lx-ring-color: var(--lx-cyan-soft);
+  --lx-ring-width: 2px;
+  --lx-ring: var(--lx-ring-width) solid var(--lx-ring-color);
+  --lx-ring-offset: 2px;
+  --lx-ring-room: 4px;
+  --lx-ring-inset: inset 0 0 0 var(--lx-ring-width) var(--lx-ring-color), inset 0 0 0 3px var(--lx-bg-deep);
+}
+
+/* shared outline ring (unclipped controls) */
+.lx-ring:focus-visible, .quiet:focus-visible, .link:focus-visible, .placeless__add:focus-visible, .filter-chip:focus-visible,
+.swatch:focus-visible { outline: var(--lx-ring); outline-offset: var(--lx-ring-offset); }
+/* a selected swatch keeps its white «selected» line, the ring goes around it */
+.swatch.on:focus-visible { outline-offset: 4px; }
+
+/* cut-corner buttons: .lx-btn (all variants, incl. the photo picker label) and «Отменить» / «Вернуть» */
+.lx-btn:focus-visible, .photo-pick__input:focus-visible + .photo-pick__btn,
+.lx-undo:focus-visible, .lx-undo-hit:focus-visible > .lx-undo { outline: none; background: var(--lx-ring-color); }
+.lx-btn:focus-visible > .lx-btn__in, .photo-pick__input:focus-visible + .photo-pick__btn > .lx-btn__in,
+.lx-undo:focus-visible > .lx-undo__in, .lx-undo-hit:focus-visible > .lx-undo > .lx-undo__in { box-shadow: var(--lx-ring-inset); color: #fff; }
+
+/* single-layer cut-corner controls with a border: week arrows, the custom checkbox */
+.lx-week__nav button:focus-visible, .lx-check input:focus-visible + .lx-check__box {
+  outline: none; border-color: var(--lx-ring-color); box-shadow: var(--lx-ring-inset); }
+.lx-week__nav button:focus-visible { color: #fff; }
+
+@media (forced-colors: active) {
+  .lx-btn, .lx-btn > .lx-btn__in, .lx-undo, .lx-undo > .lx-undo__in, .lx-week__nav button, .lx-check__box { clip-path: none; }
+  .lx-btn:focus-visible, .photo-pick__input:focus-visible + .photo-pick__btn, .lx-undo:focus-visible, .lx-undo-hit:focus-visible > .lx-undo,
+  .lx-week__nav button:focus-visible, .lx-check input:focus-visible + .lx-check__box,
+  .lx-ring:focus-visible, .quiet:focus-visible, .link:focus-visible, .placeless__add:focus-visible, .filter-chip:focus-visible, .swatch:focus-visible {
+    outline: 2px solid Highlight; outline-offset: 2px; }
 }

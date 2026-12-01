@@ -54,7 +54,6 @@
 .lx-undo:hover>.lx-undo__in,.lx-undo.is-hover>.lx-undo__in{background:linear-gradient(90deg,#1c2560,#10204a)}
 .lx-undo:active,.lx-undo.is-pressed{transform:translateY(1px);background:linear-gradient(90deg,var(--lx-violet,#b47bff),var(--lx-cyan,#22e1ff));filter:drop-shadow(0 0 10px rgba(34,225,255,.6));color:#fff}
 .lx-undo:active>.lx-undo__in,.lx-undo.is-pressed>.lx-undo__in{background:linear-gradient(90deg,rgba(180,123,255,.45),rgba(34,225,255,.35));text-shadow:0 0 6px #fff}
-.lx-undo:focus-visible{outline:2px solid var(--lx-cyan-soft,#7ff3ff);outline-offset:2px}
 .lx-undo:disabled,.lx-undo[aria-disabled="true"]{cursor:default;background:#2a3158;filter:none;transform:none;color:var(--lx-text-disabled,#646d94)}
 .lx-undo:disabled>.lx-undo__in,.lx-undo[aria-disabled="true"]>.lx-undo__in{background:repeating-linear-gradient(135deg,#070a1a 0 6px,#0b0f25 6px 12px);text-shadow:none}
 /* после отмены: строка приглушена, рядом «Вернуть» — тот же стиль */
