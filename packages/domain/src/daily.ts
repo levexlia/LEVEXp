@@ -22,10 +22,11 @@ export const SEED_TEMPLATES: ReadonlyArray<{ id: SeedTemplateId; title: string; 
 ];
 
 /**
- * Activity screen help of a built-in template («Начать»): an optional countdown or a short list
- * of steps. Steps live only on the screen; nothing the player ticks or types there is stored.
+ * Activity screen help of a built-in template («Начать»): an optional countdown, an optional stopwatch
+ * (counts up, no end) or a short list of steps. Steps live only on the screen; nothing the player ticks,
+ * types or times there is stored.
  */
-export type TemplateAid = { kind: "timer"; minutes: number } | { kind: "steps"; steps: readonly string[] };
+export type TemplateAid = { kind: "timer"; minutes: number } | { kind: "stopwatch" } | { kind: "steps"; steps: readonly string[] };
 
 /** Spheres with no place on the map yet: their missions live in the Миссии tab («Без места»). */
 export const PLACELESS_SPHERES = ["career", "finance", "relationships"] as const satisfies readonly LifeSphereId[];
@@ -41,8 +42,8 @@ export interface SphereTemplate {
 }
 
 /**
- * Placeless missions (package «sphere missions», 24.11.2026): 3 small realistic templates per
- * sphere, open from level 1, +10 XP under the same R-XP-5…10 rules as the seeds (a template
+ * Placeless missions (package «sphere missions», 24.11.2026): small realistic templates per sphere
+ * (Карьера 7 since P5 «Рабочий день», Финансы 3, Отношения 3), open from level 1, +10 XP under the same R-XP-5…10 rules as the seeds (a template
  * gives XP once a day, the day cap counts them, the own-mission cap does not).
  * Finance missions never ask for or store amounts: only the done mark and an optional note.
  */
@@ -53,6 +54,17 @@ export const SPHERE_TEMPLATES: readonly SphereTemplate[] = [
     aid: { kind: "steps", steps: ["Открыть блокнот или заметки", "Записать три дела на завтра", "Отметить самое важное"] },
   },
   { id: "career-learn", title: "Узнать одну новую вещь по работе или учёбе", sphere: "career", minutes: 15, aid: { kind: "timer", minutes: 15 } },
+  // P5 «Рабочий день» (01.12.2026): ordinary parts of a working day. Calm wording: no deadlines, no «продуктивность».
+  { id: "career-inbox", title: "Разобрать входящие — 15 минут", sphere: "career", minutes: 15, aid: { kind: "timer", minutes: 15 } },
+  {
+    id: "career-meeting", title: "Подготовиться к встрече", sphere: "career", minutes: 10,
+    aid: { kind: "steps", steps: ["Записать цель встречи", "Записать два вопроса", "Отметить, что нужно от меня"] },
+  },
+  { id: "career-finish", title: "Закончить один небольшой рабочий кусок", sphere: "career", minutes: 25, aid: { kind: "stopwatch" } },
+  {
+    id: "career-wrapup", title: "Подвести итог рабочего дня", sphere: "career", minutes: 5,
+    aid: { kind: "steps", steps: ["Записать, что получилось сделать", "Записать, что мешало", "Выбрать первое дело на завтра"] },
+  },
   {
     id: "finance-spend", title: "Записать траты за день", sphere: "finance", minutes: 5,
     aid: { kind: "steps", steps: ["Открыть свой блокнот или приложение банка", "Записать сегодняшние траты там, где удобно", "Посмотреть, что из этого было нужно"] },

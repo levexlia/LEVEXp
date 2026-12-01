@@ -101,4 +101,39 @@ describe("placeless sphere missions (API)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+describe("P5 «Рабочий день» through the API", () => {
+  beforeEach(() => {
+    now = new Date("2026-11-24T08:00:00.000Z");
+    setClockForTests(() => now);
+    openStore(null);
+    resetStore(true);
+  });
+  afterEach(() => {
+    setClockForTests(null);
+    openStore(null);
+  });
+
+  it("the 4 new work templates: +10 XP once a day each; the 5th award of the day is the last", async () => {
+    for (const templateId of ["career-inbox", "career-meeting", "career-finish", "career-wrapup"]) {
+      const id = (await post("/goals", { templateId })).json().id;
+      expect((await post(`/goals/${id}/complete`)).json()).toMatchObject({ awarded: true });
+      const again = (await post("/goals", { templateId })).json().id;
+      expect((await post(`/goals/${again}/complete`)).json()).toMatchObject({ awarded: false, reason: "template_already_awarded" });
+    }
+    expect(await xp()).toBe(40);
+    const fifth = (await post("/goals", { templateId: "career-focus" })).json().id;
+    expect((await post(`/goals/${fifth}/complete`)).json()).toMatchObject({ awarded: true });
+    const sixth = (await post("/goals", { templateId: "career-plan" })).json().id;
+    expect((await post(`/goals/${sixth}/complete`)).json()).toMatchObject({ awarded: false, reason: "daily_cap" });
+    expect(await xp()).toBe(50);
+  });
+
+  it("GET /spheres is unchanged: «Карьера» keeps its catalog name and place in the list (the label is only in the web client)", async () => {
+    const spheres = (await app().inject({ method: "GET", url: "/spheres" })).json() as Array<{ id: string; name: string }>;
+    expect(spheres.map((s) => s.id)).toEqual(["health", "mind", "career", "finance", "relationships", "creativity", "spirit", "community"]);
+    expect(spheres.find((s) => s.id === "career")?.name).toBe("Карьера");
+  });
+});
+
 });

@@ -387,9 +387,10 @@ describe("App: usefulness v1", () => {
     expect(document.querySelector('[data-sphere="finance"] .bars__hint')?.textContent).toBe("Растёт от миссий без места на карте, например «Записать траты за день». Добавить можно во вкладке «Миссии».");
   });
 
-  it("sphereRows: domain order, 0 for missing, the lock note disappears once the place is open", () => {
+  it("sphereRows: «Работа и карьера» first (P5), then the domain order, 0 for missing, the lock note disappears once the place is open", () => {
     const rows = sphereRows({ creativity: 15 }, 2);
-    expect(rows.map((row) => row.id)).toEqual(["health", "mind", "career", "finance", "relationships", "creativity", "spirit", "community"]);
+    expect(rows.map((row) => row.id)).toEqual(["career", "health", "mind", "finance", "relationships", "creativity", "spirit", "community"]);
+    expect(rows[0]!.name).toBe("Работа и карьера");
     expect(rows.find((row) => row.id === "creativity")).toMatchObject({ xp: 15, zero: false, hint: null });
     expect(rows.find((row) => row.id === "spirit")?.hint).toBe("Растёт от миссий в месте «Парк»: тишина, прогулка без телефона.");
     expect(sphereHint("community", 2)).toBe("Растёт от миссий в месте «Центр LEVEX»: помощь другим. Место откроется на уровне 4.");
@@ -414,11 +415,12 @@ describe("placeless sphere missions (Карьера, Финансы, Отнош�
     vi.unstubAllGlobals();
   });
 
-  it("each template brings its own aid: a timer or steps", () => {
+  it("each template brings its own aid: a timer, steps or (P5 «Закончить один небольшой рабочий кусок») a stopwatch", () => {
     expect(activityAid("25 минут над важной задачей", "career-focus")).toEqual({ kind: "timer", minutes: 25 });
     const steps = activityAid("Записать траты за день", "finance-spend");
     expect(steps.kind).toBe("steps");
-    for (const t of SPHERE_TEMPLATES) expect(activityAid(t.title, t.id).kind).not.toBe("stopwatch");
+    for (const t of SPHERE_TEMPLATES) expect(activityAid(t.title, t.id)).toEqual(t.aid);
+    expect(SPHERE_TEMPLATES.filter((t) => t.aid.kind === "stopwatch").map((t) => t.id)).toEqual(["career-finish"]);
   });
 
   it("placelessBoard: open today → «open», gave XP today → «noXp», otherwise «add»", () => {
@@ -428,20 +430,22 @@ describe("placeless sphere missions (Карьера, Финансы, Отнош�
       { id: "b", title: "Поблагодарить кого-то", sphere: "relationships", xpReward: 10, status: "done", templateId: "rel-thanks", completedAt: "2026-11-24T07:00:00.000Z", xpGranted: 10 },
     ];
     const board = placelessBoard(goals, now);
-    expect(board.map((group) => group.name)).toEqual(["Карьера", "Финансы", "Отношения"]);
+    expect(board.map((group) => group.name)).toEqual(["Работа и карьера", "Финансы", "Отношения"]);
     const state = (id: string) => board.flatMap((group) => group.rows).find((row) => row.template.id === id)!.state;
     expect(state("finance-sub")).toBe("open");
     expect(state("rel-thanks")).toBe("noXp");
     expect(state("career-focus")).toBe("add");
   });
 
-  it("Миссии tab at level 1: 9 placeless missions; adding one sends only the template id and shows its sphere", async () => {
+  it("Миссии tab at level 1: 13 placeless missions (7 work ones first); adding one sends only the template id and shows its sphere", async () => {
     const api = server([WALK, READ], { level: 1 });
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     const view = screen.getByRole("region", { name: "Миссии" });
     const block = within(view).getByRole("region", { name: "Без места на карте" });
-    expect(block.querySelectorAll("[data-template]")).toHaveLength(9);
+    expect(block.querySelectorAll("[data-template]")).toHaveLength(13);
+    expect(block.querySelector(".placeless__group")?.getAttribute("data-sphere")).toBe("career");
+    expect(block.querySelector(".placeless__name")?.textContent).toBe("Работа и карьера");
     fireEvent.click(within(block).getByRole("button", { name: "Добавить: Записать траты за день" }));
     await waitFor(() => expect(within(block).getByRole("button", { name: "Записать траты за день: уже в списке" })).toBeTruthy());
     const post = api.calls.find((call) => call.method === "POST" && call.url === "/goals")!;
@@ -473,6 +477,30 @@ describe("placeless sphere missions (Карьера, Финансы, Отнош�
     const complete = api.calls.find((call) => call.url === "/goals/f1/complete")!;
     expect(complete.body ?? {}).toEqual({});
     expect(api.goals[0]).toMatchObject({ status: "done", xpGranted: 10 });
+  });
+
+  it("P5: «Закончить один небольшой рабочий кусок» has «Начать» with an optional stopwatch; work shows as «Работа и карьера»", async () => {
+    const piece: Goal = { id: "w1", title: "Закончить один небольшой рабочий кусок", sphere: "career", xpReward: 10, status: "open", templateId: "career-finish" };
+    const api = server([piece]);
+    await renderApp();
+    const today = screen.getByRole("complementary", { name: "Сегодня" });
+    const row = today.querySelector('[data-mission="w1"]')!;
+    expect(row.querySelector(".mission__meta")?.textContent).toMatch(/^Работа и карьера · где угодно · доступна/);
+    fireEvent.click(within(today).getByRole("button", { name: "Начать: Закончить один небольшой рабочий кусок" }));
+    const sheet = screen.getByRole("dialog", { name: "Закончить один небольшой рабочий кусок" });
+    expect(sheet.getAttribute("data-activity") ?? sheet.querySelector("[data-activity]")?.getAttribute("data-activity")).toBe("stopwatch");
+    expect(sheet.textContent).toContain("Занятие · Работа и карьера");
+    expect(sheet.textContent).toContain("Секундомер необязателен: отметить можно в любой момент.");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(api.goals[0]).toMatchObject({ status: "done", xpGranted: 10 }));
+  });
+
+  it("P5: an own mission with no time in the title still has no «Начать» (only templates bring the stopwatch)", async () => {
+    const own: Goal = { id: "o1", title: "Позвонить в банк", sphere: "health", xpReward: 10, status: "open" };
+    server([own]);
+    await renderApp();
+    const today = screen.getByRole("complementary", { name: "Сегодня" });
+    expect(within(today).queryByRole("button", { name: "Начать: Позвонить в банк" })).toBeNull();
   });
 
   it("plan: new missions come from the spheres with the least XP, one per sphere, max 3", () => {

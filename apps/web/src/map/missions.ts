@@ -3,7 +3,6 @@ import {
   PLACELESS_SPHERES,
   SPHERE_TEMPLATES,
   builtInTemplate,
-  getLifeSphere,
   type PlacelessSphere,
   type SphereTemplate,
   REFLECTION_LABEL,
@@ -22,6 +21,7 @@ import {
   type MapNodeId,
   type MapNodeState,
 } from "@levex/domain";
+import { sphereLabel } from "./spheres";
 import type { Goal } from "../api";
 
 /**
@@ -84,9 +84,9 @@ export function missionRow(goal: Goal, today = playerDay(new Date()), ledger?: D
     id: goal.id,
     title: goal.title,
     place,
-    placeName: place ? placeName(place) : getLifeSphere(goal.sphere ?? "")?.name ?? placeName(null),
+    placeName: place ? placeName(place) : sphereLabel(goal.sphere) || placeName(null),
     sphere: goal.sphere ?? null,
-    sphereName: getLifeSphere(goal.sphere ?? "")?.name ?? "",
+    sphereName: sphereLabel(goal.sphere),
     xp: goal.xpReward,
     done: goal.status === "done",
     doneOn: goal.status === "done" ? ddmm(goal.completedAt) : null,
@@ -248,7 +248,7 @@ export function placelessBoard(goals: readonly Goal[], now = new Date()): Array<
   const open = new Set(goals.filter((goal) => goal.status === "open" && availableOn(goal, today)).map(templateKeyOf).filter(Boolean) as string[]);
   return PLACELESS_SPHERES.map((sphere) => ({
     sphere,
-    name: getLifeSphere(sphere)?.name ?? sphere,
+    name: sphereLabel(sphere) || sphere,
     rows: SPHERE_TEMPLATES.filter((template) => template.sphere === sphere).map((template) => ({
       template,
       state: open.has(template.id) ? "open" : templateNoXpReason(template.id, ledger) ? "noXp" : "add",

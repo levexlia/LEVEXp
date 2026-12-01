@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getLifeSphere } from "@levex/domain";
 import type { Goal } from "../api";
 import { placeForSphere, placeName } from "../map/missions";
+import { sphereLabel } from "../map/spheres";
 import { activityAid, clock } from "./activity";
 
 /**
@@ -67,7 +67,7 @@ export function ActivityScreen({
   const total = aid.kind === "timer" ? aid.minutes * 60 : 0;
   const left = Math.max(0, total - elapsed);
   const finishedTimer = aid.kind === "timer" && elapsed > 0 && left === 0;
-  const place = placeForSphere(goal.sphere) ? placeName(placeForSphere(goal.sphere)) : getLifeSphere(goal.sphere ?? "")?.name ?? placeName(null);
+  const place = placeForSphere(goal.sphere) ? placeName(placeForSphere(goal.sphere)) : sphereLabel(goal.sphere) || placeName(null);
   const ratio = aid.kind === "timer" ? Math.min(1, elapsed / total)
     : aid.kind === "pages" ? Math.min(1, pages / aid.pages)
     : aid.kind === "steps" ? ticked.size / aid.steps.length
