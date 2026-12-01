@@ -99,7 +99,7 @@
 :root { font-family: var(--lx-font-text); font-size: var(--lx-fs-body); line-height: var(--lx-lh-body); }
 html { font-feature-settings: "cv11", "ss01"; }
 *, *::before, *::after { font-family: var(--lx-font-text) !important; text-transform: none !important; }
-.brand strong, .screen-title, .lvl-hex b, .lxC-num { font-family: var(--lx-font-display) !important; }
+.brand strong, .top-brand strong, .screen-title, .lvl-hex b, .lxC-num { font-family: var(--lx-font-display) !important; }
 .num, .cnt, .activity__big, .today-sum b, .missions-sum b, .bars strong, .lx-chat__count { font-family: var(--lx-font-mono) !important; font-variant-numeric: tabular-nums; }
 
 /* ---------- капс: только ярлыки ≤ 2 слов */
@@ -261,7 +261,10 @@ h1, h2, h3 { letter-spacing: 0; }
 .lx-entry__meta { font: 400 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; }
 .lx-undo { font: 500 14px/1 var(--lx-font-text); letter-spacing: 0; }
 .lx-hint__meta { font-size: var(--lx-fs-caption); }
-.lx-hint__txt, .lx-empty__line, .stage-side .lx-empty__line { font-size: 14px; }
+.lx-empty__line, .stage-side .lx-empty__line { font-size: 14px; }
+/* Подсказка: ширина пузыря из HINT_WIDTH (scene17), Inter 13px. Самый длинный текст (own_cap) — 2 строки;
+   запас до 3 строк, чтобы текст не обрезался многоточием при другом шрифте/масштабе. */
+.lx-hint__txt { font-size: 13px; line-height: 1.4; letter-spacing: 0; -webkit-line-clamp: 3; line-clamp: 3; }
 .lx-hint__chat-in { font: 600 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: 0; }
 .lx-chat__ttl { font: 600 var(--lx-fs-h2) var(--lx-font-text); letter-spacing: 0; }
 .lx-chat__st { font-size: var(--lx-fs-caption); letter-spacing: 0; }
@@ -321,6 +324,21 @@ h1, h2, h3 { letter-spacing: 0; }
   .proof { width: min(240px, 100%); }
 }
 
+/* ---------- 960–1023px: таббар внизу, но логотип и заголовок экрана в шапке (как в main до P3) */
+.top-brand { display: none; }
+@media (min-width: 960px) and (max-width: 1023px) {
+  .top { flex-wrap: nowrap; gap: 12px; }
+  .top-brand { display: flex; align-items: center; gap: 8px; order: 0; flex: none; }
+  .top-brand .logo { width: 28px; height: 28px; }
+  .top-brand strong { font: 700 18px var(--lx-font-display); letter-spacing: .04em; color: var(--lx-text); }
+  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 8px; white-space: nowrap; }
+  .top .meters { display: contents; }
+  .top .cnt.streak { order: 1; }
+  .top .cnt.energy { order: 2; }
+  .top .xp-line { order: 3; width: 200px; flex: none; }
+  .top .lvl { order: 4; margin-left: 8px; }
+}
+
 /* ---------- ≥ 1024px: левая навигация 224px + шапка-строка + контент до 1056px в две колонки */
 @media (min-width: 1024px) {
   .app { max-width: none; margin: 0; padding: 0 0 2rem var(--lx-nav-w); }
@@ -333,6 +351,9 @@ h1, h2, h3 { letter-spacing: 0; }
   .top .xp-line { order: 3; width: 250px; flex: none; }
   .top .lvl { order: 4; margin-left: 24px; }
   .app > main { padding: 24px var(--lx-page-pad-d) 0; }
+  /* Экран ошибки первой загрузки: без левой навигации, значит и без отступа под неё */
+  .app.server-down-app { padding-left: 0; }
+  .app.server-down-app > main { max-width: none; }
 
   .dock { left: 0; top: 0; bottom: 0; transform: none; width: var(--lx-nav-w); height: auto; display: flex; flex-direction: column; gap: 4px;
     padding: 22px 14px; background: #050819; border-top: 0; border-right: 1px solid var(--lx-line); }
@@ -382,10 +403,19 @@ h1, h2, h3 { letter-spacing: 0; }
   .lx-sheet.sheet, .place-sheet { width: min(560px, 100%); }
   .lx-sheet { clip-path: polygon(var(--lx-chamfer-sheet) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet)), calc(100% - var(--lx-chamfer-sheet)) 100%, 0 100%, 0 var(--lx-chamfer-sheet)); padding: 1px; }
   .lx-sheet > .lx-sheet__in { clip-path: polygon(calc(var(--lx-chamfer-sheet) - 1px) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet) + 1px), calc(100% - var(--lx-chamfer-sheet) + 1px) 100%, 0 100%, 0 calc(var(--lx-chamfer-sheet) - 1px)); }
-  .lx-chat { left: calc(50% + var(--lx-nav-w) / 2); }
+  /* Чат — диалог по центру (не шторка снизу), с отступом под полем ввода */
+  .lx-chat { left: calc(50% + var(--lx-nav-w) / 2); top: 50%; bottom: auto; width: min(560px, calc(100vw - var(--lx-nav-w) - 48px));
+    padding: 1.5px; transform: translate(-50%, -50%); animation: lx-chat-in .2s ease-out;
+    clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); }
+  .lx-chat > .lx-chat__in { padding: 18px 22px 24px;
+    clip-path: polygon(25px 0, calc(100% - 25px) 0, 100% 25px, 100% calc(100% - 25px), calc(100% - 25px) 100%, 25px 100%, 0 calc(100% - 25px), 0 25px); }
+  .lx-chat__grab { display: none; }
   .toast-live { left: calc(50% + var(--lx-nav-w) / 2); top: 88px; }
 }
 
+@keyframes lx-chat-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .lx-chat { animation: none; }
   .lx-btn, .lx-chip, .lx-avatar { transition: none; animation: none; }
 }

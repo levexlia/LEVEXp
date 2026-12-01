@@ -56,7 +56,7 @@ describe("scene19 fonts", () => {
     const display = rules(css)
       .filter(([, body]) => /var\(--lx-font-display\)/.test(body))
       .flatMap(([selector]) => selector.split(",").map((part) => part.trim()));
-    const allowed = new Set([".brand strong", ".screen-title", ".lvl-hex b", ".lxC-num", ".dock .brand strong"]);
+    const allowed = new Set([".brand strong", ".top-brand strong", ".screen-title", ".lvl-hex b", ".lxC-num", ".dock .brand strong"]);
     for (const selector of display) expect(allowed.has(selector), selector).toBe(true);
     expect(display).toEqual(expect.arrayContaining([".brand strong", ".screen-title", ".lvl-hex b"]));
   });
@@ -91,6 +91,26 @@ describe("scene19 glow", () => {
   });
 });
 
+describe("assistant hint text is never cut", () => {
+  // jsdom has no layout, so scrollHeight/clientHeight cannot be measured here. This checks the clamp/size/width
+  // config; the real measurement (all hint texts, 390 and 1280, scrollHeight ≤ clientHeight) is the headless
+  // Chrome check in /workspace/levex_out/pro_p3/shots.cjs (hint step).
+  it("Inter 13px, room for 3 lines, own_cap bubble 256px; the longest text fits that capacity", async () => {
+    const { HINT_TEXT, HINT_WIDTH } = await import("../assistant/hints");
+    const hint = rules(css).filter(([selector]) => selector === ".lx-hint__txt").map(([, body]) => body).join(";");
+    const size = Number(/font-size: ([\d.]+)px/.exec(hint)?.[1]);
+    expect(size).toBeGreaterThanOrEqual(12.5);
+    expect(size).toBeLessThanOrEqual(13);
+    expect(Number(/-webkit-line-clamp: (\d+)/.exec(hint)?.[1])).toBeGreaterThanOrEqual(3);
+    expect(HINT_WIDTH.own_cap).toBeGreaterThanOrEqual(256);
+    // Capacity: text width = bubble − 2×12px padding − 2px frame; Inter averages ≤ 0.56em per Cyrillic char.
+    // Every text must need at most 2 of the 3 lines, so a wider fallback font still has a spare line.
+    const perLine = (width: number) => Math.floor((width - 26) / (size * 0.56));
+    expect(HINT_TEXT.ownCap.length).toBeLessThanOrEqual(2 * perLine(HINT_WIDTH.own_cap));
+    expect(Math.max(HINT_TEXT.emptyDayNew.length, HINT_TEXT.emptyDayRepeat.length)).toBeLessThanOrEqual(2 * perLine(HINT_WIDTH.empty_day));
+  });
+});
+
 describe("scene19 layout", () => {
   it("≥ 1024px: left navigation 224px, header in one row, map 392px + «Сегодня», two columns on Миссии and Профиль", () => {
     expect(css).toContain("--lx-nav-w: 224px;");
@@ -118,6 +138,21 @@ describe("scene19 layout", () => {
     expect(css).toMatch(/--lx-btn-h: 44px;/);
     expect(css).toMatch(/\.filter-chip[^{]*\{[^}]*min-height: 44px;/);
     expect(css).toMatch(/\.lx-week__nav button \{ width: 44px; min-width: 44px; height: 44px;/);
+  });
+
+  it("960–1023px: the tab bar stays at the bottom, the logo and the screen title are back in the header", () => {
+    expect(css).toMatch(/\.top-brand \{ display: none; \}/);
+    const mid = mediaBlock("min-width: 960px) and (max-width: 1023px");
+    expect(mid).toMatch(/\.top-brand \{ display: flex;/);
+    expect(mid).toMatch(/\.top \.screen-title, \.top \.screen-title\.is-map \{ position: static; width: auto; height: auto; overflow: visible; clip: auto;/);
+  });
+
+  it("≥ 1024px: the chat is a centred dialog with room under the input, not a bottom sheet", () => {
+    const desk = mediaBlock("min-width: 1024px");
+    expect(desk).toMatch(/\.lx-chat \{[^}]*top: 50%; bottom: auto;[^}]*transform: translate\(-50%, -50%\);/);
+    expect(desk).toMatch(/\.lx-chat > \.lx-chat__in \{ padding: 18px 22px 24px;/);
+    expect(desk).toMatch(/\.lx-chat__grab \{ display: none; \}/);
+    expect(mediaBlock("prefers-reduced-motion: reduce")).toMatch(/\.lx-chat \{ animation: none; \}/);
   });
 
   it("loaded last, after styles.css and the scene14–18 themes", () => {

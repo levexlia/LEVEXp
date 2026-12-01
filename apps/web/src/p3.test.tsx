@@ -93,6 +93,42 @@ async function loaded() {
   await waitFor(() => expect(document.querySelector(".lvl-hex b")?.textContent).toBe("02"));
 }
 
+describe("first load fails with an answer that is not game data", () => {
+  function failing(first: () => Response) {
+    let calls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/player") return ++calls === 1 ? first() : json(player);
+      if (url === "/goals") return json(GOALS);
+      if (url === "/room") return json({ placements: [] });
+      return json({ error: "not found" }, 404);
+    }));
+  }
+
+  for (const [name, first] of [
+    ["4xx", () => json({ error: "Игрок не найден" }, 404)],
+    ["invalid JSON", () => new Response("<html>oops", { status: 200, headers: { "content-type": "text/html" } })],
+    ["an empty body", () => new Response("", { status: 200 })],
+  ] as const) {
+    it(`${name}: the error screen with «Обновить», not endless placeholders; «Обновить» loads the game`, async () => {
+      failing(first);
+      render(<App />);
+      const box = await waitFor(() => {
+        const el = document.querySelector("[data-server-down]");
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(box.getAttribute("data-server-down")).toBe("failed");
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Не получилось загрузить игру");
+      expect(document.querySelector("[data-loading], header.top.is-loading")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/0\/100|Уровень\s*01/);
+      fireEvent.click(screen.getByRole("button", { name: "Обновить" }));
+      await waitFor(() => expect(document.querySelector(".lvl-hex b")?.textContent).toBe("02"));
+      expect(document.querySelector("[data-server-down]")).toBeNull();
+    });
+  }
+});
+
 describe("scene19 screens", () => {
   it("screen title (h1) per section; the logo lives in the navigation", async () => {
     await loaded();
@@ -106,6 +142,21 @@ describe("scene19 screens", () => {
     expect(title().textContent).toBe("Профиль");
     expect(screen.getByRole("navigation", { name: "Разделы" }).querySelector(".brand")?.textContent).toBe("LEVEX");
     expect(document.querySelector("header.top .brand")).toBeNull();
+    // 960–1023px: a header copy of the logo (CSS shows it only there, the tab bar is at the bottom).
+    expect(document.querySelector("header.top .top-brand")?.textContent).toBe("LEVEX");
+  });
+
+  it("Tab reaches the navigation before the content: DOM order, no positive tabindex", async () => {
+    await loaded();
+    const nav = screen.getByRole("navigation", { name: "Разделы" });
+    const main = document.querySelector("main")!;
+    expect(nav.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const focusable = [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]")].filter((e) => !e.hasAttribute("disabled"));
+    expect(focusable.filter((e) => Number(e.getAttribute("tabindex")) > 0)).toEqual([]);
+    const firstInMain = focusable.findIndex((e) => main.contains(e));
+    const lastInNav = focusable.map((e) => nav.contains(e)).lastIndexOf(true);
+    expect(lastInNav).toBeGreaterThanOrEqual(0);
+    expect(firstInMain).toBeGreaterThan(lastInNav);
   });
 
   it("one glowing primary button per screen: Proof on the map, «Добавить миссию» on Миссии, «Готово — отметить» in «Начать»", async () => {

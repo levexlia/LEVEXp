@@ -147,17 +147,14 @@ export function App() {
   }
 
   // P1 (S-1): the first load failed because the server is down → an honest screen, not zero XP.
-  const [serverDown, setServerDown] = useState<{ busy: boolean; failedAgain: boolean } | null>(null);
+  // P3 review: any other first-load failure (4xx, broken JSON) gets the same screen with «Обновить», not endless placeholders.
+  const [serverDown, setServerDown] = useState<{ busy: boolean; failedAgain: boolean; kind: "down" | "failed" } | null>(null);
   function firstLoad(retry: boolean) {
-    if (retry) setServerDown({ busy: true, failedAgain: false });
+    if (retry) setServerDown((current) => ({ busy: true, failedAgain: false, kind: current?.kind ?? "down" }));
     refresh()
       .then(() => setServerDown(null))
       .catch((err: unknown) => {
-        if (isServerDown(err)) setServerDown({ busy: false, failedAgain: retry });
-        else {
-          setServerDown(null);
-          setError(errorMessage(err));
-        }
+        setServerDown({ busy: false, failedAgain: retry, kind: isServerDown(err) ? "down" : "failed" });
       });
   }
   useEffect(() => {
@@ -476,7 +473,7 @@ export function App() {
   const loading = player === null;
 
   if (serverDown && !player) {
-    return <ServerDown busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
+    return <ServerDown kind={serverDown.kind} busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
   }
 
   return (
@@ -484,6 +481,11 @@ export function App() {
       {/* scene19: same header variant as before (Серия, Энергия, XP n/100, Уровень). Until /player answers it shows
           neutral placeholders, never made-up numbers (no 0/100, 00, 50/50, «Уровень 01»). */}
       <header className={loading ? "top is-loading" : "top"} aria-busy={loading || undefined}>
+        {/* 960–1023px only: the tab bar is at the bottom, so the logo stays in the header (CSS hides it elsewhere). */}
+        <div className="top-brand">
+          <Logo size={28} />
+          <strong>LEVEX</strong>
+        </div>
         <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
         <div className="meters">
           <span className="cnt streak" title="Серия"><UiIcon name="streak" />{loading ? <i className="skel" aria-hidden="true" /> : pad2(player.streak ?? 0)}<small>Серия</small></span>
@@ -505,6 +507,19 @@ export function App() {
         </div>
         {loading ? <span className="sr-only" role="status">Загружаю прогресс…</span> : null}
       </header>
+
+      <nav className="dock" aria-label="Разделы">
+        {/* ≥ 1024px the tab bar is the left column (224px) and the logo moves into it. In the DOM it comes before
+            <main>, so Tab reaches the navigation before the content (no positive tabindex). */}
+        <div className="brand">
+          <Logo />
+          <strong>LEVEX</strong>
+        </div>
+        <Dock id="map" tab={tab} label="Карта" icon="map" onPick={pick} />
+        <Dock id="missions" tab={tab} label="Миссии" icon="missions" onPick={pick} />
+        <Dock id="resources" tab={tab} label="Ресурсы" icon="resources" onPick={pick} />
+        <Dock id="profile" tab={tab} label="Профиль" icon="profile" onPick={pick} />
+      </nav>
 
       <main>
         {error ? (
@@ -678,17 +693,6 @@ export function App() {
         ) : null}
       </main>
 
-      <nav className="dock" aria-label="Разделы">
-        {/* ≥ 1024px the tab bar is the left column (224px) and the logo moves into it. */}
-        <div className="brand">
-          <Logo />
-          <strong>LEVEX</strong>
-        </div>
-        <Dock id="map" tab={tab} label="Карта" icon="map" onPick={pick} />
-        <Dock id="missions" tab={tab} label="Миссии" icon="missions" onPick={pick} />
-        <Dock id="resources" tab={tab} label="Ресурсы" icon="resources" onPick={pick} />
-        <Dock id="profile" tab={tab} label="Профиль" icon="profile" onPick={pick} />
-      </nav>
 
       <Toast toast={toast} onDone={hideToast} />
 
