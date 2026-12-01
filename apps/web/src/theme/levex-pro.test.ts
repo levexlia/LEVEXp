@@ -178,3 +178,29 @@ describe("P7 «Главное сегодня» styles", () => {
     expect(decl(".activity__minutes input:focus-visible")).toMatch(/box-shadow:\s*var\(--lx-focus\)/);
   });
 });
+
+describe("P8: the star of scene19_pro/star and the bottom toast (≤ 959px)", () => {
+  const decl = (selector: string) => rules(css).find(([sel]) => sel === selector)?.[1] ?? "";
+  it("the star tokens come from star.css with --lx-glow-pin: none; the glow rule only uses the token", () => {
+    expect(css).toMatch(/--lx-glow-pin:\s*none;/);
+    expect(css).toMatch(/--lx-pin-pop:\s*240ms;/);
+    expect(decl(".mission__pin.is-on .lx-star")).toMatch(/filter:\s*var\(--lx-glow-pin\)/);
+    expect(decl(".lx-star__shape")).toMatch(/stroke:\s*var\(--lx-pin-off\)/);
+    expect(decl(".mission__pin.is-on .lx-star__shape")).toMatch(/fill:\s*var\(--lx-pin-on\)/);
+  });
+  it("the one-time «click» is tied to .is-just-on, and reduced motion shows a static frame", () => {
+    expect(decl(".mission__pin.is-on.is-just-on .lx-star")).toMatch(/animation:\s*lx-star-pop var\(--lx-pin-pop\)/);
+    expect(css).toMatch(/@keyframes lx-star-pop/);
+    const reduce = mediaBlock("prefers-reduced-motion: reduce");
+    expect(reduce).toMatch(/\.mission__pin\.is-on\.is-just-on \.lx-star\s*\{\s*animation:\s*none;/);
+    expect(reduce).toMatch(/\.toast\s*\{\s*animation:\s*none;/);
+  });
+  it("up to 959px the toast sits above the tab bar, respects the safe area and lets taps through", () => {
+    const block = mediaBlock("max-width: 959px");
+    const live = block.match(/\.toast-live\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(live).toMatch(/top:\s*auto/);
+    expect(live).toMatch(/bottom:\s*calc\(68px \+ 12px \+ env\(safe-area-inset-bottom\)\)/);
+    expect(live).toMatch(/pointer-events:\s*none/);
+    expect(block).toMatch(/\.toast\s*\{[^}]*text-align:\s*left/);
+  });
+});

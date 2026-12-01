@@ -225,3 +225,71 @@ describe("data file", () => {
     expect(listGoals()).toHaveLength(data.goals.length);
   });
 });
+
+describe("P8: pinnedWhenDone (a completed «Главное» for the week summary)", () => {
+  it("a completion of a mission pinned today keeps pinnedWhenDone: true; an unpinned one, or one pinned yesterday, does not", async () => {
+    const a = await make({ title: "Главное", sphere: "career" });
+    const b = await make({ title: "Обычное", sphere: "career" });
+    const c = await make({ title: "Вчерашнее", sphere: "career" });
+    now = new Date("2026-11-23T08:00:00.000Z");
+    await pin(c);
+    now = new Date("2026-11-24T08:00:00.000Z");
+    await pin(a);
+    const done = (await complete(a)).json().goal;
+    expect(done).toMatchObject({ status: "done", pinnedWhenDone: true });
+    expect("pinnedOn" in done).toBe(false);
+    expect("pinnedWhenDone" in (await complete(b)).json().goal).toBe(false);
+    expect("pinnedWhenDone" in (await complete(c)).json().goal).toBe(false);
+  });
+
+  it("«Отменить» removes it; «Вернуть» (a new completion, the pin is gone) does not bring it back; a repeated POST changes nothing", async () => {
+    const a = await make({ title: "Главное", sphere: "career" });
+    await pin(a);
+    await complete(a);
+    expect(goal(a).pinnedWhenDone).toBe(true);
+    expect((await complete(a)).statusCode).toBe(200);
+    expect(goal(a).pinnedWhenDone).toBe(true);
+    await post(`/goals/${a}/undo`);
+    expect(goal(a).pinnedWhenDone).toBeUndefined();
+    await complete(a);
+    expect(goal(a).pinnedWhenDone).toBeUndefined();
+  });
+
+  it("XP is the same whether the completed mission was pinned or not", async () => {
+    const a = await make({ title: "Главное", sphere: "career" });
+    await pin(a);
+    const pinned = (await complete(a)).json();
+    const b = await make({ title: "Обычное", sphere: "career" });
+    const plain = (await complete(b)).json();
+    expect(pinned.goal.xpGranted).toBe(plain.goal.xpGranted);
+    expect(pinned.awarded).toBe(plain.awarded);
+    expect((await player()).progress.xp).toBe(20);
+  });
+
+  it("data file: saved and read back; old files load unchanged; anything but true on a done goal is dropped", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "levex-p8-"));
+    temps.push(dir);
+    const file = path.join(dir, "levexp.json");
+    openStore(file);
+    resetStore(true);
+    const a = await make({ title: "Главное", sphere: "career" });
+    await pin(a);
+    await complete(a);
+    const open = await make({ title: "Открытая", sphere: "career" });
+    openStore(file);
+    expect(goal(a).pinnedWhenDone).toBe(true);
+    const data = JSON.parse(readFileSync(file, "utf8"));
+    const before = (await player()).progress;
+    for (const g of data.goals) g.pinnedWhenDone = g.id === a ? "yes" : true;
+    writeFileSync(file, JSON.stringify(data));
+    openStore(file);
+    expect(goal(a).pinnedWhenDone).toBeUndefined();
+    expect(goal(open).pinnedWhenDone).toBeUndefined();
+    expect(listGoals().filter((g) => g.pinnedWhenDone).every((g) => g.status === "done")).toBe(true);
+    for (const g of data.goals) delete g.pinnedWhenDone;
+    writeFileSync(file, JSON.stringify(data));
+    openStore(file);
+    expect(listGoals().every((g) => g.pinnedWhenDone === undefined)).toBe(true);
+    expect((await player()).progress).toEqual(before);
+  });
+});

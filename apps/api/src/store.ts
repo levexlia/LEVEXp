@@ -222,6 +222,8 @@ export function undoGoal(id: string): UndoResult | undefined {
   nextGoal.undoneAt = clock().toISOString();
   // P6: the focus minutes belong to this record and leave with it.
   delete nextGoal.focusMinutes;
+  // P8: the «Главное» mark of the record leaves with it too.
+  delete nextGoal.pinnedWhenDone;
   if (removedXp > 0) next.player = playerWithXp(next.player, -removedXp, nextGoal.sphere);
   commitState(next);
   return { goal: goals.get(id)!, progress: getProgress(), removedXp, today: todayAwards() };
@@ -694,10 +696,14 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
   let reason: NoXpReason | undefined;
   if (first) {
     const decision = awardDecision(nextGoal, dailyLedger([...next.goals.values()], clock()));
+    const wasPinned = isPinnedOn(nextGoal, playerDay(clock()));
     nextGoal.status = "done";
     nextGoal.completedAt = clock().toISOString();
     delete nextGoal.undoneAt;
     // P7: a completed mission leaves «Главное сегодня» (its slot frees); «Отменить» does not bring the pin back.
+    // P8: remember that this record was one of today's «Главное» (for the week summary), then drop the pin.
+    if (wasPinned) nextGoal.pinnedWhenDone = true;
+    else delete nextGoal.pinnedWhenDone;
     delete nextGoal.pinnedOn;
     // P6: minutes are stored only with the first completion; a repeated POST on a done goal changes nothing.
     // They never take part in the XP decision above or the amount below.
@@ -1173,6 +1179,8 @@ function parseGoal(file: string, value: unknown, index: number): Goal {
     }
     goal.noXpReason = raw.noXpReason;
   }
+  // P8 (01.12.2026): older files have no pinnedWhenDone; only `true` on a done goal is kept.
+  if (raw.status === "done" && raw.pinnedWhenDone === true) goal.pinnedWhenDone = true;
   // P7 (01.12.2026): older files have no pinnedOn. Anything but a `YYYY-MM-DD` day on an open goal is dropped.
   if (raw.status === "open" && typeof raw.pinnedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.pinnedOn)) goal.pinnedOn = raw.pinnedOn;
   // P6 (01.12.2026): older files have no focusMinutes. A value that is not 1–240 whole minutes, or one on an

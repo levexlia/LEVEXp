@@ -142,7 +142,16 @@ describe("«Главное» in the app", () => {
     const pinned = await within(todayPanel()).findByRole("region", { name: "Главное" });
     expect(rowTitles(pinned)).toEqual(["Отчёт"]);
     expect(rowTitles(todayPanel())).toEqual(["Отчёт", "Звонок", "Почта"]);
-    expect(within(todayPanel()).getByRole("button", { name: "Снять «Главное»: Отчёт" }).getAttribute("aria-pressed")).toBe("true");
+    const on = within(todayPanel()).getByRole("button", { name: "Снять «Главное»: Отчёт" });
+    expect(on.getAttribute("aria-pressed")).toBe("true");
+    // P8: the star of scene19_pro/star; the one-time «click» right after the tap, gone after animationend.
+    expect(on.querySelector("svg.lx-star path.lx-star__shape")).not.toBeNull();
+    expect(on.querySelector("svg.lx-star path.lx-star__facet")).not.toBeNull();
+    expect(on.className).toBe("mission__pin is-on is-just-on");
+    fireEvent.animationEnd(on);
+    expect(on.className).toBe("mission__pin is-on");
+    // Other stars never got it.
+    expect(todayPanel().querySelectorAll(".is-just-on")).toHaveLength(0);
     expect(await screen.findByText("«Отчёт» — главное сегодня")).toBeTruthy();
   });
 
@@ -150,7 +159,11 @@ describe("«Главное» in the app", () => {
     const api = server([g("a", "Отчёт", { pinnedOn: today() }), g("b", "Почта")]);
     await renderApp();
     expect(rowTitles(todayPanel())).toEqual(["Отчёт", "Почта"]);
+    // P8: a pin that was already there does not «click» on load.
+    expect(document.querySelectorAll(".is-just-on")).toHaveLength(0);
     fireEvent.click(within(todayPanel()).getByRole("button", { name: "Снять «Главное»: Отчёт" }));
+    // Unpinning has no animation either.
+    expect(document.querySelectorAll(".is-just-on")).toHaveLength(0);
     await waitFor(() => expect(api.calls.some((call) => call.url === "/goals/a/unpin")).toBe(true));
     await waitFor(() => expect(within(todayPanel()).queryByRole("region", { name: "Главное" })).toBeNull());
     expect(rowTitles(todayPanel())).toEqual(["Почта", "Отчёт"]);
@@ -165,7 +178,14 @@ describe("«Главное» in the app", () => {
     const star = await screen.findByRole("button", { name: "Главное сегодня: Четвёртое" });
     fireEvent.click(star);
     expect(await screen.findByText(PIN_LIMIT_MESSAGE)).toBeTruthy();
-    expect(screen.getByText(PIN_LIMIT_MESSAGE).closest("[role=status]")).toBeTruthy();
+    // P8 review: announced in exactly one live region (the toast), and the text is on the page once.
+    const live = [...document.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].filter((node) => node.textContent?.includes(PIN_LIMIT_MESSAGE));
+    expect(live).toHaveLength(1);
+    expect(live[0]!.className).toBe("toast-live");
+    expect(live[0]!.getAttribute("aria-live")).toBe("polite");
+    expect(live[0]!.hasAttribute("role")).toBe(false);
+    expect(live[0]!.querySelector("[aria-live], [role=status], [role=alert]")).toBeNull();
+    expect(screen.getAllByText(PIN_LIMIT_MESSAGE)).toHaveLength(1);
     expect(api.calls.some((call) => call.url.endsWith("/pin"))).toBe(false);
     expect(api.goals.filter((goal) => goal.pinnedOn === day).map((goal) => goal.id)).toEqual(["a", "b", "c"]);
     expect(document.querySelector(".error, [role=alert]")).toBeNull();
@@ -247,6 +267,9 @@ describe("P6 add-on: «Записать N мин?» after a stopwatch over 2 h",
     // The stopwatch paused while asking.
     expect(within(sheet).getByRole("button", { name: "Продолжить" })).toBeTruthy();
     fireEvent.change(field, { target: { value: "90" } });
+    // P8 review: the question follows the edited number.
+    expect(within(sheet).getByRole("group", { name: "Записать 90 мин?" })).toBe(group);
+    expect(within(group).getByText("Записать 90 мин?")).toBeTruthy();
     fireEvent.click(within(group).getByRole("button", { name: "Записать" }));
     await waitFor(() => expect(completeCall(api)).toBeTruthy());
     expect(completeCall(api)!.body).toEqual({ focusMinutes: 90 });
@@ -258,11 +281,14 @@ describe("P6 add-on: «Записать N мин?» after a stopwatch over 2 h",
     const field = within(group).getByLabelText("Минуты фокуса, от 1 до 240");
     for (const bad of ["0", "241", "1.5", "", "-3", "1e2"]) {
       fireEvent.change(field, { target: { value: bad } });
+      // P8 review: no stale number in the question while the field is not a valid one.
+      expect(group.querySelector(".activity__ask")?.textContent, bad).toBe("Записать минуты?");
       expect(within(group).getByRole("button", { name: "Записать" }), bad).toHaveProperty("disabled", true);
       expect(within(group).getByText("Нужно целое число от 1 до 240.")).toBeTruthy();
       expect(field.getAttribute("aria-invalid")).toBe("true");
     }
     fireEvent.change(field, { target: { value: "240" } });
+    expect(group.querySelector(".activity__ask")?.textContent).toBe("Записать 240 мин?");
     expect(within(group).getByRole("button", { name: "Записать" })).toHaveProperty("disabled", false);
     fireEvent.change(field, { target: { value: "1" } });
     expect(within(group).getByRole("button", { name: "Записать" })).toHaveProperty("disabled", false);

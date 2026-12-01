@@ -40,6 +40,8 @@ export interface Goal {
   focusMinutes?: number;
   /** P7 «Главное сегодня»: player day of the pin; counts only when it is today and the goal is open. */
   pinnedOn?: string;
+  /** P8: this record was one of that day's «Главное» (set at completion, removed by «Отменить»). No XP effect. */
+  pinnedWhenDone?: true;
 }
 
 export interface UndoAnswer {
