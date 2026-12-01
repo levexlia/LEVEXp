@@ -470,7 +470,7 @@ h1, h2, h3 { letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) {
   .mission__pin.is-on.is-just-on .lx-star { animation: none; }
 }
-.today-pinned { margin: 0 0 8px; }
+.today-pinned { margin: 0 0 18px; }
 .today-pinned__title { margin: 0 0 6px; font: 600 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; text-transform: none; color: var(--lx-text-2); }
 .today-pinned .missions { margin-bottom: 0; }
 
@@ -563,3 +563,18 @@ html.has-sticky-top .platform { top: calc(var(--lx-top-h, 0px) + 0.6rem); }
 /* The map's own layers (chips z 1, Proof z 3, the hint bubble z 5) stay inside the map and scroll under the header.
    Dialogs, the sheet, the chat and the toast are outside <main> and still cover the header. */
 html.has-sticky-top .map-column { isolation: isolate; }
+
+/* Polish 2: «Главное» covers only the pinned rows: a clear gap (18px, more than the 7.5px between rows) and the
+   rest under its own heading «Ещё на сегодня». */
+.today-rest .today-pinned__title { margin-top: 0; }
+
+/* Polish 2: demo mode, phones (< 600px): after scrolling, the sticky header folds its screen-title row; the badge,
+   the meters and the XP bar stay. Folded visually only (height 0, transparent): the h1 is still in the DOM and in
+   the accessibility tree. The −10px cancels the header's row gap. Under reduced motion there is no transition. */
+@media (max-width: 599px) {
+  .top.top--sticky .screen-title { max-height: 3em; transition: max-height .18s ease, opacity .18s ease, margin .18s ease; }
+  .top.top--sticky.top--compact .screen-title { max-height: 0; margin-top: -10px; opacity: 0; overflow: hidden; }
+}
+@media (max-width: 599px) and (prefers-reduced-motion: reduce) {
+  .top.top--sticky .screen-title { transition: none; }
+}
