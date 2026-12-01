@@ -854,3 +854,13 @@ button { cursor: pointer; }
 /* P-C2: folded «Выполнены» under the form. */
 .done-history { margin-top: 1.2rem; }
 .done-more { display: block; min-height: 44px; margin: 0.3rem 0 0; padding: 0.2rem 0; }
+
+/* ---------- P1: «Сервер игры не отвечает» (first load failed; no zero XP header, no map) */
+.server-down { max-width: 520px; margin: 12vh auto 0; padding: 1.6rem 1.4rem; display: grid; gap: 0.9rem; justify-items: start; }
+.server-down h1 { margin: 0; font-size: 1.35rem; outline: none; }
+.server-down p { margin: 0; line-height: 1.5; color: var(--lx-text-2, #c7d2fe); }
+.server-down__note { min-height: 1.2em; font-size: 0.9rem; }
+
+/* P1 (S-3/S-4): own missions counter note and «также в «Доступны»» */
+.own-missions__note { margin: -0.2rem 0 0.5rem; font-size: 12px; color: var(--lx-text-2, #9aa6d6); text-align: right; }
+.mission__also { display: block; margin-top: 2px; font-size: 12px; color: var(--lx-text-2, #9aa6d6); }

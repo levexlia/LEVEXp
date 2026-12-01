@@ -51,6 +51,8 @@ export interface MissionRow {
   from: string | null;
   /** «Легко · note» after a saved micro-reflection. */
   reflection: string | null;
+  /** A «Повторить завтра» copy of another goal (P1: «повтор» in «Свои миссии»). */
+  repeat: boolean;
   /** Open, but completing it today would give no XP (daily cap, own cap, same template): «без XP сегодня». */
   noXpToday: boolean;
 }
@@ -96,6 +98,7 @@ export function missionRow(goal: Goal, today = playerDay(new Date()), ledger?: D
     reflection: goal.reflection
       ? `${REFLECTION_LABEL[goal.reflection.felt]}${goal.reflection.note ? ` · ${goal.reflection.note}` : ""}`
       : null,
+    repeat: Boolean(goal.repeatOf),
     // A copy for a later day is judged on its own day, not today.
     noXpToday: ledger && !(goal.availableFrom && !availableOn(goal, today)) ? noXpTodayReason(goal, ledger) !== null : false,
   };
@@ -198,15 +201,18 @@ export function isOwnMission(goal: Goal): boolean {
 
 /**
  * «Свои миссии» (scene17): only missions the player created — open ones and those finished today.
- * `count` is the «N из 20» counter: open own missions without a template, as the 20 limit counts them.
+ * `count` is the «Новых: N из 20» counter: open own missions without a template, as the server's 20 limit
+ * counts them. `repeats`: open «Повторить завтра» copies of own missions, shown in the list but not in the
+ * limit (P1, S-3: the line under the counter explains why the counter can be 0 next to a row).
  */
-export function ownBoard(goals: readonly Goal[], now = new Date()): { rows: MissionRow[]; count: number } {
+export function ownBoard(goals: readonly Goal[], now = new Date()): { rows: MissionRow[]; count: number; repeats: number } {
   const today = playerDay(now);
   const ledger = dailyLedger(goals, now);
   const own = goals.filter(isOwnMission);
   const open = own.filter((goal) => goal.status === "open");
   const doneToday = own.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today);
-  return { rows: [...open, ...doneToday].map((goal) => missionRow(goal, today, ledger)), count: open.filter((goal) => templateKeyOf(goal) === null).length };
+  const count = open.filter((goal) => templateKeyOf(goal) === null).length;
+  return { rows: [...open, ...doneToday].map((goal) => missionRow(goal, today, ledger)), count, repeats: open.length - count };
 }
 
 /** A chip of the empty-day plan: «Можно снова:» (done before) or «Можно взять:» (new). */

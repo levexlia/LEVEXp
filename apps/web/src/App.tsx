@@ -23,6 +23,7 @@ import {
   deleteGoal,
   errorMessage,
   generateAvatar,
+  isServerDown,
   goalFromTemplate,
   loadRoom,
   mergePlayer,
@@ -60,6 +61,7 @@ import { HEX_LEVEL_URL, tabIconUrl, uiIconUrl, type HeaderIcon, type TabIcon } f
 import { useReducedMotion } from "./theme/useReducedMotion";
 import { KitIcon, SPHERE_ICON } from "./map/KitIcon";
 import { Logo } from "./Logo";
+import { ServerDown } from "./ServerDown";
 import { TodayRecords, WeekJournal } from "./journal/Journal";
 
 type Tab = "map" | "missions" | "resources" | "profile";
@@ -141,8 +143,22 @@ export function App() {
     setGoals((list) => list.map((item) => (item.id === goal.id ? goal : item)));
   }
 
+  // P1 (S-1): the first load failed because the server is down → an honest screen, not zero XP.
+  const [serverDown, setServerDown] = useState<{ busy: boolean; failedAgain: boolean } | null>(null);
+  function firstLoad(retry: boolean) {
+    if (retry) setServerDown({ busy: true, failedAgain: false });
+    refresh()
+      .then(() => setServerDown(null))
+      .catch((err: unknown) => {
+        if (isServerDown(err)) setServerDown({ busy: false, failedAgain: retry });
+        else {
+          setServerDown(null);
+          setError(errorMessage(err));
+        }
+      });
+  }
   useEffect(() => {
-    refresh().catch((err: unknown) => setError(errorMessage(err)));
+    firstLoad(false);
   }, []);
 
   const level = player?.progress.level ?? 1;
@@ -452,6 +468,10 @@ export function App() {
       return node && states.get(node.id) === "locked" ? placeLockedMessage(node) : null;
     },
   };
+
+  if (serverDown && !player) {
+    return <ServerDown busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
+  }
 
   return (
     <div className="app">
