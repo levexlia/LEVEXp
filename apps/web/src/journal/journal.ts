@@ -3,7 +3,8 @@
  * journal in Профиль. Pure: it only reads goals the API sent. Days are player days (Asia/Jerusalem).
  * No bars, no percentages, no «из N», no red: a day is its marks or «Без отметок».
  */
-import { LIFE_SPHERE_IDS, canUndo, getLifeSphere, playerDay, playerDayOf, shiftDay } from "@levex/domain";
+import { canUndo, getLifeSphere, playerDay, playerDayOf, shiftDay } from "@levex/domain";
+import { SPHERE_IDS_IN_DISPLAY_ORDER, sphereLabel } from "../map/spheres";
 import type { Goal } from "../api";
 import { missionRow, rowWhere } from "../map/missions";
 
@@ -131,14 +132,14 @@ export function journalWeek(goals: readonly Goal[], offset: number, now: Date): 
       if (!getLifeSphere(sphere)) continue;
       const mark = marks.find((item) => item.sphere === sphere);
       if (mark) mark.count += 1;
-      else marks.push({ sphere, name: getLifeSphere(sphere)!.name, count: 1 });
+      else marks.push({ sphere, name: sphereLabel(sphere), count: 1 });
       totals.set(sphere, (totals.get(sphere) ?? 0) + 1);
     }
     days.push({ day, weekday: weekdayLabel(day), short: dayShort(day), today: day === today, marks });
   }
-  const sum = LIFE_SPHERE_IDS.filter((sphere) => (totals.get(sphere) ?? 0) > 0).map((sphere) => ({
+  const sum = SPHERE_IDS_IN_DISPLAY_ORDER.filter((sphere) => (totals.get(sphere) ?? 0) > 0).map((sphere) => ({
     sphere,
-    name: getLifeSphere(sphere)!.name,
+    name: sphereLabel(sphere),
     count: totals.get(sphere)!,
   }));
   return { start, label: weekLabel(start), days, sum, canPrev: start > weekStart(first), canNext: start < current };

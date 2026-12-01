@@ -1,4 +1,5 @@
-import { LIFE_SPHERES, MAP_NODES, SPHERE_TEMPLATES, type LifeSphereId } from "@levex/domain";
+import { MAP_NODES, SPHERE_TEMPLATES, type LifeSphereId } from "@levex/domain";
+import { SPHERES_IN_DISPLAY_ORDER, sphereLabel } from "./spheres";
 
 /** Example missions per sphere for the «Ресурсы» hint (the seeds and typical own missions). */
 const EXAMPLES: Partial<Record<LifeSphereId, string>> = {
@@ -33,10 +34,10 @@ export function sphereHint(sphere: LifeSphereId, level: number): string {
   return `Растёт от миссий в месте «${node.name}»${examples}.${lock}`;
 }
 
-/** All 8 spheres in the domain order, with XP (0 when absent) and a hint for the empty ones. */
+/** All 8 spheres, «Работа и карьера» first (P5), then the domain order; with XP (0 when absent) and a hint for the empty ones. */
 export function sphereRows(xpBySphere: Partial<Record<string, number>>, level: number): SphereRow[] {
-  return LIFE_SPHERES.map((sphere) => {
+  return SPHERES_IN_DISPLAY_ORDER.map((sphere) => {
     const xp = Math.max(0, xpBySphere[sphere.id] ?? 0);
-    return { id: sphere.id, name: sphere.name, xp, zero: xp === 0, hint: xp === 0 ? sphereHint(sphere.id, level) : null };
+    return { id: sphere.id, name: sphereLabel(sphere.id), xp, zero: xp === 0, hint: xp === 0 ? sphereHint(sphere.id, level) : null };
   });
 }

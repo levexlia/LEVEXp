@@ -1,4 +1,4 @@
-import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, xpDoneLabel, xpPromiseLabel, activeOwnCount, activeOwnLimitMessage, dailyCapHint, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
+import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, xpDoneLabel, xpPromiseLabel, activeOwnCount, activeOwnLimitMessage, dailyCapHint, sphereTemplate, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
 import { activityAid } from "./daily/activity";
@@ -76,7 +76,7 @@ export function MissionItem({
   const waiting = !row.done && row.from !== null;
   const status = row.done ? MISSION_STATUS.done : waiting ? MISSION_STATUS.later : MISSION_STATUS.open;
   const locked = row.done ? null : actions.lockedText?.(row) ?? null;
-  const startable = !row.done && !row.proof && !locked && actions.onStart && activityAid(row.title, goal.templateId).kind !== "stopwatch";
+  const startable = !row.done && !row.proof && !locked && actions.onStart && (activityAid(row.title, goal.templateId).kind !== "stopwatch" || sphereTemplate(goal.templateId) !== undefined);
   const [confirming, setConfirming] = useState(false);
   const own = variant === "own";
   // scene17/18: missions are deleted in «Свои миссии» only; the B2 list cards carry just their action.
