@@ -103,6 +103,22 @@ export const OWN_TEMPLATE_PREFIX = "own:";
 /** At most this many open own missions (no template) at once; keeps the list usable (playtest 24.11). */
 export const ACTIVE_OWN_MISSIONS_MAX = 20;
 
+/** P7 «Главное сегодня»: at most this many open missions pinned for one player day. No XP, no bonus. */
+export const PINS_PER_DAY = 3;
+
+/** Calm text when a 4th pin is tried (shown by the web client, sent by the API with 409 `pin_limit`). */
+export const PIN_LIMIT_MESSAGE = `Главных дел на сегодня уже ${PINS_PER_DAY}. Чтобы выбрать другое, сними отметку с одного из них.`;
+
+/** Is `goal` pinned for player day `day`? Only open missions; a pin from an earlier day does not count. */
+export function isPinnedOn(goal: Pick<DailyGoal, "status"> & { pinnedOn?: string }, day: string): boolean {
+  return goal.status === "open" && goal.pinnedOn === day;
+}
+
+/** How many missions are pinned for player day `day`. */
+export function pinnedCount(goals: ReadonlyArray<Pick<DailyGoal, "status"> & { pinnedOn?: string }>, day: string): number {
+  return goals.filter((goal) => isPinnedOn(goal, day)).length;
+}
+
 /** Calm text when the active own-mission limit is reached. */
 export function activeOwnLimitMessage(max = ACTIVE_OWN_MISSIONS_MAX): string {
   return `Активных своих миссий уже ${max}. Закрой или удали одну, чтобы добавить новую.`;

@@ -210,6 +210,12 @@ export interface Goal {
    * A browser self-report: it never changes XP (no duration bonus, P-01).
    */
   focusMinutes?: number;
+  /**
+   * P7 «Главное сегодня»: the player day (`YYYY-MM-DD`, Asia/Jerusalem) the player pinned this open mission
+   * for. Only today's value counts ({@link isPinnedOn}); an older one is simply ignored — pins reset quietly
+   * with the day. Completing the mission clears it; it never changes XP.
+   */
+  pinnedOn?: string;
   // future: playerId, description, parentGoalId, deadline, skills
 }
 

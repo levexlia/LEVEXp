@@ -13,6 +13,8 @@ import {
   templateNoXpReason,
   type DailyLedger,
   lockedPlaceFor,
+  isPinnedOn,
+  PINS_PER_DAY,
   playerDay,
   playerDayOf,
   playerDdMm,
@@ -55,6 +57,8 @@ export interface MissionRow {
   repeat: boolean;
   /** Open, but completing it today would give no XP (daily cap, own cap, same template): «без XP сегодня». */
   noXpToday: boolean;
+  /** P7 «Главное сегодня»: pinned for today (open goals only; yesterday's pin is just gone). */
+  pinned: boolean;
 }
 
 /** Honest note under finished missions (Missions tab «Выполнены» and the place sheet, cycle2 P-C2). */
@@ -100,6 +104,7 @@ export function missionRow(goal: Goal, today = playerDay(new Date()), ledger?: D
       : null,
     repeat: Boolean(goal.repeatOf),
     // A copy for a later day is judged on its own day, not today.
+    pinned: isPinnedOn(goal, today),
     noXpToday: ledger && !(goal.availableFrom && !availableOn(goal, today)) ? noXpTodayReason(goal, ledger) !== null : false,
   };
 }
@@ -174,18 +179,29 @@ function todayOrder(rows: readonly MissionRow[], goals: readonly Goal[]): Missio
 }
 
 /**
- * «Сегодня»: the first open missions for today (see {@link todayOrder}), how many were finished today and
+ * «Сегодня»: the first open missions for today (see {@link todayOrder}; P7: today's pinned «Главное» first,
+ * `pinned` of them, then the rest up to `limit` — or all pins if there are more pins than `limit`), how many were finished today and
  * the copies waiting for tomorrow. The day is the player's day in Asia/Jerusalem (R-XP-5), the same as the server's.
  */
 export function todayBoard(
   goals: readonly Goal[],
   now: Date,
   limit = 3,
-): { open: MissionRow[]; openTotal: number; doneToday: number; later: MissionRow[] } {
+): { open: MissionRow[]; pinned: number; openTotal: number; doneToday: number; later: MissionRow[] } {
   const today = playerDay(now);
   const board = missionBoard(goals, null, now);
   const doneToday = goals.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today).length;
-  return { open: todayOrder(board.open, goals).slice(0, limit), openTotal: board.open.length, doneToday, later: board.later };
+  // P7: today's «Главное» first (in the usual order among themselves), then the rest; the 3 rows stay 3.
+  const ordered = todayOrder(board.open, goals);
+  const pinned = ordered.filter((row) => row.pinned).slice(0, PINS_PER_DAY);
+  const rest = ordered.filter((row) => !row.pinned).slice(0, Math.max(0, limit - pinned.length));
+  return { open: [...pinned, ...rest], pinned: pinned.length, openTotal: board.open.length, doneToday, later: board.later };
+}
+
+/** P7: how many open missions are pinned for today (Asia/Jerusalem day). */
+export function pinnedToday(goals: readonly Goal[], now: Date): number {
+  const today = playerDay(now);
+  return goals.filter((goal) => isPinnedOn(goal, today)).length;
 }
 
 /**
