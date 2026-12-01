@@ -216,6 +216,12 @@ export interface Goal {
    * with the day. Completing the mission clears it; it never changes XP.
    */
   pinnedOn?: string;
+  /**
+   * P8 «Итог недели»: `true` when this record was made while the mission was pinned for that day («Главное»).
+   * Set by the first completion only (the pin itself is cleared then); «Отменить» removes it with the record.
+   * Only read by the week summary; it never changes XP.
+   */
+  pinnedWhenDone?: true;
   // future: playerId, description, parentGoalId, deadline, skills
 }
 

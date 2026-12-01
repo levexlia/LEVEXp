@@ -700,7 +700,7 @@ export function App() {
             journal={
               <>
                 <TodayRecords goals={goals} now={new Date()} busy={busy} pendingId={pendingUndo} onUndo={(goal) => void undoRecord(goal)} onRedo={(goal) => void redoRecord(goal)} />
-                <WeekJournal goals={goals} now={new Date()} />
+                <WeekJournal goals={goals} now={new Date()} onNotice={say} />
               </>
             }
             onEdit={() => { setDraft(config); setBuilding(true); }}

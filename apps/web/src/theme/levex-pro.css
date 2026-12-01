@@ -425,20 +425,51 @@ h1, h2, h3 { letter-spacing: 0; }
 }
 
 /* ---------- P7 «Главное сегодня»: звезда-переключатель у открытой миссии и блок «Главное» в «Сегодня».
-   Без нового макета: зона 44×44 и плашка 32×32 как у корзины (scene17), цвета — токены; без свечения
-   (свечение только у основной кнопки и текущего места). Отмеченная — заливка --lx-cyan. */
+   P8: звезда Художника — /workspace/levex_design/scene19_pro/star/star.css (собственная работа LEVEX, см.
+   public/art/scene19/star/LICENSES.md). Взято как есть: токены --lx-pin-*, плашка, форма и грань звезды, состояния
+   «выкл / вкл / наведение / фокус / занято», «щелчок» .is-just-on 240 мс и статичный кадр при reduced motion.
+   Изменено: --lx-glow-pin: none (свечение только у основной кнопки и текущего места — правило scene19 и тест);
+   у .mission__pin размеры числом 44px (тест зоны нажатия читает их буквально; значение то же, что --lx-pin-zone). */
+:root {
+  --lx-pin-zone: 44px;
+  --lx-pin-plate: 32px;
+  --lx-pin-icon: 18px;
+  --lx-pin-off: var(--lx-text-muted);
+  --lx-pin-on: var(--lx-cyan);
+  --lx-pin-on-bg: #0f2a4a;
+  --lx-glow-pin: none;
+  --lx-pin-pop: 240ms;
+}
 .mission__btns { align-items: center; }
-.mission__pin { width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; flex: none; }
-.mission__pin-in { --c: 6px; width: 32px; height: 32px; display: grid; place-items: center; position: relative; background: var(--lx-line-strong);
+.mission__pin { width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; flex: none; -webkit-tap-highlight-color: transparent; }
+.mission__pin-in { --c: 6px; position: relative; width: var(--lx-pin-plate); height: var(--lx-pin-plate); display: grid; place-items: center;
+  background: var(--lx-line-strong);
   clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); }
 .mission__pin-in::before { content: ""; position: absolute; inset: 1px; background: var(--lx-surface-row);
   clip-path: polygon(calc(var(--c) - .5px) 0, 100% 0, 100% calc(100% - var(--c) + .5px), calc(100% - var(--c) + .5px) 100%, 0 100%, 0 calc(var(--c) - .5px)); }
-.mission__pin svg { position: relative; fill: none; stroke: var(--lx-text-2); stroke-width: 1.8; stroke-linejoin: round; }
-.mission__pin.is-on .mission__pin-in { background: var(--lx-cyan); }
-.mission__pin.is-on svg { fill: var(--lx-cyan); stroke: var(--lx-cyan); }
-.mission__pin:hover .mission__pin-in, .mission__pin:focus-visible .mission__pin-in { background: var(--lx-violet); }
+.lx-star { position: relative; display: block; width: var(--lx-pin-icon); height: var(--lx-pin-icon); overflow: visible; }
+.lx-star__shape { fill: none; stroke: var(--lx-pin-off); stroke-width: 1.6; stroke-linejoin: miter; stroke-miterlimit: 10; }
+.lx-star__facet { fill: var(--lx-outline); opacity: 0; }
+.mission__pin.is-on .mission__pin-in { background: var(--lx-pin-on); }
+.mission__pin.is-on .mission__pin-in::before { background: var(--lx-pin-on-bg); }
+.mission__pin.is-on .lx-star { filter: var(--lx-glow-pin); }
+.mission__pin.is-on.is-just-on .lx-star { animation: lx-star-pop var(--lx-pin-pop) cubic-bezier(.3, 1.4, .5, 1) 1; }
+.mission__pin.is-on .lx-star__shape { fill: var(--lx-pin-on); stroke: var(--lx-pin-on); stroke-width: 1.2; }
+.mission__pin.is-on .lx-star__facet { opacity: .22; }
+.mission__pin:hover .mission__pin-in { background: var(--lx-violet); }
 .mission__pin:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: -2px; }
+.mission__pin:focus-visible .mission__pin-in { background: var(--lx-violet); }
+.mission__pin:focus:not(:focus-visible) { outline: none; }
 .mission__pin:disabled { opacity: .5; cursor: default; }
+@keyframes lx-star-pop {
+  0%   { transform: scale(.72) rotate(-18deg); }
+  60%  { transform: scale(1.1) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mission__pin.is-on.is-just-on .lx-star { animation: none; }
+}
 .today-pinned { margin: 0 0 8px; }
 .today-pinned__title { margin: 0 0 6px; font: 600 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; text-transform: none; color: var(--lx-text-2); }
 .today-pinned .missions { margin-bottom: 0; }
@@ -455,3 +486,28 @@ h1, h2, h3 { letter-spacing: 0; }
 .activity__error { color: var(--lx-text); }
 .activity__confirm .ps-actions { margin-top: 4px; }
 .activity__back { justify-self: start; }
+
+/* ---------- P8 «Итог недели»: кнопка под журналом недели, текст (только чтение) и «Скопировать». Токены
+   строгого вида, без свечения кроме основной кнопки; поле — обычный текст Inter, выделяется для копирования. */
+.lx-week__summary { margin-top: 16px; display: grid; gap: 10px; justify-items: start; }
+.lx-week__summary-box { width: 100%; display: grid; gap: 8px; justify-items: start; }
+.lx-week__summary-box .journal-label, .lx-week__summary-box .journal-note { margin: 0; }
+.lx-week__summary-text { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; resize: vertical; border: 1px solid var(--lx-line-strong); background: var(--lx-bg);
+  color: var(--lx-text); font: 400 14px/1.45 var(--lx-font-text); letter-spacing: 0; white-space: pre-wrap; }
+.lx-week__summary-text:focus-visible { outline: none; box-shadow: var(--lx-focus); }
+.lx-week__summary-btn, .lx-week__copy { min-height: 44px; }
+
+/* ---------- P8: сообщения (тост) на ширине до 959px — снизу, над таббаром (вариант А, scene19_pro/star,
+   board_limit_toast.png). Контейнер не ловит нажатия (pointer-events: none — внутри только текст, кнопок нет),
+   отступ учитывает safe-area. Живая область та же одна (.toast-live). На ≥ 960px место прежнее. */
+.toast__icon { display: none; }
+@media (max-width: 959px) {
+  .toast-live { left: 12px; right: 12px; top: auto; bottom: calc(68px + 12px + env(safe-area-inset-bottom)); transform: none;
+    width: auto; max-width: none; pointer-events: none; }
+  .toast { display: flex; align-items: flex-start; gap: 8px; text-align: left; animation-name: lx-toast-up; }
+  .toast__icon { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--lx-cyan-soft); }
+}
+@keyframes lx-toast-up { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}

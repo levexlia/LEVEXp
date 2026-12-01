@@ -36,7 +36,7 @@ export function ActivityScreen({
   const startedAt = useRef<number | null>(null);
   const base = useRef(0);
   // P7 (P6 add-on): «Записать N мин?» after a stopwatch of more than 2 h; `null` — not asked.
-  const [confirm, setConfirm] = useState<{ minutes: number; value: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ value: string } | null>(null);
   const confirmInput = useRef<HTMLInputElement>(null);
   const confirming = useRef(false);
   confirming.current = confirm !== null;
@@ -99,7 +99,7 @@ export function ActivityScreen({
     if (aid.kind === "stopwatch" && secondsNow() > LONG_STOPWATCH_SECONDS) {
       if (running) toggle();
       const minutes = focusMinutesNow() ?? FOCUS_MINUTES_MAX;
-      setConfirm({ minutes, value: String(minutes) });
+      setConfirm({ value: String(minutes) });
       return;
     }
     onDone(goal.id, focusMinutesNow());
@@ -206,7 +206,8 @@ export function ActivityScreen({
                 if (confirmOk && !busy) onDone(goal.id, confirmValue!);
               }}
             >
-              <p id="focus-confirm-title" className="activity__ask">Записать {confirm.minutes} мин?</p>
+              {/* P8 review: the question follows the field; while the number is not valid it asks without one. */}
+              <p id="focus-confirm-title" className="activity__ask">{confirmOk ? `Записать ${confirmValue} мин?` : "Записать минуты?"}</p>
               <p id="focus-confirm-note" className="activity__note">Секундомер шёл больше двух часов. Число можно поправить или не записывать минуты — миссия всё равно отметится.</p>
               <label className="activity__minutes">
                 <span>Минуты фокуса, от {FOCUS_MINUTES_MIN} до {FOCUS_MINUTES_MAX}</span>

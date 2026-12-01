@@ -1,5 +1,5 @@
 import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, xpDoneLabel, xpPromiseLabel, activeOwnCount, activeOwnLimitMessage, dailyCapHint, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
 import { ANYWHERE, MISSION_STATUS, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, rowWhere, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
 import { KitIcon, SPHERE_ICON, kitIconUrl } from "./map/KitIcon";
@@ -24,25 +24,57 @@ export interface MissionActions {
   onPin?: (goal: Goal, pin: boolean) => void;
 }
 
+/** P8: the mission just pinned by a tap — its star plays the one-time «click» (.is-just-on), even if its row remounts. */
+const justPinned: { id: string | null } = { id: null };
+const STAR_SHAPE = "M12.00 2.80 L14.53 9.12 L21.32 9.57 L16.09 13.93 L17.76 20.53 L12.00 16.90 L6.24 20.53 L7.91 13.93 L2.68 9.57 L9.47 9.12 Z";
+const STAR_FACET = "M12 12.6 L12.00 2.80 L14.53 9.12 L21.32 9.57 L16.09 13.93 L17.76 20.53 L12.00 16.90 Z";
+
 /**
  * P7 «Главное сегодня»: a star toggle (44×44 zone, 32×32 plate like the trash) with `aria-pressed`.
  * At 3 pins a 4th tap is not blocked silently: the app explains calmly (PIN_LIMIT_MESSAGE).
+ * P8: the star of scene19_pro/star (Художник). `.is-just-on` only right after pinning by a tap: removed on
+ * `animationend` (or after 1 s, e.g. with reduced motion, where the CSS shows a static frame), so the star
+ * does not jump on every load or list redraw; unpinning has no animation.
  */
 function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; actions: MissionActions }) {
+  const [just, setJust] = useState(() => justPinned.id === goal.id);
+  useEffect(() => {
+    // The 1 s fallback starts once the pin is on screen (the request may take a moment).
+    if (!just || !row.pinned) return;
+    const timer = window.setTimeout(() => {
+      setJust(false);
+      if (justPinned.id === goal.id) justPinned.id = null;
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [just, row.pinned, goal.id]);
   const label = row.pinned ? `Снять «Главное»: ${row.title}` : `Главное сегодня: ${row.title}`;
+  const classes = ["mission__pin"];
+  if (row.pinned) classes.push("is-on");
+  if (row.pinned && just) classes.push("is-just-on");
   return (
     <button
       type="button"
-      className={row.pinned ? "mission__pin is-on" : "mission__pin"}
+      className={classes.join(" ")}
       aria-pressed={row.pinned}
       aria-label={label}
       title={row.pinned ? "Снять отметку «Главное»" : "Отметить как главное сегодня"}
       disabled={actions.busy}
-      onClick={() => actions.onPin!(goal, !row.pinned)}
+      onClick={() => {
+        if (!row.pinned) {
+          justPinned.id = goal.id;
+          setJust(true);
+        }
+        actions.onPin!(goal, !row.pinned);
+      }}
+      onAnimationEnd={() => {
+        setJust(false);
+        if (justPinned.id === goal.id) justPinned.id = null;
+      }}
     >
       <span className="mission__pin-in">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" />
+        <svg className="lx-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path className="lx-star__shape" d={STAR_SHAPE} />
+          <path className="lx-star__facet" d={STAR_FACET} />
         </svg>
       </span>
     </button>

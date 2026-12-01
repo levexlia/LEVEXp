@@ -1,7 +1,9 @@
 import { playerDay, shiftDay } from "@levex/domain";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Goal } from "../api";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
+import { COPY_DONE, COPY_FAILED, copyText } from "./copyText";
+import { weekSummary } from "./weekSummary";
 import { capitalize, dayEntries, dayShort, focusLabel, journalWeek, todayEntries, weekdayLabel, type JournalEntry } from "./journal";
 
 const UNDO_ICON = "/art/scene18/ic_undo.svg";
@@ -106,7 +108,38 @@ export function TodayRecords({
 }
 
 /** «Журнал недели» (scene18 mock_week_journal, without bars): days with sphere marks, a per-sphere count, paging. */
-export function WeekJournal({ goals, now }: { goals: readonly Goal[]; now: Date }) {
+/**
+ * P8 «Итог недели»: plain text of the shown week, built on the device and copied only on «Скопировать».
+ * The confirmation goes through the app's one live region (`onNotice` → toast), not a region of its own.
+ */
+function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[]; offset: number; now: Date; onNotice?: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const text = open ? weekSummary(goals, offset, now) : "";
+  async function copy() {
+    const ok = await copyText(text, field.current);
+    onNotice?.(ok ? COPY_DONE : COPY_FAILED);
+  }
+  return (
+    <div className="lx-week__summary">
+      <button type="button" className="lx-btn lx-btn--secondary lx-week__summary-btn" aria-expanded={open} aria-controls="week-summary" onClick={() => setOpen((value) => !value)}>
+        <span className="lx-btn__in">Итог недели</span>
+      </button>
+      {open ? (
+        <div id="week-summary" className="lx-week__summary-box">
+          <label className="journal-label" htmlFor="week-summary-text">Текст итога</label>
+          <textarea id="week-summary-text" ref={field} className="lx-week__summary-text" readOnly value={text} rows={Math.min(30, text.split("\n").length + 1)} />
+          <p className="journal-note">Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке.</p>
+          <button type="button" className="lx-btn lx-btn--primary lx-week__copy" onClick={() => void copy()}>
+            <span className="lx-btn__in">Скопировать</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function WeekJournal({ goals, now, onNotice }: { goals: readonly Goal[]; now: Date; onNotice?: (text: string) => void }) {
   const [offset, setOffset] = useState(0);
   const week = journalWeek(goals, offset, now);
   return (
@@ -156,6 +189,7 @@ export function WeekJournal({ goals, now }: { goals: readonly Goal[]; now: Date 
       )}
       {/* P6: only when there is something; no line, goal or comparison for a week without focus minutes. */}
       {week.focusMinutes > 0 ? <p className="lx-week__focus" data-focus-week={week.focusMinutes}>Фокус за неделю: {focusLabel(week.focusMinutes)}</p> : null}
+      <WeekSummary goals={goals} offset={offset} now={now} onNotice={onNotice} />
     </section>
   );
 }

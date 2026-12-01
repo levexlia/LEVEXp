@@ -59,10 +59,17 @@ export function Toast({ toast, onDone }: { toast: { id: number; text: string } |
     return () => window.clearTimeout(timer);
   }, [toast, onDone]);
   return (
-    <div className="toast-live" role="status" aria-live="polite" aria-atomic="true">
+    // One live region for every toast (P8 review): aria-live only — role="status" on top of it made some
+    // screen readers announce the same text twice.
+    <div className="toast-live" aria-live="polite" aria-atomic="true">
       {toast ? (
         <p key={toast.id} className="toast">
-          {toast.text}
+          {/* P8 (variant A, scene19_pro/star): the «i» mark is shown only in the bottom position (≤ 959px). */}
+          <svg className="toast__icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M12 11v6M12 7.2v.1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <span className="toast__text">{toast.text}</span>
         </p>
       ) : null}
     </div>
