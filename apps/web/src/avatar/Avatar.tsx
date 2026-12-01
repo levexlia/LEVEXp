@@ -26,6 +26,15 @@ import headSvg from "./kit/svg/head.svg?raw";
 /** Head, hair, and the top of the outfit. Full figure is `0 0 864 1152`. */
 export const HEAD_VIEWBOX = "168 8 528 560";
 
+/** Profile «Портрет» (scene19): shoulders up, filled into the hex from the top (work/build19.py avatar()). */
+export const PORTRAIT_VIEWBOX = "190 40 484 500";
+
+/** Two tones of the palette (scene19 duotone): grey → table into navy / violet / pale cyan. */
+const DUO_MATRIX = ".33 .5 .17 0 0  .33 .5 .17 0 0  .33 .5 .17 0 0  0 0 0 1 0";
+const DUO_R = ".04 .30 .62 .80 .93";
+const DUO_G = ".09 .20 .45 .80 .97";
+const DUO_B = ".25 .55 .95 1 1";
+
 const HAIR_FRONT: Record<HairStyle, string> = {
   hair_long: hairLong,
   hair_bob: hairBob,
@@ -86,12 +95,15 @@ export function Avatar({
   cheer = false,
   crop = "body",
   idle = true,
+  tone = "full",
   title,
   decorative = false,
 }: {
   config: AvatarConfig;
   cheer?: boolean;
-  crop?: "body" | "head";
+  crop?: "body" | "head" | "portrait";
+  /** "duo": the scene19 two-tone filter (profile portrait). */
+  tone?: "full" | "duo";
   idle?: boolean;
   title?: string;
   decorative?: boolean;
@@ -104,23 +116,39 @@ export function Avatar({
     <svg
       id={prefix}
       className={className}
-      viewBox={crop === "head" ? HEAD_VIEWBOX : "0 0 864 1152"}
+      viewBox={crop === "head" ? HEAD_VIEWBOX : crop === "portrait" ? PORTRAIT_VIEWBOX : "0 0 864 1152"}
+      preserveAspectRatio={crop === "portrait" ? "xMidYMin slice" : undefined}
+      data-tone={tone}
       role={decorative ? "presentation" : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : title ?? "Персонаж"}
     >
-      {layers.map((layer) => (
-        <g
-          key={layer.id}
-          data-layer={layer.id}
-          dangerouslySetInnerHTML={{
-            __html: scopeMarkup(
-              recolorMarkup(svgInner(layer.svg), config.skinTone, config.hairColor),
-              `${prefix}-${layer.id}-`,
-            ),
-          }}
-        />
-      ))}
+      {tone === "duo" ? (
+        <defs>
+          <filter id={`${prefix}-duo`} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values={DUO_MATRIX} />
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues={DUO_R} />
+              <feFuncG type="table" tableValues={DUO_G} />
+              <feFuncB type="table" tableValues={DUO_B} />
+            </feComponentTransfer>
+          </filter>
+        </defs>
+      ) : null}
+      <g filter={tone === "duo" ? `url(#${prefix}-duo)` : undefined}>
+        {layers.map((layer) => (
+          <g
+            key={layer.id}
+            data-layer={layer.id}
+            dangerouslySetInnerHTML={{
+              __html: scopeMarkup(
+                recolorMarkup(svgInner(layer.svg), config.skinTone, config.hairColor),
+                `${prefix}-${layer.id}-`,
+              ),
+            }}
+          />
+        ))}
+      </g>
     </svg>
   );
 }

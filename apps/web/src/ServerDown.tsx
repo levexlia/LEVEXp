@@ -3,12 +3,15 @@ import { Logo } from "./Logo";
 
 export const SERVER_DOWN_TITLE = "Сервер игры не отвечает";
 export const SERVER_DOWN_TEXT = "Твой прогресс хранится на сервере и не пропал. Попробуй обновить страницу через минуту.";
+/** P3 review: the first load got an answer, but an error (4xx) or broken data — same screen, honest title. */
+export const LOAD_FAILED_TITLE = "Не получилось загрузить игру";
+export const LOAD_FAILED_TEXT = "Твой прогресс хранится на сервере и не пропал. Попробуй обновить — обычно это помогает.";
 
 /**
  * P1 (S-1): the first load of the player failed because the server is down. No header with «0/100» and
  * «Уровень 01», no map in its starting state: those would look like lost progress. «Обновить» loads again.
  */
-export function ServerDown({ busy, failedAgain, onRetry }: { busy: boolean; failedAgain: boolean; onRetry: () => void }) {
+export function ServerDown({ busy, failedAgain, onRetry, kind = "down" }: { busy: boolean; failedAgain: boolean; onRetry: () => void; kind?: "down" | "failed" }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
@@ -22,13 +25,13 @@ export function ServerDown({ busy, failedAgain, onRetry }: { busy: boolean; fail
         </div>
       </header>
       <main>
-        <section className="panel server-down" aria-labelledby="server-down-title" data-server-down="">
-          <h1 id="server-down-title" ref={title} tabIndex={-1}>{SERVER_DOWN_TITLE}</h1>
-          <p>{SERVER_DOWN_TEXT}</p>
-          <button type="button" className="lx-btn server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>
+        <section className="panel server-down" aria-labelledby="server-down-title" data-server-down={kind}>
+          <h1 id="server-down-title" ref={title} tabIndex={-1}>{kind === "down" ? SERVER_DOWN_TITLE : LOAD_FAILED_TITLE}</h1>
+          <p>{kind === "down" ? SERVER_DOWN_TEXT : LOAD_FAILED_TEXT}</p>
+          <button type="button" className="lx-btn lx-btn--primary server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>
             <span className="lx-btn__in">{busy ? "Обновляю…" : "Обновить"}</span>
           </button>
-          <p className="server-down__note" role="status">{failedAgain && !busy ? "Пока не отвечает. Можно попробовать ещё раз чуть позже." : ""}</p>
+          <p className="server-down__note" role="status">{failedAgain && !busy ? (kind === "down" ? "Пока не отвечает. Можно попробовать ещё раз чуть позже." : "Пока не получилось. Можно попробовать ещё раз чуть позже.") : ""}</p>
         </section>
       </main>
     </div>

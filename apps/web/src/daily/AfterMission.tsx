@@ -138,7 +138,7 @@ export function AfterMission({
               <button type="button" className="lx-btn lx-btn--secondary ps-later" onClick={onClose}>
                 <span className="lx-btn__in">Пропустить</span>
               </button>
-              <button type="submit" className="lx-btn ps-primary" disabled={busy || !felt}>
+              <button type="submit" className="lx-btn lx-btn--primary ps-primary" disabled={busy || !felt}>
                 <span className="lx-btn__in">Сохранить</span>
               </button>
             </div>

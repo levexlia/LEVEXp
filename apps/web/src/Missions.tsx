@@ -196,7 +196,9 @@ export function MissionsView({
   const own = ownBoard(goals);
   return (
     <section className="panel missions-view" aria-labelledby="missions-title">
-      <h2 id="missions-title">Миссии</h2>
+      <h2 id="missions-title" className="sr-only">Миссии</h2>
+      {/* scene19: ≥ 1024px two columns — the board here, «Свои миссии / Новая миссия / Выполнены» on the right. */}
+      <div className="missions-main">
       <p className="missions-sum" role="status">
         Доступно: <b>{board.total.open}</b> · Выполнено: <b>{board.total.done}</b>
       </p>
@@ -250,6 +252,9 @@ export function MissionsView({
       ) : null}
 
       {(place === null || place === ANYWHERE) && onTemplate ? <Placeless goals={goals} busy={actions.busy} onTemplate={onTemplate} /> : null}
+      </div>
+
+      <div className="missions-aside">
 
       <OwnMissions
         rows={own.rows}
@@ -266,6 +271,7 @@ export function MissionsView({
       {board.done.length > 0 ? (
         <DoneHistory key={`done-${place ?? "all"}`} rows={board.done} recent={board.doneRecent} goals={goals} actions={actions} reducedMotion={reducedMotion} />
       ) : null}
+      </div>
     </section>
   );
 }
@@ -432,7 +438,7 @@ function NewMission({
         </select>
       </label>
       {full ? <p className="field-hint" role="status" data-own-full="true">{activeOwnLimitMessage()}</p> : null}
-      <button type="submit" className="lx-btn lx-btn--secondary lx-btn--wide" disabled={busy || full || title.trim().length === 0}>
+      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || full || title.trim().length === 0}>
         <span className="lx-btn__in">Добавить миссию</span>
       </button>
     </form>

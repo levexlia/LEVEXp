@@ -53,9 +53,13 @@ export function dayEntries(goals: readonly Goal[], day: string, now: Date): Jour
     .map((goal) => ({ ...entry(goal, now), undoable: false, undone: false }));
 }
 
-const WEEKDAY = ["ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"] as const;
-const MONTH_SHORT = ["ЯНВ", "ФЕВР", "МАРТ", "АПР", "МАЯ", "ИЮНЯ", "ИЮЛЯ", "АВГ", "СЕНТ", "ОКТ", "НОЯБ", "ДЕК"] as const;
-const MONTH_LONG = ["ЯНВАРЯ", "ФЕВРАЛЯ", "МАРТА", "АПРЕЛЯ", "МАЯ", "ИЮНЯ", "ИЮЛЯ", "АВГУСТА", "СЕНТЯБРЯ", "ОКТЯБРЯ", "НОЯБРЯ", "ДЕКАБРЯ"] as const;
+// scene19: no caps here (caps only for labels of up to 2 words): «вт 1», «30 нояб.», «30 ноября — 6 декабря».
+const WEEKDAY = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"] as const;
+const MONTH_SHORT = ["янв.", "февр.", "марта", "апр.", "мая", "июня", "июля", "авг.", "сент.", "окт.", "нояб.", "дек."] as const;
+const MONTH_LONG = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"] as const;
+
+/** «пн» → «Пн» (day name at the start of a line). */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** 0 = Sunday … 6 = Saturday, for a `YYYY-MM-DD` player day. */
 export function weekdayOf(day: string): number {
@@ -70,7 +74,7 @@ export function weekStart(day: string): string {
 export const weekdayLabel = (day: string) => WEEKDAY[weekdayOf(day)]!;
 export const dayShort = (day: string) => `${Number(day.slice(8, 10))} ${MONTH_SHORT[Number(day.slice(5, 7)) - 1]}`;
 
-/** «16 — 22 НОЯБРЯ», or «30 НОЯБРЯ — 6 ДЕКАБРЯ» across a month. */
+/** «16 — 22 ноября», or «30 ноября — 6 декабря» across a month. */
 export function weekLabel(start: string): string {
   const end = shiftDay(start, 6);
   const d = (day: string) => Number(day.slice(8, 10));

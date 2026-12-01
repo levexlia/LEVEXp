@@ -145,12 +145,23 @@ export function isServerDown(err: unknown): boolean {
   return err instanceof ApiError && (err.unreachable || err.status >= 500);
 }
 
+/** The server answered, but not with game data (broken JSON, an empty body, another shape). */
+export const BAD_ANSWER = "Сервер ответил не так, как ожидалось.";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export async function loadRoom(): Promise<RoomData> {
   const [player, goals, room] = await Promise.all([
     getJson<Player>("/player"),
     getJson<Goal[]>("/goals"),
     getJson<{ placements: Placement[] }>("/room"),
   ]);
+  // Invalid JSON arrives here as null: never let it become «no player yet» (endless placeholders).
+  if (!isRecord(player) || !isRecord(player.progress) || !Array.isArray(goals) || !isRecord(room) || !Array.isArray(room.placements)) {
+    throw new ApiError(BAD_ANSWER, 200);
+  }
   return { player, goals, placements: room.placements };
 }
 

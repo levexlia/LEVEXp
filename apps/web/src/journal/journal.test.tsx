@@ -14,8 +14,8 @@ describe("journal (pure)", () => {
   it("weeks start on Monday, labels in the mock's format", () => {
     expect(weekStart("2026-11-24")).toBe("2026-11-23");
     expect(weekStart("2026-11-22")).toBe("2026-11-16");
-    expect(weekLabel("2026-11-16")).toBe("16 — 22 НОЯБРЯ");
-    expect(weekLabel("2026-11-30")).toBe("30 НОЯБРЯ — 6 ДЕКАБРЯ");
+    expect(weekLabel("2026-11-16")).toBe("16 — 22 ноября");
+    expect(weekLabel("2026-11-30")).toBe("30 ноября — 6 декабря");
   });
 
   it("days with sphere marks (×N), a plain per-sphere count, no future days, paging bounds", () => {
@@ -27,7 +27,7 @@ describe("journal (pure)", () => {
       { id: "u", title: "Отменённая", sphere: "spirit", xpReward: 10, status: "open", undoneAt: "2026-11-24T08:00:00.000Z" },
     ];
     const week = journalWeek(goals, 0, NOW);
-    expect(week.label).toBe("23 — 29 НОЯБРЯ");
+    expect(week.label).toBe("23 — 29 ноября");
     expect(week.days.map((day) => day.day)).toEqual(["2026-11-23", "2026-11-24"]);
     // A record without XP is still a mark; a record taken back is not.
     expect(week.days[0]!.marks).toEqual([{ sphere: "health", name: "Здоровье", count: 2 }]);
@@ -37,7 +37,7 @@ describe("journal (pure)", () => {
     const last = journalWeek(goals, -1, NOW);
     expect(last.days).toHaveLength(7);
     expect(last.days.filter((day) => day.marks.length === 0)).toHaveLength(6);
-    expect(last).toMatchObject({ label: "16 — 22 НОЯБРЯ", canPrev: false, canNext: true });
+    expect(last).toMatchObject({ label: "16 — 22 ноября", canPrev: false, canNext: true });
   });
 
   it("today's entries: records of today (undoable), then the ones taken back today; canUndo is today only", () => {
@@ -114,7 +114,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     render(<App />);
     await screen.findByText(/Серия: 2/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
-    const today = screen.getByRole("region", { name: "Сегодня · ВТ 24" });
+    const today = screen.getByRole("region", { name: "Сегодня · вт 24" });
     expect(today.textContent).toContain("Если запись сделана по ошибке, её можно отменить. Это можно сделать до конца дня.");
     const row = today.querySelector('[data-entry="t"]')!;
     expect(row.querySelector(".lx-entry__meta")?.textContent).toBe("Дух · Парк");
@@ -146,7 +146,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     await screen.findByText(/Серия: 2/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     const week = screen.getByRole("region", { name: "Журнал недели" });
-    expect(week.querySelector(".lx-week__nav span")?.textContent).toBe("23 — 29 НОЯБРЯ");
+    expect(week.querySelector(".lx-week__nav span")?.textContent).toBe("23 — 29 ноября");
     const monday = week.querySelector('[data-day="2026-11-23"]')!;
     expect(monday.querySelector(".lx-sp img")?.getAttribute("src")).toBe("/map/sp_sport.svg");
     expect(monday.querySelector(".lx-sp__n")?.textContent).toBe("×2");
@@ -154,7 +154,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     expect(week.querySelector('.lx-week__sum [data-sphere="health"] em')?.textContent).toBe("2");
     expect((within(week).getByRole("button", { name: "Следующая неделя" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(week).getByRole("button", { name: "Прошлая неделя" }));
-    expect(week.querySelector(".lx-week__nav span")?.textContent).toBe("16 — 22 НОЯБРЯ");
+    expect(week.querySelector(".lx-week__nav span")?.textContent).toBe("16 — 22 ноября");
     expect(week.querySelectorAll(".lx-day")).toHaveLength(7);
     expect(week.querySelector('[data-day="2026-11-16"]')?.textContent).toContain("Без отметок");
     expect(week.querySelector('[data-day="2026-11-18"] .lx-sp img')?.getAttribute("alt")).toBe("Разум");

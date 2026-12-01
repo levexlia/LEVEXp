@@ -2,7 +2,7 @@ import { playerDay, shiftDay } from "@levex/domain";
 import { useState } from "react";
 import type { Goal } from "../api";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
-import { dayEntries, dayShort, journalWeek, todayEntries, weekdayLabel, type JournalEntry } from "./journal";
+import { capitalize, dayEntries, dayShort, journalWeek, todayEntries, weekdayLabel, type JournalEntry } from "./journal";
 
 const UNDO_ICON = "/art/scene18/ic_undo.svg";
 const UNDO_ICON_OFF = "/art/scene18/ic_undo_disabled.svg";
@@ -121,7 +121,7 @@ export function WeekJournal({ goals, now }: { goals: readonly Goal[]; now: Date 
         {week.days.map((day) => (
           <li key={day.day} className={`lx-day${day.today ? " is-today" : ""}${day.marks.length === 0 ? " is-empty" : ""}`} data-day={day.day}>
             <div className="lx-day__d">
-              <b>{day.today ? "СЕГОДНЯ" : day.weekday}</b>
+              <b>{day.today ? "Сегодня" : capitalize(day.weekday)}</b>
               <small>{day.today ? `${day.weekday} ${Number(day.day.slice(8, 10))}` : dayShort(day.day)}</small>
             </div>
             {day.marks.length > 0 ? (

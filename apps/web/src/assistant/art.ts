@@ -19,8 +19,11 @@ export function robotSrc(state: RobotState, reducedMotion: boolean): string {
 /** Default map art (idle). */
 export const ASSISTANT_ROBOT_SVG = robotSrc("idle", false);
 
-/** Box 80×120 on screen; the 48×96 body sits at (16, 20) inside it, feet at y = 116. */
-export const ASSISTANT_ROBOT_SIZE = { width: 80, height: 120 };
+/**
+ * Map robot box on screen: 64×96 (scene19, decision of Игрок 01.12; was 80×120). Joy A and the scene17 hint pose
+ * use the same box; screen C (scene16) and the chat header keep their own sizes. Feet at y ≈ 93.
+ */
+export const ASSISTANT_ROBOT_SIZE = { width: 64, height: 96 };
 
 export const CHAT_ART = {
   close: `${SCENE15}/chat/chat_close.svg`,
