@@ -130,6 +130,10 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
+  // Polish 1: in demo mode the header (with «Демо-данные») stays on screen while scrolling.
+  const demo = isDemoMode();
+  const [topEl, setTopEl] = useState<HTMLElement | null>(null);
+  useStickyTop(topEl, demo);
 
   // Only the newest reload is applied: an older one that finishes later must not bring back old XP/level.
   const refreshSeq = useRef(0);
@@ -510,14 +514,14 @@ export function App() {
     <div className="app">
       {/* scene19: same header variant as before (Серия, Энергия, XP n/100, Уровень). Until /player answers it shows
           neutral placeholders, never made-up numbers (no 0/100, 00, 50/50, «Уровень 01»). */}
-      <header className={loading ? "top is-loading" : "top"} aria-busy={loading || undefined}>
+      <header ref={setTopEl} className={["top", loading ? "is-loading" : "", demo ? "top--sticky" : ""].filter(Boolean).join(" ")} aria-busy={loading || undefined}>
         {/* 960–1023px only: the tab bar is at the bottom, so the logo stays in the header (CSS hides it elsewhere). */}
         <div className="top-brand">
           <Logo size={28} />
           <strong>LEVEX</strong>
         </div>
         <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
-        {isDemoMode() ? <DemoBadge /> : null}
+        {demo ? <DemoBadge /> : null}
         <div className="meters">
           <span className="cnt streak" title="Серия"><UiIcon name="streak" />{loading ? <i className="skel" aria-hidden="true" /> : pad2(player.streak ?? 0)}<small>Серия</small></span>
           <span className="cnt energy" title="Энергия"><UiIcon name="energy" />{loading ? <i className="skel" aria-hidden="true" /> : <>{energy.current}/{energy.max}</>}</span>
@@ -939,6 +943,30 @@ function Profile({
 /** P4: `npm run demo` starts Vite with `VITE_LEVEX_DEMO=1`. Read at render time (tests stub the env). */
 export function isDemoMode(): boolean {
   return import.meta.env.VITE_LEVEX_DEMO === "1";
+}
+
+/**
+ * Polish 1: while the header is sticky, `--lx-top-h` on <html> follows its real height (it changes with the tab
+ * title and the width) and `html.has-sticky-top` turns on `scroll-padding-top`, so anchors and keyboard focus
+ * scroll into view below the header, not under it.
+ */
+export function useStickyTop(header: HTMLElement | null, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled || !header) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--lx-top-h", `${Math.ceil(header.getBoundingClientRect().height)}px`);
+    root.classList.add("has-sticky-top");
+    measure();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      root.classList.remove("has-sticky-top");
+      root.style.removeProperty("--lx-top-h");
+    };
+  }, [header, enabled]);
 }
 
 /** P4 «Демо-данные»: always visible in the header in demo mode, so a demo screen is never taken for real data. */

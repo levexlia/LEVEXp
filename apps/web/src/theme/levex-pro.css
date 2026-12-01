@@ -531,3 +531,35 @@ h1, h2, h3 { letter-spacing: 0; }
 @media (max-width: 599px) {
   .lx-week__summary-text { padding-bottom: calc(10px + 1.5em); padding-bottom: calc(10px + 1lh); }
 }
+
+/* Polish 1: in demo mode (`npm run demo`) the header with «Демо-данные» is sticky. Opaque, under dialogs, the sheet,
+   the chat (z 5) and the toast (z 9); above the map (chips z 1, Proof z 3). Below 1024px it spans the full width
+   and keeps clear of the notch (safe-area). `--lx-top-h` (set by App) feeds scroll-padding so anchors and keyboard
+   focus never land under it; below 1024px the bottom tab bar gets the same treatment. */
+.top.top--sticky { position: sticky; top: 0; z-index: 4; background: var(--lx-bg); }
+html.has-sticky-top { scroll-padding-top: calc(var(--lx-top-h, 0px) + 12px); }
+@media (max-width: 1023px) {
+  .top.top--sticky { margin-inline: calc(-1 * var(--lx-page-pad-m)); padding: calc(12px + env(safe-area-inset-top)) var(--lx-page-pad-m) 10px;
+    border-bottom: 1px solid var(--lx-line); }
+  html.has-sticky-top { scroll-padding-bottom: calc(68px + env(safe-area-inset-bottom) + 12px); }
+}
+@media (min-width: 1024px) {
+  .top.top--sticky { padding-top: env(safe-area-inset-top); }
+}
+
+/* Polish 1: keyboard focus on a map place — a two-tone ring (dark halo under a light line) on :focus-visible.
+   An outline, not a glow: no filter or shadow, so the place glow stays on the current dome only.
+   The light line (cyan-soft #7ff3ff) is ≥ 3:1 against the night background and the dark halo against bright art. */
+.map-node__ring { fill: none; stroke-opacity: 0; pointer-events: none; }
+.map-node__ring--halo { stroke: var(--lx-bg-deep); stroke-width: 7px; }
+.map-node__ring--line { stroke: var(--lx-cyan-soft); stroke-width: 3px; }
+.map-node:focus { outline: none; }
+.map-node:focus-visible .map-node__ring { stroke-opacity: 1; }
+@media (forced-colors: active) {
+  .map-node__ring--line { stroke: Highlight; }
+}
+/* The avatar builder's sticky preview stops below the sticky header, not under it. */
+html.has-sticky-top .platform { top: calc(var(--lx-top-h, 0px) + 0.6rem); }
+/* The map's own layers (chips z 1, Proof z 3, the hint bubble z 5) stay inside the map and scroll under the header.
+   Dialogs, the sheet, the chat and the toast are outside <main> and still cover the header. */
+html.has-sticky-top .map-column { isolation: isolate; }

@@ -91,6 +91,10 @@ function SpotBadge({ spot, state, reducedMotion, onTap }: { spot: Spot; state: M
     >
       <image href={artSrc(BADGE_FILE[state], reducedMotion)} x={x - size / 2} y={y - size / 2} width={size} height={size} />
       <circle cx={x} cy={y} r={BADGE_RADIUS} fill="#fff" opacity="0" />
+      {/* Keyboard focus: a two-tone ring (dark inside, light outside) shown only on :focus-visible — an outline,
+          never a glow (the place glow belongs to the current dome only). Strokes keep their pixel width. */}
+      <circle className="map-node__ring map-node__ring--halo" cx={x} cy={y} r={BADGE_ART_RADIUS + 4} vectorEffect="non-scaling-stroke" aria-hidden="true" />
+      <circle className="map-node__ring map-node__ring--line" cx={x} cy={y} r={BADGE_ART_RADIUS + 4} vectorEffect="non-scaling-stroke" aria-hidden="true" />
     </g>
   );
 }

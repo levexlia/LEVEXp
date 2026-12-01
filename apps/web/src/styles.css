@@ -72,7 +72,6 @@ button { cursor: pointer; }
 
 .map-node { cursor: pointer; }
 .map-node:focus { outline: none; }
-.map-node:focus-visible { filter: drop-shadow(0 0 6px var(--lx-cyan)); }
 
 .spot-chip { position: absolute; z-index: 1; border: 0; cursor: pointer; transform: translate(0, -50%); }
 .spot-chip.right { transform: translate(-100%, -50%); }
