@@ -152,6 +152,25 @@ export interface Player {
 
 export type GoalStatus = "open" | "done";
 
+/** P6 focus minutes per completion: whole minutes from 1 to 240 (4 hours). */
+export const FOCUS_MINUTES_MIN = 1;
+export const FOCUS_MINUTES_MAX = 240;
+
+/** A value the server accepts as `focusMinutes`: an integer from {@link FOCUS_MINUTES_MIN} to {@link FOCUS_MINUTES_MAX}. */
+export function isFocusMinutes(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= FOCUS_MINUTES_MIN && value <= FOCUS_MINUTES_MAX;
+}
+
+/**
+ * Whole minutes of a run for `focusMinutes` (rounded down, at most {@link FOCUS_MINUTES_MAX}), or undefined
+ * when less than one minute ran: then nothing is sent.
+ */
+export function focusMinutesFromSeconds(seconds: number): number | undefined {
+  if (!Number.isFinite(seconds)) return undefined;
+  const minutes = Math.min(FOCUS_MINUTES_MAX, Math.floor(seconds / 60));
+  return minutes >= FOCUS_MINUTES_MIN ? minutes : undefined;
+}
+
 export interface Goal {
   id: string;
   title: string;
@@ -185,6 +204,12 @@ export interface Goal {
    * removed. Cleared by the next completion («Вернуть»), which follows the usual daily rules.
    */
   undoneAt?: string;
+  /**
+   * P6: minutes of a timer / stopwatch run in «Начать» before «Готово — отметить» (whole minutes,
+   * {@link FOCUS_MINUTES_MIN}–{@link FOCUS_MINUTES_MAX}). Only on done goals; «Отменить» removes it.
+   * A browser self-report: it never changes XP (no duration bonus, P-01).
+   */
+  focusMinutes?: number;
   // future: playerId, description, parentGoalId, deadline, skills
 }
 

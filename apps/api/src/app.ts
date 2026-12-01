@@ -19,6 +19,9 @@ import {
   REFLECTION_FEELINGS,
   REFLECTION_NOTE_MAX,
   TITLE_MAX_LENGTH,
+  FOCUS_MINUTES_MAX,
+  FOCUS_MINUTES_MIN,
+  isFocusMinutes,
 } from "@levex/domain";
 import {
   ArtifactAlreadyLinked,
@@ -200,7 +203,8 @@ export function buildApp(opts: {
 
   app.post<{ Params: { id: string } }>("/goals/:id/complete", async (req, reply) => {
     try {
-      const result = completeGoal(req.params.id, readArtifactId(req.body));
+      const body = readCompleteBody(req.body);
+      const result = completeGoal(req.params.id, body.artifactId, body.focusMinutes);
       if (!result) return reply.code(404).send({ error: "goal not found" });
       // 200 also when the daily rules recorded the goal without XP: awarded false plus reason and message.
       return {
@@ -354,18 +358,33 @@ function bodyHasXpReward(body: unknown): boolean {
 }
 
 /** Completion body is optional. A missing body awards XP only; `{ artifactId }` also links a photo. */
-function readArtifactId(body: unknown): string | undefined {
-  if (body == null || body === "") return undefined;
+/**
+ * Body of POST /goals/:id/complete: empty, or `{ artifactId?, focusMinutes? }`.
+ * P6: `focusMinutes` is optional; when present it must be a whole number of minutes from
+ * FOCUS_MINUTES_MIN to FOCUS_MINUTES_MAX (1–240), otherwise 400 and nothing is recorded (no clamping:
+ * the client already rounds down and caps). It is stored only on the first completion and never changes XP.
+ */
+function readCompleteBody(body: unknown): { artifactId?: string; focusMinutes?: number } {
+  if (body == null || body === "") return {};
   if (typeof body !== "object" || Array.isArray(body)) {
     throw new InvalidGoalUpdate("body must be an object");
   }
   const record = body as Record<string, unknown>;
   for (const key of Object.keys(record)) {
-    if (key !== "artifactId") throw new InvalidGoalUpdate("unknown field");
+    if (key !== "artifactId" && key !== "focusMinutes") throw new InvalidGoalUpdate("unknown field");
   }
-  if (record.artifactId === undefined) return undefined;
-  if (typeof record.artifactId !== "string" || record.artifactId.trim().length < 1) {
-    throw new InvalidGoalUpdate("artifactId must be a non-empty string");
+  const out: { artifactId?: string; focusMinutes?: number } = {};
+  if (record.artifactId !== undefined) {
+    if (typeof record.artifactId !== "string" || record.artifactId.trim().length < 1) {
+      throw new InvalidGoalUpdate("artifactId must be a non-empty string");
+    }
+    out.artifactId = record.artifactId;
   }
-  return record.artifactId;
+  if (record.focusMinutes !== undefined) {
+    if (!isFocusMinutes(record.focusMinutes)) {
+      throw new InvalidGoalUpdate(`focusMinutes must be a whole number from ${FOCUS_MINUTES_MIN} to ${FOCUS_MINUTES_MAX}`);
+    }
+    out.focusMinutes = record.focusMinutes;
+  }
+  return out;
 }

@@ -26,6 +26,7 @@ import {
   type Reflection,
   type ReflectionFeeling,
   isDisplayableImageUrl,
+  isFocusMinutes,
   levelForXp,
   progressFromProgression,
   xpForGoal,
@@ -168,6 +169,8 @@ export function undoGoal(id: string): UndoResult | undefined {
   delete nextGoal.xpGranted;
   delete nextGoal.noXpReason;
   nextGoal.undoneAt = clock().toISOString();
+  // P6: the focus minutes belong to this record and leave with it.
+  delete nextGoal.focusMinutes;
   if (removedXp > 0) next.player = playerWithXp(next.player, -removedXp, nextGoal.sphere);
   commitState(next);
   return { goal: goals.get(id)!, progress: getProgress(), removedXp, today: todayAwards() };
@@ -617,7 +620,7 @@ export function saveReflection(id: string, input: { felt: string; note?: string 
  * the goal's sphere is creativity. Returns undefined if the goal is not found.
  * Linking is checked before any XP is granted. Memory changes only after the file write.
  */
-export function completeGoal(id: string, artifactId?: string): CompleteResult | undefined {
+export function completeGoal(id: string, artifactId?: string, focusMinutes?: number): CompleteResult | undefined {
   const goal = goals.get(id);
   if (!goal) return undefined;
   const first = goal.status !== "done";
@@ -643,6 +646,10 @@ export function completeGoal(id: string, artifactId?: string): CompleteResult | 
     nextGoal.status = "done";
     nextGoal.completedAt = clock().toISOString();
     delete nextGoal.undoneAt;
+    // P6: minutes are stored only with the first completion; a repeated POST on a done goal changes nothing.
+    // They never take part in the XP decision above or the amount below.
+    if (focusMinutes !== undefined && isFocusMinutes(focusMinutes)) nextGoal.focusMinutes = focusMinutes;
+    else delete nextGoal.focusMinutes;
     if (decision.award) {
       const photoLinked = willLink || hasLinkedPhoto(next.artifacts, id);
       const amount = xpGrantedForGoal({
@@ -1113,6 +1120,9 @@ function parseGoal(file: string, value: unknown, index: number): Goal {
     }
     goal.noXpReason = raw.noXpReason;
   }
+  // P6 (01.12.2026): older files have no focusMinutes. A value that is not 1–240 whole minutes, or one on an
+  // open goal, is dropped (not an error): the rest of the game must still load.
+  if (raw.focusMinutes !== undefined && raw.status === "done" && isFocusMinutes(raw.focusMinutes)) goal.focusMinutes = raw.focusMinutes;
   if (raw.reflection !== undefined) {
     const r = raw.reflection as Record<string, unknown> | null;
     if (!r || typeof r !== "object" || !(REFLECTION_FEELINGS as readonly unknown[]).includes(r.felt) || typeof r.at !== "string") {

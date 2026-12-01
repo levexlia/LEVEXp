@@ -265,6 +265,14 @@ export function placelessBoard(goals: readonly Goal[], now = new Date()): Array<
  * 3. Repeats whose template already gave XP today, marked «без XP сегодня».
  * Skips templates already open and places that are still locked (R-XP-8).
  */
+/** Index of the work template the plan starts with on `day` (`YYYY-MM-DD`): day number since 1970 modulo `count`. */
+export function workRotation(day: string, count: number): number {
+  if (count <= 0) return 0;
+  const [y, m, d] = day.split("-").map(Number);
+  const index = Math.floor(Date.UTC(y!, (m ?? 1) - 1, d ?? 1) / 86_400_000);
+  return ((index % count) + count) % count;
+}
+
 export function planChips(
   goals: readonly Goal[],
   level: number,
@@ -307,6 +315,15 @@ export function planChips(
   // Never-done templates, grouped by sphere; spheres with the least XP first, one chip per sphere per round.
   const candidates: Array<{ id: string; title: string; sphere: string }> = [...SEED_TEMPLATES, ...SPHERE_TEMPLATES]
     .filter((template) => !lastDone.has(template.id) && usable(template.id, template.sphere));
+  // P6 extra: the work templates take turns by player day (deterministic, no randomness), so the newer
+  // P5 ones are suggested too and not only «25 минут над важной задачей» until it is done.
+  const work = candidates.filter((template) => template.sphere === "career");
+  if (work.length > 1) {
+    const shift = workRotation(playerDay(now), work.length);
+    const rotated = [...work.slice(shift), ...work.slice(0, shift)];
+    let next = 0;
+    for (let i = 0; i < candidates.length; i += 1) if (candidates[i]!.sphere === "career") candidates[i] = rotated[next++]!;
+  }
   const spheres = [...new Set(candidates.map((template) => template.sphere))]
     .map((sphere, order) => ({ sphere, order, xp: xpBySphere[sphere] ?? 0 }))
     .sort((a, b) => a.xp - b.xp || a.order - b.order);

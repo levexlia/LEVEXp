@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_AVATAR_CONFIG, canUndo } from "@levex/domain";
 import { App } from "../App";
 import type { Goal } from "../api";
-import { journalWeek, todayEntries, weekLabel, weekStart } from "./journal";
+import { WeekJournal } from "./Journal";
+import { focusOf, journalWeek, todayEntries, weekLabel, weekStart } from "./journal";
 
 const NOW = new Date("2026-11-24T10:00:00.000Z"); // Tue 24.11, 12:00 in Israel
 const done = (id: string, sphere: string, iso: string, extra: Partial<Goal> = {}): Goal => ({ id, title: `Миссия ${id}`, sphere, xpReward: 10, status: "done", completedAt: iso, xpGranted: 10, ...extra });
@@ -162,5 +163,43 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     const text = week.textContent ?? "";
     expect(text).not.toMatch(/%|из \d|пропуск|провал/i);
     expect(week.querySelector("progress, .bar, .bars, [role='progressbar']")).toBeNull();
+  });
+});
+
+describe("P6 focus minutes in «Журнал недели»", () => {
+  afterEach(() => cleanup());
+  const goals: Goal[] = [
+    done("a", "career", "2026-11-23T06:00:00.000Z", { focusMinutes: 25 }),
+    done("b", "health", "2026-11-23T21:30:00.000Z", { focusMinutes: 10 }), // 23:30 on Mon 23.11 in Israel
+    done("c", "career", "2026-11-23T22:30:00.000Z", { focusMinutes: 40 }), // 00:30 on Tue 24.11 in Israel
+    done("d", "mind", "2026-11-24T06:00:00.000Z"), // no timer
+    done("e", "mind", "2026-11-17T06:00:00.000Z", { focusMinutes: 60 }), // the week before
+    { id: "u", title: "Отменённая", sphere: "career", xpReward: 10, status: "open", undoneAt: "2026-11-24T08:00:00.000Z" },
+  ];
+
+  it("per day and per week, Israel day boundaries; open goals and broken values count 0", () => {
+    const week = journalWeek(goals, 0, NOW);
+    expect(week.days.map((day) => [day.day, day.focusMinutes])).toEqual([["2026-11-23", 35], ["2026-11-24", 40]]);
+    expect(week.focusMinutes).toBe(75);
+    expect(journalWeek(goals, -1, NOW).focusMinutes).toBe(60);
+    expect(focusOf({ status: "open", focusMinutes: 30 })).toBe(0);
+    expect(focusOf({ status: "done", focusMinutes: 999 })).toBe(0);
+    expect(focusOf({ status: "done" })).toBe(0);
+  });
+
+  it("shows «Фокус: N мин» on days with minutes and «Фокус за неделю: N мин»; nothing at all without minutes", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    try {
+      const view = render(<WeekJournal goals={goals} now={NOW} />);
+      expect([...view.container.querySelectorAll(".lx-day__focus")].map((e) => e.textContent)).toEqual(["Фокус: 35 мин", "Фокус: 40 мин"]);
+      expect(view.container.querySelector(".lx-week__focus")?.textContent).toBe("Фокус за неделю: 75 мин");
+      view.unmount();
+      const plain = render(<WeekJournal goals={goals.map(({ focusMinutes: _m, ...goal }) => goal)} now={NOW} />);
+      expect(plain.container.querySelector(".lx-day__focus, .lx-week__focus")).toBeNull();
+      expect(plain.container.textContent).not.toMatch(/Фокус|мин/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

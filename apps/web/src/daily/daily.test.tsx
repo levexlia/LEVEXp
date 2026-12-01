@@ -2,10 +2,10 @@
 /** Usefulness v1 (spec 24.11.2026): «Повторить завтра» + empty-day plan, «Начать», micro-reflection, limit texts. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_AVATAR_CONFIG, SEED_TEMPLATES as SEED_TEMPLATES_FOR_TEST, SPHERE_TEMPLATES, builtInTemplate, dailyLedger, noXpMessage, templateNoXpReason, xpPromiseLabel } from "@levex/domain";
+import { DEFAULT_AVATAR_CONFIG, SEED_TEMPLATES as SEED_TEMPLATES_FOR_TEST, SPHERE_TEMPLATES, playerDay, builtInTemplate, dailyLedger, noXpMessage, templateNoXpReason, xpPromiseLabel } from "@levex/domain";
 import { App } from "../App";
 import type { Goal } from "../api";
-import { ownBoard, placelessBoard, planChips, todayBoard } from "../map/missions";
+import { ownBoard, placelessBoard, planChips, todayBoard, workRotation } from "../map/missions";
 import { sphereHint, sphereRows } from "../map/resources";
 import { activityAid, clock } from "./activity";
 import { notePlaceholder } from "./AfterMission";
@@ -71,6 +71,7 @@ function server(initial: Goal[], options: { level?: number; awarded?: number; ca
       const goal = goals.find((item) => item.id === done[1])!;
       goal.status = "done";
       goal.completedAt = new Date().toISOString();
+      if (typeof body?.focusMinutes === "number") goal.focusMinutes = body.focusMinutes;
       if (options.capped) {
         goal.xpGranted = 0;
         goal.noXpReason = "daily_cap";
@@ -116,9 +117,11 @@ describe("empty-day plan and «Сегодня» day (spec №1, R-XP-5)", () => 
     expect(chips.every((chip) => chip.kind === "repeat")).toBe(true);
     expect(chips[1]).toMatchObject({ repeatOf: "g1" });
     // A fresh player without seed goals gets the seed template ids.
-    expect(planChips([], 1).map((chip) => [chip.kind, chip.templateId])).toEqual([["new", "seed-walk"], ["new", "seed-read"], ["new", "career-focus"]]);
+    // P6: the work suggestion of the day comes from the rotation (all 7 work templates are never done here).
+    const work = SPHERE_TEMPLATES.filter((t) => t.sphere === "career")[workRotation(playerDay(new Date()), 7)]!.id;
+    expect(planChips([], 1).map((chip) => [chip.kind, chip.templateId])).toEqual([["new", "seed-walk"], ["new", "seed-read"], ["new", work]]);
     // An open seed is not offered again.
-    expect(planChips([WALK, done(READ)], 1).map((chip) => chip.key)).toEqual(["seed-read", "career-focus", "finance-spend"]);
+    expect(planChips([WALK, done(READ)], 1).map((chip) => chip.key)).toEqual(["seed-read", work, "finance-spend"]);
   });
 
   it("counts «Выполнено сегодня» by the Israeli day and keeps tomorrow's copies out of today", () => {
@@ -495,12 +498,13 @@ describe("placeless sphere missions (Карьера, Финансы, Отнош�
     await waitFor(() => expect(api.goals[0]).toMatchObject({ status: "done", xpGranted: 10 }));
   });
 
-  it("P5: an own mission with no time in the title still has no «Начать» (only templates bring the stopwatch)", async () => {
+  it("P6 (T-4): an own mission with no time in the title has «Начать» with an optional stopwatch", async () => {
     const own: Goal = { id: "o1", title: "Позвонить в банк", sphere: "health", xpReward: 10, status: "open" };
     server([own]);
     await renderApp();
     const today = screen.getByRole("complementary", { name: "Сегодня" });
-    expect(within(today).queryByRole("button", { name: "Начать: Позвонить в банк" })).toBeNull();
+    fireEvent.click(within(today).getByRole("button", { name: "Начать: Позвонить в банк" }));
+    expect(screen.getByRole("dialog", { name: "Позвонить в банк" }).getAttribute("data-activity")).toBe("stopwatch");
   });
 
   it("plan: new missions come from the spheres with the least XP, one per sphere, max 3", () => {
@@ -510,7 +514,28 @@ describe("placeless sphere missions (Карьера, Финансы, Отнош�
     expect(chips.every((chip) => chip.kind === "new")).toBe(true);
     // A bigger limit cycles the spheres again in the same order.
     expect(planChips([], 1, now, { health: 20, mind: 10, career: 30 }, 6).map((chip) => chip.templateId))
-      .toEqual(["finance-spend", "rel-write", "seed-read", "seed-walk", "career-focus", "finance-sub"]);
+      .toEqual(["finance-spend", "rel-write", "seed-read", "seed-walk", "career-finish", "finance-sub"]);
+  });
+
+  it("P6: the work suggestion rotates by player day over all work templates — deterministic, no randomness", () => {
+    const workIds = SPHERE_TEMPLATES.filter((t) => t.sphere === "career").map((t) => t.id);
+    const workOf = (iso: string, goals: Goal[] = []) => planChips(goals, 1, new Date(iso), { health: 50, mind: 50 }).find((chip) => chip.sphere === "career" && chip.kind === "new")?.templateId;
+    // Seven days in a row (08:00 UTC = 10:00 in Israel) give seven different work templates, so the P5 ones come up too.
+    const week = Array.from({ length: 7 }, (_, i) => workOf(`2026-11-${String(23 + i).padStart(2, "0")}T08:00:00.000Z`));
+    expect(new Set(week)).toEqual(new Set(workIds));
+    for (const id of ["career-inbox", "career-meeting", "career-finish", "career-wrapup"]) expect(week).toContain(id);
+    // Same day → same answer (no Math.random); the day changes at midnight in Israel, not UTC.
+    expect(workOf("2026-11-24T08:00:00.000Z")).toBe(workOf("2026-11-24T20:00:00.000Z"));
+    expect(workOf("2026-11-24T21:30:00.000Z")).toBe(workOf("2026-11-24T08:00:00.000Z")); // 23:30 in Israel
+    expect(workOf("2026-11-24T22:30:00.000Z")).toBe(workOf("2026-11-25T08:00:00.000Z")); // 00:30 on 25.11 in Israel
+    expect(workRotation("2026-11-24", 7)).toBe(5);
+    expect(workOf("2026-11-24T08:00:00.000Z")).toBe("career-finish");
+    // Done work templates leave the rotation; the rest still take turns.
+    const doneGoal = (templateId: string): Goal => ({ id: templateId, title: templateId, sphere: "career", xpReward: 10, status: "done", templateId, completedAt: "2026-11-20T08:00:00.000Z", xpGranted: 10 });
+    const left = workIds.filter((id) => id !== "career-finish");
+    const week2 = Array.from({ length: 6 }, (_, i) => workOf(`2026-11-${String(23 + i).padStart(2, "0")}T08:00:00.000Z`, [doneGoal("career-finish")]));
+    expect(week2.every((id) => left.includes(id!))).toBe(true);
+    expect(new Set(week2).size).toBe(6);
   });
 
   it("plan: repeats that can still give XP first, then new ones, then repeats «без XP сегодня»; never more than 3", () => {
@@ -834,5 +859,91 @@ describe("scene17/18 UI: B2 «где угодно», empty states, «Свои м
     server([WALK, ownDone(1), ownDone(2)]);
     await renderApp();
     expect(document.querySelector("[data-hint]")).toBeNull();
+  });
+});
+
+describe("P6 focus minutes from «Начать»", () => {
+  beforeEach(() => {
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  function clockAt(start: number) {
+    let t = start;
+    vi.spyOn(Date, "now").mockImplementation(() => t);
+    return (seconds: number) => { t = start + seconds * 1000; };
+  }
+  const startScreen = async (title: string) => {
+    const today = screen.getByRole("complementary", { name: "Сегодня" });
+    fireEvent.click(within(today).getByRole("button", { name: `Начать: ${title}` }));
+    return screen.getByRole("dialog", { name: title });
+  };
+  const completeBody = (api: ReturnType<typeof server>, id: string) => api.calls.find((call) => call.url === `/goals/${id}/complete`);
+
+  it("a finished timer sends its whole minutes (a countdown counts up to its length); the screen says what goes to the journal", async () => {
+    const api = server([WALK]);
+    await renderApp();
+    const sheet = await startScreen(WALK.title);
+    const set = clockAt(1_800_000_000_000);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Запустить таймер" }));
+    set(25 * 60); // ran past the 20 minutes
+    fireEvent.click(within(sheet).getByRole("button", { name: "Пауза" }));
+    expect(sheet.querySelector(".activity__focus")?.textContent).toBe("В журнал запишется: 20 мин фокуса");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(completeBody(api, "g1")).toBeTruthy());
+    expect(completeBody(api, "g1")!.body).toEqual({ focusMinutes: 20 });
+    expect(api.goals[0]).toMatchObject({ status: "done", xpGranted: 10, focusMinutes: 20 });
+  });
+
+  it("a stopwatch on an own mission sends minutes rounded down, also while still running", async () => {
+    const own: Goal = { id: "o1", title: "Написать отчёт", sphere: "health", xpReward: 10, status: "open" };
+    const api = server([own]);
+    await renderApp();
+    const sheet = await startScreen("Написать отчёт");
+    const set = clockAt(1_800_000_000_000);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Запустить секундомер" }));
+    set(12 * 60 + 59);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(completeBody(api, "o1")).toBeTruthy());
+    expect(completeBody(api, "o1")!.body).toEqual({ focusMinutes: 12 });
+  });
+
+  it("without a timer, or under one minute, the completion is the usual one: no focusMinutes field", async () => {
+    const api = server([WALK]);
+    await renderApp();
+    const sheet = await startScreen(WALK.title);
+    expect(sheet.querySelector(".activity__focus")).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(completeBody(api, "g1")).toBeTruthy());
+    expect(completeBody(api, "g1")!.body).toBeUndefined();
+  });
+
+  it("a page counter is not a focus session: no focusMinutes field", async () => {
+    const api = server([READ]);
+    await renderApp();
+    const sheet = await startScreen(READ.title);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Плюс страница" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(completeBody(api, "g2")).toBeTruthy());
+    expect(completeBody(api, "g2")!.body).toBeUndefined();
+  });
+
+  it("59 seconds of a stopwatch send nothing", async () => {
+    const own: Goal = { id: "o2", title: "Короткое дело", sphere: "health", xpReward: 10, status: "open" };
+    const api = server([own]);
+    await renderApp();
+    const sheet = await startScreen("Короткое дело");
+    const set = clockAt(1_800_000_000_000);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Запустить секундомер" }));
+    set(59);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Пауза" }));
+    expect(sheet.querySelector(".activity__focus")).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Готово — отметить" }));
+    await waitFor(() => expect(completeBody(api, "o2")).toBeTruthy());
+    expect(completeBody(api, "o2")!.body).toBeUndefined();
   });
 });

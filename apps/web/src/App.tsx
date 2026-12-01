@@ -294,14 +294,14 @@ export function App() {
     });
   }
 
-  async function finish(goalId: string) {
+  async function finish(goalId: string, focusMinutes?: number) {
     setBusy(true);
     setError(null);
     try {
       const before = player?.progress.xp ?? 0;
       const wasOpen = goals.find((goal) => goal.id === goalId)?.status !== "done";
       const beforeLevel = level;
-      const done = await completeGoal(goalId);
+      const done = await completeGoal(goalId, focusMinutes);
       setActivity(null);
       applyAnswer(done.goal, done.progress);
       await completed(before, done, wasOpen, beforeLevel);

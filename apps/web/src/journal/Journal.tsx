@@ -2,7 +2,7 @@ import { playerDay, shiftDay } from "@levex/domain";
 import { useState } from "react";
 import type { Goal } from "../api";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
-import { capitalize, dayEntries, dayShort, journalWeek, todayEntries, weekdayLabel, type JournalEntry } from "./journal";
+import { capitalize, dayEntries, dayShort, focusLabel, journalWeek, todayEntries, weekdayLabel, type JournalEntry } from "./journal";
 
 const UNDO_ICON = "/art/scene18/ic_undo.svg";
 const UNDO_ICON_OFF = "/art/scene18/ic_undo_disabled.svg";
@@ -136,6 +136,7 @@ export function WeekJournal({ goals, now }: { goals: readonly Goal[]; now: Date 
             ) : (
               <div className="lx-day__rest"><img src="/art/scene18/day_empty.svg" width={18} height={18} alt="" />Без отметок</div>
             )}
+            {day.focusMinutes > 0 ? <span className="lx-day__focus" data-focus={day.focusMinutes}>Фокус: {focusLabel(day.focusMinutes)}</span> : null}
           </li>
         ))}
       </ul>
@@ -153,6 +154,8 @@ export function WeekJournal({ goals, now }: { goals: readonly Goal[]; now: Date 
       ) : (
         <p className="empty" data-empty="week">За эту неделю отметок нет.</p>
       )}
+      {/* P6: only when there is something; no line, goal or comparison for a week without focus minutes. */}
+      {week.focusMinutes > 0 ? <p className="lx-week__focus" data-focus-week={week.focusMinutes}>Фокус за неделю: {focusLabel(week.focusMinutes)}</p> : null}
     </section>
   );
 }
