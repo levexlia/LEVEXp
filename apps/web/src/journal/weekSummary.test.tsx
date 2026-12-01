@@ -308,4 +308,17 @@ describe("«Включить заметки»", () => {
     expect((within(week).getByLabelText("Текст итога") as HTMLTextAreaElement).value).toBe(FULL);
     expect(localStorage.length).toBe(0);
   });
+
+  it("P4: wrapped lines never clip — the field grows to its content (and stays as is when it fits)", async () => {
+    // jsdom has no layout: pretend the wrapped text is taller than the rows give.
+    const proto = HTMLTextAreaElement.prototype;
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(() => 487);
+    vi.spyOn(proto, "clientHeight", "get").mockImplementation(() => 426);
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(() => 428);
+    const { field } = await openSummary();
+    expect(field.style.minHeight).toBe("489px");
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(() => 400);
+    window.dispatchEvent(new Event("resize"));
+    expect(field.style.minHeight).toBe("");
+  });
 });

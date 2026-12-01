@@ -517,6 +517,7 @@ export function App() {
           <strong>LEVEX</strong>
         </div>
         <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
+        {isDemoMode() ? <DemoBadge /> : null}
         <div className="meters">
           <span className="cnt streak" title="Серия"><UiIcon name="streak" />{loading ? <i className="skel" aria-hidden="true" /> : pad2(player.streak ?? 0)}<small>Серия</small></span>
           <span className="cnt energy" title="Энергия"><UiIcon name="energy" />{loading ? <i className="skel" aria-hidden="true" /> : <>{energy.current}/{energy.max}</>}</span>
@@ -935,6 +936,22 @@ function Profile({
 }
 
 /** Nickname: 1–32 characters after trimming (NICKNAME_MAX_LENGTH), checked here and by PATCH /player. */
+/** P4: `npm run demo` starts Vite with `VITE_LEVEX_DEMO=1`. Read at render time (tests stub the env). */
+export function isDemoMode(): boolean {
+  return import.meta.env.VITE_LEVEX_DEMO === "1";
+}
+
+/** P4 «Демо-данные»: always visible in the header in demo mode, so a demo screen is never taken for real data. */
+function DemoBadge() {
+  return (
+    <p className="demo-badge" data-demo-badge="">
+      <span aria-hidden="true" className="demo-badge__dot" />
+      Демо-данные
+      <span className="sr-only">: это показ на примерном игроке, не настоящий прогресс</span>
+    </p>
+  );
+}
+
 export function nicknameError(value: string): string | null {
   const text = value.trim();
   if (text.length === 0) return "Введи ник";

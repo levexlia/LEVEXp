@@ -515,3 +515,19 @@ h1, h2, h3 { letter-spacing: 0; }
 .lx-week__notes { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 500 var(--lx-fs-meta)/1.3 var(--lx-font-text); color: var(--lx-text); cursor: pointer; }
 .lx-week__notes input { width: 20px; height: 20px; margin: 0; accent-color: var(--lx-cyan); }
 .lx-week__notes input:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: 2px; }
+
+/* P4 «Демо-данные»: the badge exists only under `npm run demo`. Below 960px it sits alone on the first header line (the meters row is 100% wide). */
+.top .demo-badge { order: 0; display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: var(--lx-chip-h); padding: 0 10px;
+  border: 1px solid var(--lx-gold); border-radius: var(--lx-chamfer-chip); background: color-mix(in srgb, var(--lx-gold) 14%, var(--lx-bg));
+  color: var(--lx-gold); font: 700 var(--lx-fs-caption)/1 var(--lx-font-text); letter-spacing: .02em; white-space: nowrap; }
+.demo-badge__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lx-gold); flex: none; }
+@media (min-width: 960px) {
+  .top:has(.demo-badge) .screen-title { margin-right: 0; }
+  .top .demo-badge { margin-right: auto; }
+}
+
+/* P4 fix: at phone width the summary lines wrap, so `rows` (one per line + 1) falls short; one more row of height
+   keeps the last line from being clipped. */
+@media (max-width: 599px) {
+  .lx-week__summary-text { padding-bottom: calc(10px + 1.5em); padding-bottom: calc(10px + 1lh); }
+}

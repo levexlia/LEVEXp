@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { assertDemoNotReal } from "./demo/guard.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -1331,10 +1332,20 @@ function parseRoom(file: string, value: unknown, loadedArtifacts: Map<string, Ar
   return { placements };
 }
 
+/**
+ * P4 «Демо-данные»: in demo mode (`LEVEX_DEMO=1`, set by `npm run demo`) the store refuses to open the real
+ * player file — before anything is read or written. Exported for tests.
+ */
+export function bootDataFile(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  const file = env.DATA_FILE?.trim() || DEFAULT_DATA_FILE;
+  if (env.LEVEX_DEMO === "1") assertDemoNotReal(file, env);
+  return file;
+}
+
 function boot(): void {
   // Vitest imports this module. Stay in memory so tests never touch DATA_FILE.
   if (process.env.VITEST) return;
-  openStore(process.env.DATA_FILE?.trim() || DEFAULT_DATA_FILE);
+  openStore(bootDataFile());
 }
 
 boot();
