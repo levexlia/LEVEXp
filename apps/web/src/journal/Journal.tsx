@@ -114,22 +114,31 @@ export function TodayRecords({
  */
 function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[]; offset: number; now: Date; onNotice?: (text: string) => void }) {
   const [open, setOpen] = useState(false);
+  // Notes after missions are private: off every time the summary is opened (not remembered).
+  const [withNotes, setWithNotes] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const text = open ? weekSummary(goals, offset, now) : "";
+  const text = open ? weekSummary(goals, offset, now, { notes: withNotes }) : "";
   async function copy() {
     const ok = await copyText(text, field.current);
     onNotice?.(ok ? COPY_DONE : COPY_FAILED);
   }
   return (
     <div className="lx-week__summary">
-      <button type="button" className="lx-btn lx-btn--secondary lx-week__summary-btn" aria-expanded={open} aria-controls="week-summary" onClick={() => setOpen((value) => !value)}>
+      <button type="button" className="lx-btn lx-btn--secondary lx-week__summary-btn" aria-expanded={open} aria-controls="week-summary" onClick={() => {
+          setOpen((value) => !value);
+          setWithNotes(false);
+        }}>
         <span className="lx-btn__in">Итог недели</span>
       </button>
       {open ? (
         <div id="week-summary" className="lx-week__summary-box">
+          <label className="lx-week__notes">
+            <input type="checkbox" checked={withNotes} onChange={(event) => setWithNotes(event.target.checked)} aria-describedby="week-summary-note" />
+            <span>Включить заметки</span>
+          </label>
           <label className="journal-label" htmlFor="week-summary-text">Текст итога</label>
           <textarea id="week-summary-text" ref={field} className="lx-week__summary-text" readOnly value={text} rows={Math.min(30, text.split("\n").length + 1)} />
-          <p className="journal-note">Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке.</p>
+          <p className="journal-note" id="week-summary-note">Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке. Заметки после миссий попадают в текст, только если отмечено «Включить заметки».</p>
           <button type="button" className="lx-btn lx-btn--primary lx-week__copy" onClick={() => void copy()}>
             <span className="lx-btn__in">Скопировать</span>
           </button>

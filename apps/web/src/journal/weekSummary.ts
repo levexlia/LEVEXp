@@ -1,7 +1,8 @@
 /**
  * P8 «Итог недели»: a plain text of one journal week, built here on the device (no AI, nothing is sent).
  * It is the same week as «Журнал недели» (Monday–Sunday, Asia/Jerusalem player days, see journalWeek):
- * days with marks, marks per sphere, focus minutes, completed «Главное», notes after missions and XP.
+ * days with marks, marks per sphere, focus minutes, completed «Главное» and XP. Notes after missions (feeling and
+ * note text) are private: they are added only with `{ notes: true }` — the «Включить заметки» box, off by default.
  * Neutral on purpose: no rating of the week, no comparison with other weeks, nothing about what was not done.
  */
 import { REFLECTION_LABEL, playerDayOf } from "@levex/domain";
@@ -34,8 +35,13 @@ function weekRecords(goals: readonly Goal[], week: JournalWeek): Goal[] {
     .sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? ""));
 }
 
+export interface WeekSummaryOptions {
+  /** Add «Заметки после миссий» (feelings and note texts). Default `false`: notes are private. */
+  notes?: boolean;
+}
+
 /** The summary of journal week `offset` (0 — this week, −1 — the week before), as plain text lines. */
-export function weekSummary(goals: readonly Goal[], offset: number, now: Date): string {
+export function weekSummary(goals: readonly Goal[], offset: number, now: Date, options: WeekSummaryOptions = {}): string {
   const week = journalWeek(goals, offset, now);
   const lines = [`${WEEK_SUMMARY_TITLE}: ${week.label}`, ""];
   const marked = week.days.filter((day) => day.marks.length > 0);
@@ -59,7 +65,7 @@ export function weekSummary(goals: readonly Goal[], offset: number, now: Date): 
     lines.push("", "Выполненное «Главное»");
     for (const goal of pinned) lines.push(`• «${goal.title}» — ${dayName(playerDayOf(goal.completedAt)!)}`);
   }
-  const notes = records.filter((goal) => goal.reflection);
+  const notes = options.notes === true ? records.filter((goal) => goal.reflection) : [];
   if (notes.length > 0) {
     lines.push("", "Заметки после миссий");
     for (const goal of notes) {

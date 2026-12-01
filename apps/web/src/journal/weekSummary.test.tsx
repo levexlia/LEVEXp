@@ -28,7 +28,7 @@ const SAMPLE: Goal[] = [
   { id: "open", title: "Подготовиться к встрече", sphere: "career", xpReward: 10, status: "open", templateId: "career-meeting", pinnedOn: "2026-12-01" },
 ];
 
-const FULL = `Итог недели: 30 ноября — 6 декабря
+const FULL_WITH_NOTES = `Итог недели: 30 ноября — 6 декабря
 
 По дням
 Пн, 30 нояб. — 3 отметки: Здоровье ×2, Разум. Фокус: 35 мин
@@ -51,13 +51,31 @@ const FULL = `Итог недели: 30 ноября — 6 декабря
 XP за неделю: 40
 Это собственные отметки: XP начисляется за самоотчёт, без проверки.`;
 
+/** Default: no «Заметки после миссий» — neither feelings nor note texts (notes are private). */
+const FULL = FULL_WITH_NOTES.replace(/\n\nЗаметки после миссий\n[^]*?(?=\n\nXP за неделю)/, "");
+const NOTE_BITS = ["Заметки после миссий", "Без спешки", "Легко", "Было трудно", "Нормально"];
+
 const EMPTY = `Итог недели: 30 ноября — 6 декабря
 
 За неделю отметок нет.`;
 
 describe("weekSummary text", () => {
-  it("a sample week: days with marks, per sphere, focus, completed «Главное», notes, XP with the self-report note", () => {
+  it("a sample week: days with marks, per sphere, focus, completed «Главное», XP with the self-report note", () => {
     expect(weekSummary(SAMPLE, 0, NOW)).toBe(FULL);
+  });
+
+  it("notes are private: by default (and with notes: false) neither the section nor any feeling or note text", () => {
+    for (const text of [weekSummary(SAMPLE, 0, NOW), weekSummary(SAMPLE, 0, NOW, {}), weekSummary(SAMPLE, 0, NOW, { notes: false })]) {
+      for (const bit of NOTE_BITS) expect(text, bit).not.toContain(bit);
+    }
+    expect(FULL).toContain("XP за неделю: 40");
+  });
+
+  it("with notes: true the section comes back with feelings and note texts, the rest is the same", () => {
+    const text = weekSummary(SAMPLE, 0, NOW, { notes: true });
+    expect(text).toBe(FULL_WITH_NOTES);
+    expect(text).toContain("Заметки после миссий\n• Пн, 30 нояб., «Утренняя прогулка 20 мин»: Легко — Без спешки\n• Вт, 1 дек., «25 минут над важной задачей»: Было трудно");
+    expect(text.replace(/\n\nЗаметки после миссий\n[^]*?(?=\n\nXP за неделю)/, "")).toBe(FULL);
   });
 
   it("an empty week: only the title and «За неделю отметок нет.» — no XP line, no rating", () => {
@@ -109,7 +127,7 @@ ${WEEK_SUMMARY_XP_NOTE}`);
 
   it("neutral words only: no rating, no comparison, nothing about undone things; XP is «XP»", () => {
     const forbidden = ["хорош", "плох", "лучше", "хуже", "прошл", "рекорд", "сравн", "не выполн", "не сдела", "невыполн", "пропущ", "пропуст", "упущ", "должн", "надо", "молодец", "отличн", "успе", "провал", "мало", "всего лишь", "сделала", "сделал ", "опыт", "очк", "%"];
-    for (const text of [FULL, EMPTY, weekSummary(SAMPLE, -1, NOW)]) {
+    for (const text of [FULL, FULL_WITH_NOTES, EMPTY, weekSummary(SAMPLE, -1, NOW)]) {
       for (const word of forbidden) expect(text.toLowerCase(), word).not.toContain(word);
     }
     expect(FULL).toContain("XP за неделю: 40");
@@ -139,6 +157,8 @@ function server(goals: Goal[]) {
   return calls;
 }
 
+const CAPTION = "Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке. Заметки после миссий попадают в текст, только если отмечено «Включить заметки».";
+
 describe("«Итог недели» and «Скопировать» in Профиль", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -166,7 +186,8 @@ describe("«Итог недели» and «Скопировать» in Профи
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.getAttribute("aria-controls")).toBe("week-summary");
     const field = within(week).getByLabelText("Текст итога") as HTMLTextAreaElement;
-    return { calls, week, field, before: calls.length };
+    const notes = within(week).getByRole("checkbox", { name: "Включить заметки" }) as HTMLInputElement;
+    return { calls, week, field, notes, toggle, before: calls.length };
   }
   const liveWith = (text: string) => [...document.querySelectorAll("[aria-live], [role=status], [role=alert]")].filter((node) => node.textContent?.includes(text));
 
@@ -174,7 +195,7 @@ describe("«Итог недели» and «Скопировать» in Профи
     const { calls, field, before, week } = await openSummary(SAMPLE);
     expect(field.value).toBe(FULL);
     expect(field.readOnly).toBe(true);
-    expect(within(week).getByText("Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке.")).toBeTruthy();
+    expect(within(week).getByText(CAPTION)).toBeTruthy();
     expect(calls.length).toBe(before);
   });
 
@@ -221,5 +242,70 @@ describe("«Итог недели» and «Скопировать» in Профи
     const { week, field } = await openSummary(SAMPLE);
     fireEvent.click(within(week).getByRole("button", { name: "Прошлая неделя" }));
     expect(field.value.startsWith("Итог недели: 23 — 29 ноября")).toBe(true);
+  });
+});
+
+describe("«Включить заметки»", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function openSummary() {
+    server(SAMPLE);
+    render(<App />);
+    await screen.findByText(/Серия: 1/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Профиль" })[0]!);
+    const week = await screen.findByRole("region", { name: "Журнал недели" });
+    const toggle = within(week).getByRole("button", { name: "Итог недели" });
+    fireEvent.click(toggle);
+    return { week, toggle, field: within(week).getByLabelText("Текст итога") as HTMLTextAreaElement, notes: () => within(week).getByRole("checkbox", { name: "Включить заметки" }) as HTMLInputElement };
+  }
+
+  it("unchecked by default, labelled, described by the caption; the text has no notes", async () => {
+    const { field, notes } = await openSummary();
+    expect(notes().checked).toBe(false);
+    expect(document.getElementById(notes().getAttribute("aria-describedby")!)?.textContent).toBe(CAPTION);
+    expect(field.value).toBe(FULL);
+    for (const bit of NOTE_BITS) expect(field.value, bit).not.toContain(bit);
+  });
+
+  it("checking rebuilds the text with notes, unchecking removes them again", async () => {
+    const { field, notes } = await openSummary();
+    fireEvent.click(notes());
+    expect(notes().checked).toBe(true);
+    expect(field.value).toBe(FULL_WITH_NOTES);
+    fireEvent.click(notes());
+    expect(field.value).toBe(FULL);
+  });
+
+  it("«Скопировать» copies the text currently shown (without, then with notes)", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const { week, notes } = await openSummary();
+    fireEvent.click(within(week).getByRole("button", { name: "Скопировать" }));
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(FULL));
+    fireEvent.click(notes());
+    fireEvent.click(within(week).getByRole("button", { name: "Скопировать" }));
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(FULL_WITH_NOTES));
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+
+  it("not remembered: closing and opening the summary starts unchecked again", async () => {
+    const { week, toggle, notes } = await openSummary();
+    fireEvent.click(notes());
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(notes().checked).toBe(false);
+    expect((within(week).getByLabelText("Текст итога") as HTMLTextAreaElement).value).toBe(FULL);
+    expect(localStorage.length).toBe(0);
   });
 });
