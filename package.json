@@ -9,7 +9,8 @@
     "start:api": "npm run start -w @levex/api",
     "dev:web": "npm run dev -w @levex/web",
     "test": "vitest run",
-    "typecheck": "tsc -p apps/api && tsc -p packages/domain && tsc -p apps/web"
+    "typecheck": "tsc -p apps/api && tsc -p packages/domain && tsc -p apps/web",
+    "demo": "tsx apps/api/src/demo/run.ts"
   },
   "devDependencies": { "typescript": "^5.6.0", "tsx": "^4.19.0", "vitest": "^4.1.12", "@types/node": "^22.0.0" },
   "overrides": {

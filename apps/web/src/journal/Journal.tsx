@@ -1,5 +1,5 @@
 import { playerDay, shiftDay } from "@levex/domain";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Goal } from "../api";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
 import { COPY_DONE, COPY_FAILED, copyText } from "./copyText";
@@ -118,6 +118,19 @@ function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[];
   const [withNotes, setWithNotes] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const text = open ? weekSummary(goals, offset, now, { notes: withNotes }) : "";
+  // P4 fix: long lines wrap (most at phone width), so `rows` alone can fall short and clip the last lines.
+  // Grow the field to its content after layout (and on resize); the 390px CSS adds one more row on top.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.minHeight = "";
+      if (el.scrollHeight > el.clientHeight) el.style.minHeight = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [text]);
   async function copy() {
     const ok = await copyText(text, field.current);
     onNotice?.(ok ? COPY_DONE : COPY_FAILED);
