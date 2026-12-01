@@ -626,7 +626,15 @@ export function TodayPanel({
             </section>
           ) : null}
           {today.open.length > today.pinned ? (
-            <List rows={today.open.slice(today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+            today.pinned > 0 ? (
+              // Polish 2: with pins, the other rows get their own heading, so «Главное» visibly covers only the pinned ones.
+              <section className="today-rest" aria-labelledby="today-rest-title">
+                <h3 id="today-rest-title" className="today-pinned__title">Ещё на сегодня</h3>
+                <List rows={today.open.slice(today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+              </section>
+            ) : (
+              <List rows={today.open.slice(today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+            )
           ) : null}
           {today.openTotal > today.open.length ? (
             <p className="today-more" data-today-more={today.openTotal - today.open.length}>

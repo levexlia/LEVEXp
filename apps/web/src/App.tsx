@@ -134,6 +134,7 @@ export function App() {
   const demo = isDemoMode();
   const [topEl, setTopEl] = useState<HTMLElement | null>(null);
   useStickyTop(topEl, demo);
+  const compactTop = useCompactTop(demo);
 
   // Only the newest reload is applied: an older one that finishes later must not bring back old XP/level.
   const refreshSeq = useRef(0);
@@ -514,7 +515,7 @@ export function App() {
     <div className="app">
       {/* scene19: same header variant as before (Серия, Энергия, XP n/100, Уровень). Until /player answers it shows
           neutral placeholders, never made-up numbers (no 0/100, 00, 50/50, «Уровень 01»). */}
-      <header ref={setTopEl} className={["top", loading ? "is-loading" : "", demo ? "top--sticky" : ""].filter(Boolean).join(" ")} aria-busy={loading || undefined}>
+      <header ref={setTopEl} className={["top", loading ? "is-loading" : "", demo ? "top--sticky" : "", compactTop ? "top--compact" : ""].filter(Boolean).join(" ")} aria-busy={loading || undefined}>
         {/* 960–1023px only: the tab bar is at the bottom, so the logo stays in the header (CSS hides it elsewhere). */}
         <div className="top-brand">
           <Logo size={28} />
@@ -967,6 +968,52 @@ export function useStickyTop(header: HTMLElement | null, enabled: boolean): void
       root.style.removeProperty("--lx-top-h");
     };
   }, [header, enabled]);
+}
+
+/** Polish 2: the sticky demo header folds its screen-title row only on phones (< 600px). */
+export const COMPACT_TOP_QUERY = "(max-width: 599px)";
+/** Fold after scrolling past this many px… */
+export const COMPACT_TOP_ON = 96;
+/** …and unfold only back near the top. The gap (72px) is larger than the folded row, so the page moving up
+ *  when the header gets shorter can never flip it back (no jitter). */
+export const COMPACT_TOP_OFF = 24;
+
+/** Hysteresis for the folded header: `previous` is the current state, `y` the page scroll. */
+export function nextCompactTop(previous: boolean, y: number, narrow: boolean): boolean {
+  if (!narrow) return false;
+  return previous ? y > COMPACT_TOP_OFF : y > COMPACT_TOP_ON;
+}
+
+/**
+ * Polish 2: in demo mode on a phone, scrolling down folds the header's screen-title row (the badge and the
+ * bars stay). The title stays in the DOM and in the accessibility tree (folded visually, not removed); the
+ * header's new height reaches `--lx-top-h` through the ResizeObserver of {@link useStickyTop}.
+ */
+export function useCompactTop(enabled: boolean): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!enabled) {
+      setCompact(false);
+      return;
+    }
+    const query = window.matchMedia?.(COMPACT_TOP_QUERY);
+    let current = false;
+    const update = () => {
+      const next = nextCompactTop(current, window.scrollY, Boolean(query?.matches));
+      if (next !== current) {
+        current = next;
+        setCompact(next);
+      }
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    query?.addEventListener?.("change", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      query?.removeEventListener?.("change", update);
+    };
+  }, [enabled]);
+  return compact;
 }
 
 /** P4 «Демо-данные»: always visible in the header in demo mode, so a demo screen is never taken for real data. */
