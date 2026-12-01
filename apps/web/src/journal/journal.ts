@@ -3,7 +3,7 @@
  * journal in Профиль. Pure: it only reads goals the API sent. Days are player days (Asia/Jerusalem).
  * No bars, no percentages, no «из N», no red: a day is its marks or «Без отметок».
  */
-import { canUndo, getLifeSphere, playerDay, playerDayOf, shiftDay } from "@levex/domain";
+import { canUndo, getLifeSphere, isFocusMinutes, playerDay, playerDayOf, shiftDay } from "@levex/domain";
 import { SPHERE_IDS_IN_DISPLAY_ORDER, sphereLabel } from "../map/spheres";
 import type { Goal } from "../api";
 import { missionRow, rowWhere } from "../map/missions";
@@ -34,6 +34,16 @@ function entry(goal: Goal, now: Date): JournalEntry {
     undoable: canUndo(goal, now),
     undone: goal.status === "open" && playerDayOf(goal.undoneAt) === playerDay(now),
   };
+}
+
+/** P6: a done goal's recorded focus minutes (0 for none or a value outside 1–240). */
+export function focusOf(goal: Pick<Goal, "status" | "focusMinutes">): number {
+  return goal.status === "done" && isFocusMinutes(goal.focusMinutes) ? goal.focusMinutes : 0;
+}
+
+/** «Фокус: 25 мин» — the same plain words for a day and for the week. */
+export function focusLabel(minutes: number): string {
+  return `${minutes} мин`;
 }
 
 const byTimeDesc = (key: (goal: Goal) => string | undefined) => (a: Goal, b: Goal) => (key(b) ?? "").localeCompare(key(a) ?? "");
@@ -90,6 +100,8 @@ export interface JournalDay {
   today: boolean;
   /** Spheres of the day's records in the order they first appeared, with how many records each. */
   marks: Array<{ sphere: string; name: string; count: number }>;
+  /** P6: focus minutes recorded with the day's completions (0 when none; then nothing is shown). */
+  focusMinutes: number;
 }
 
 export interface JournalWeek {
@@ -99,6 +111,8 @@ export interface JournalWeek {
   days: JournalDay[];
   /** Records per sphere this week, only spheres that have some (a plain count, no «из N»). */
   sum: Array<{ sphere: string; name: string; count: number }>;
+  /** P6: focus minutes of the week's days shown (0 when none). A plain total: no goal, no comparison. */
+  focusMinutes: number;
   canPrev: boolean;
   canNext: boolean;
 }
@@ -126,8 +140,10 @@ export function journalWeek(goals: readonly Goal[], offset: number, now: Date): 
     const day = shiftDay(start, i);
     if (day > today) break;
     const marks: JournalDay["marks"] = [];
+    let focusMinutes = 0;
     const records = [...(byDay.get(day) ?? [])].sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? ""));
     for (const goal of records) {
+      focusMinutes += focusOf(goal);
       const sphere = goal.sphere ?? "";
       if (!getLifeSphere(sphere)) continue;
       const mark = marks.find((item) => item.sphere === sphere);
@@ -135,12 +151,13 @@ export function journalWeek(goals: readonly Goal[], offset: number, now: Date): 
       else marks.push({ sphere, name: sphereLabel(sphere), count: 1 });
       totals.set(sphere, (totals.get(sphere) ?? 0) + 1);
     }
-    days.push({ day, weekday: weekdayLabel(day), short: dayShort(day), today: day === today, marks });
+    days.push({ day, weekday: weekdayLabel(day), short: dayShort(day), today: day === today, marks, focusMinutes });
   }
   const sum = SPHERE_IDS_IN_DISPLAY_ORDER.filter((sphere) => (totals.get(sphere) ?? 0) > 0).map((sphere) => ({
     sphere,
     name: sphereLabel(sphere),
     count: totals.get(sphere)!,
   }));
-  return { start, label: weekLabel(start), days, sum, canPrev: start > weekStart(first), canNext: start < current };
+  const focusMinutes = days.reduce((total, day) => total + day.focusMinutes, 0);
+  return { start, label: weekLabel(start), days, sum, focusMinutes, canPrev: start > weekStart(first), canNext: start < current };
 }

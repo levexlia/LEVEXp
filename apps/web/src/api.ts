@@ -36,6 +36,8 @@ export interface Goal {
   reflection?: Reflection;
   /** «Отменить» (scene18): today's record was taken back at this time; the goal is open again. */
   undoneAt?: string;
+  /** P6: minutes of a timer / stopwatch from «Начать» (1–240), only on a done goal. Never changes XP. */
+  focusMinutes?: number;
 }
 
 export interface UndoAnswer {
@@ -225,8 +227,9 @@ export function createArtifact(input: { title: string; imageUrl: string; goalId:
   return sendJson<Artifact>("/artifacts", { title: input.title, kind: "photo", imageUrl: input.imageUrl, goalId: input.goalId });
 }
 
-export function completeGoal(id: string): Promise<CompleteAnswer> {
-  return sendJson(`/goals/${id}/complete`);
+/** P6: `focusMinutes` only after a timer / stopwatch ran at least a minute in «Начать»; otherwise no body field. */
+export function completeGoal(id: string, focusMinutes?: number): Promise<CompleteAnswer> {
+  return sendJson(`/goals/${id}/complete`, focusMinutes === undefined ? undefined : { focusMinutes });
 }
 
 /** scene18 «Отменить»: takes back today's record (its XP, cap slot and template mark). */

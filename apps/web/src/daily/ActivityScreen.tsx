@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Goal } from "../api";
 import { placeForSphere, placeName } from "../map/missions";
 import { sphereLabel } from "../map/spheres";
+import { focusMinutesFromSeconds } from "@levex/domain";
 import { activityAid, clock } from "./activity";
 
 /**
@@ -19,7 +20,8 @@ export function ActivityScreen({
   goal: Goal;
   busy: boolean;
   reducedMotion: boolean;
-  onDone: (goalId: string) => void;
+  /** P6: `focusMinutes` when a timer / stopwatch ran at least one whole minute; never changes XP. */
+  onDone: (goalId: string, focusMinutes?: number) => void;
   onClose: () => void;
 }) {
   const aid = activityAid(goal.title, goal.templateId);
@@ -64,6 +66,13 @@ export function ActivityScreen({
     setElapsed(0);
   }
 
+  /** P6: whole minutes the timer / stopwatch ran (a countdown counts up to its length), by Date.now(). */
+  function focusMinutesNow(): number | undefined {
+    if (aid.kind !== "timer" && aid.kind !== "stopwatch") return undefined;
+    const seconds = base.current + (running && startedAt.current !== null ? (Date.now() - startedAt.current) / 1000 : 0);
+    return focusMinutesFromSeconds(aid.kind === "timer" ? Math.min(seconds, aid.minutes * 60) : seconds);
+  }
+
   const total = aid.kind === "timer" ? aid.minutes * 60 : 0;
   const left = Math.max(0, total - elapsed);
   const finishedTimer = aid.kind === "timer" && elapsed > 0 && left === 0;
@@ -72,6 +81,7 @@ export function ActivityScreen({
     : aid.kind === "pages" ? Math.min(1, pages / aid.pages)
     : aid.kind === "steps" ? ticked.size / aid.steps.length
     : 0;
+  const shownMinutes = aid.kind === "timer" || aid.kind === "stopwatch" ? focusMinutesFromSeconds(aid.kind === "timer" ? Math.min(elapsed, total) : elapsed) : undefined;
   function tick(index: number) {
     setTicked((prev) => {
       const next = new Set(prev);
@@ -141,6 +151,7 @@ export function ActivityScreen({
                 ) : null}
               </div>
               {finishedTimer ? <p className="activity__note" role="status">Время вышло. Можно отметить, когда будет удобно.</p> : null}
+              {shownMinutes !== undefined ? <p className="activity__note activity__focus" data-focus-minutes={shownMinutes}>В журнал запишется: {shownMinutes} мин фокуса</p> : null}
             </div>
           )}
           {goal.sphere === "finance" ? <p className="activity__note" data-no-amounts="true">Суммы в игре не нужны и нигде не сохраняются.</p> : null}
@@ -151,7 +162,7 @@ export function ActivityScreen({
             <button type="button" className="lx-btn lx-btn--secondary ps-later" onClick={onClose}>
               <span className="lx-btn__in">Не сейчас</span>
             </button>
-            <button type="button" className="lx-btn lx-btn--primary ps-primary" disabled={busy} onClick={() => onDone(goal.id)}>
+            <button type="button" className="lx-btn lx-btn--primary ps-primary" disabled={busy} onClick={() => onDone(goal.id, focusMinutesNow())}>
               <span className="lx-btn__in">Готово — отметить</span>
             </button>
           </div>
