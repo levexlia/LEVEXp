@@ -58,6 +58,8 @@ function Dome({ spot, state, reducedMotion }: { spot: Spot; state: MapNodeState;
   const [x, y, w, h] = scene14Domes.domes[spot.id].scene720;
   return (
     <image
+      className={state === "current" ? "dome is-current" : "dome"}
+      style={state === "current" ? { ["--place" as string]: `var(--lx-place-${spot.id})` } : undefined}
       href={artSrc(`/art/scene14/domes/${spot.id}_${state}.svg`, reducedMotion)}
       x={x}
       y={y}

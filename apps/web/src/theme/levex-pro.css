@@ -1,0 +1,391 @@
+/* LEVEX · scene19 «Строгий вид» (P3). Источник: /workspace/levex_design/scene19_pro (tokens.css, TOKENS.md;
+   levex-pro.draft.css — только образец). Подключается ПОСЛЕДНИМ в main.tsx: значения --lx-* из tokens.css
+   заменяют значения levex-x.css, ниже — правила компонентов и раскладка 390 / ≥ 1024px.
+   Шрифты: Inter (art/scene19/fonts, SIL OFL 1.1), Tektur и JetBrains Mono (art/scene14/fonts, SIL OFL 1.1).
+   Всё раздаётся со своего сервера, внешних запросов нет. */
+
+@font-face { font-family: "Inter"; src: url("/art/scene19/fonts/Inter-Variable.woff2") format("woff2-variations"), url("/art/scene19/fonts/Inter-Variable.woff2") format("woff2");
+  font-weight: 400 700; font-display: swap; }
+
+/* ---------- токены (tokens.css scene19, без изменений значений) */
+:root {
+  --lx-bg-deep: #03040c;
+  --lx-bg: #04060f;
+  --lx-bg-sky: #0a0d2e;
+  --lx-panel: #0a1030;
+  --lx-panel-top: #0b1236;
+  --lx-outline: #0a1c46;
+  --lx-surface-row: #0d1538;
+  --lx-surface-raised: #111a46;
+  --lx-line: #1f2a66;
+  --lx-line-strong: #34408a;
+
+  --lx-violet: #b47bff;
+  --lx-cyan: #22e1ff;
+  --lx-cyan-soft: #7ff3ff;
+  --lx-magenta: #d26bff;
+  --lx-gold: #ffd23d;
+
+  --lx-text: #e6f0ff;
+  --lx-text-2: #a9b6e6;
+  --lx-text-muted: #97a3d4;
+  --lx-text-disabled: #7a84ad;
+  --lx-text-locked: #8a93b8;
+  --lx-link: #c6a2ff;
+
+  --lx-place-home: #ff7a45;
+  --lx-place-study: #38bdf8;
+  --lx-place-park: #2ef2c4;
+  --lx-place-workshop: #ffc23d;
+  --lx-place-center: #b47bff;
+  --lx-locked: #56607f;
+
+  --lx-grad-neon: linear-gradient(90deg, #b47bff, #22e1ff);
+  --lx-grad-btn: linear-gradient(90deg, #160b3a, #071a3a);
+  --lx-grad-sky: linear-gradient(#04060f, #070a22 60%, #04060f);
+  --lx-grad-sheet: linear-gradient(#0b1236, #070b24 55%);
+  --lx-grad-xp: linear-gradient(90deg, #a855f7, #22e1ff);
+
+  --lx-glow-btn: drop-shadow(0 0 8px rgba(130, 120, 255, .35));
+  --lx-glow-btn-pressed: drop-shadow(0 0 10px rgba(34, 225, 255, .45));
+  --lx-glow-btn-2: none;
+  --lx-glow-avatar: none;
+  --lx-text-glow: none;
+  --lx-glow-xp: none;
+  --lx-glow-place-current: drop-shadow(0 0 10px color-mix(in srgb, var(--place) 55%, transparent));
+  --lx-focus: 0 0 0 2px var(--lx-cyan-soft);
+
+  --lx-chamfer-btn: 8px;
+  --lx-chamfer-chip: 4px;
+  --lx-chamfer-sheet: 14px;
+  --lx-chamfer-card: 10px;
+  --lx-btn-h: 44px;
+  --lx-btn-h-sm: 36px;
+  --lx-chip-h: 28px;
+  --lx-border: 1px;
+
+  --lx-font-display: "Tektur", system-ui, sans-serif;   /* ТОЛЬКО логотип, заголовок экрана, цифра уровня */
+  --lx-font-text: "Inter", "Noto Sans", "Segoe UI", Roboto, system-ui, sans-serif;
+  --lx-font-mono: "JetBrains Mono", ui-monospace, monospace;   /* только цифры */
+
+  --lx-fs-caption: 12px;
+  --lx-fs-meta: 13px;
+  --lx-fs-body: 15px;
+  --lx-fs-title: 17px;
+  --lx-fs-h2: 20px;
+  --lx-fs-h1: 24px;
+  --lx-fs-timer: 56px;
+  --lx-lh-body: 1.45;
+  --lx-lh-tight: 1.2;
+  --lx-ls-label: .06em;
+  --lx-ls-display: .01em;
+
+  --lx-sp-1: 4px;  --lx-sp-2: 8px;  --lx-sp-3: 12px; --lx-sp-4: 16px;
+  --lx-sp-5: 20px; --lx-sp-6: 24px; --lx-sp-8: 32px;
+  --lx-page-pad-m: 16px;
+  --lx-page-pad-d: 32px;
+  --lx-nav-w: 224px;
+  --lx-content-max: 1056px;
+  --lx-robot-map-size: 64px;
+  --lx-robot-map-h: 96px;
+  --lx-loop: 2.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --lx-loop: 0s; }
+}
+
+/* ---------- шрифты: Inter везде; Tektur — только логотип, заголовок экрана и цифра уровня; Mono — только цифры.
+   !important нужен, потому что scene14–18 задают Tektur в своих файлах (их не трогаем, см. TOKENS.md). */
+:root { font-family: var(--lx-font-text); font-size: var(--lx-fs-body); line-height: var(--lx-lh-body); }
+html { font-feature-settings: "cv11", "ss01"; }
+*, *::before, *::after { font-family: var(--lx-font-text) !important; text-transform: none !important; }
+.brand strong, .screen-title, .lvl-hex b, .lxC-num { font-family: var(--lx-font-display) !important; }
+.num, .cnt, .activity__big, .today-sum b, .missions-sum b, .bars strong, .lx-chat__count { font-family: var(--lx-font-mono) !important; font-variant-numeric: tabular-nums; }
+
+/* ---------- капс: только ярлыки ≤ 2 слов */
+.lx-field > span, .field-label, .ps-label, .ps-label *, .activity .ps-meta { text-transform: uppercase !important; letter-spacing: var(--lx-ls-label); }
+
+/* ---------- свечение: только .lx-btn--primary и текущее место карты */
+* { text-shadow: none !important; }
+.lx-btn { filter: none; }
+.lx-btn--primary { filter: var(--lx-glow-btn); }
+.lx-btn:active, .lx-btn.is-pressed { filter: none; }
+.lx-btn--primary:active, .lx-btn--primary.is-pressed { filter: var(--lx-glow-btn-pressed); }
+.lx-btn:disabled, .lx-btn[aria-disabled="true"] { filter: none; }
+.lx-avatar { filter: var(--lx-glow-avatar); }
+.xp-seg i.on { box-shadow: var(--lx-glow-xp); }
+.dock-btn.on::before { box-shadow: none; }
+.dock-btn.on .ui-icon { filter: none; }
+.filter-chip[aria-pressed="true"], .filter-chip.is-anywhere-chip[aria-pressed="true"] { filter: none; }
+.ps-status i, .ps-seg.place i.on, .ps-seg.locked i.on { box-shadow: none; }
+.toast { box-shadow: none; }
+.tab.on, .tile.on, .emotion.on { box-shadow: 0 0 0 1px var(--lx-cyan); }
+.lx-check input:checked + .lx-check__box { box-shadow: none; }
+.lx-undo-hit:hover > .lx-undo, .lx-undo-hit:active > .lx-undo, .lx-undo:hover, .lx-undo.is-hover, .lx-undo:active, .lx-undo.is-pressed { filter: none; }
+.mission.is-anywhere-b::before { box-shadow: none; }
+.lx-hint { filter: none; }
+.lx-hint__meta i, .lx-chat__st i, .lx-msg--bot .lx-msg__b::before, .lx-msg__caret { box-shadow: none; }
+.map-robot img.map-robot__marker { filter: none; }
+/* единственное свечение карты: купол текущего места */
+/* the token uses var(--place), so it is re-declared on the dome itself, where --place is set (HomeMap) */
+.dome.is-current { --lx-glow-place-current: drop-shadow(0 0 10px color-mix(in srgb, var(--place) 55%, transparent)); filter: var(--lx-glow-place-current); }
+
+/* ---------- фокус: видимое кольцо вместо свечения */
+.lx-btn:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: 2px; }
+
+/* ---------- базовый текст */
+body { background: var(--lx-bg); color: var(--lx-text); }
+h1, h2, h3 { letter-spacing: 0; }
+.quiet, .link { padding: 0; border: 0; background: none; font: 500 var(--lx-fs-meta)/1.3 var(--lx-font-text); letter-spacing: 0; color: var(--lx-link); }
+.quiet { min-height: 44px; }
+.empty, .missions-note, .today-more, .ps-more, .field-hint, .activity__note, .journal-note, .today-cap, .today-later, .ps-note, .ps-why {
+  font: 400 var(--lx-fs-meta)/1.45 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+
+/* ---------- кнопки: базовая (тихая) / главная (одна на экран, градиент + свечение) / вторичная */
+.lx-btn { --c: var(--lx-chamfer-btn); height: var(--lx-btn-h); padding: var(--lx-border); background: var(--lx-line-strong);
+  font: 600 var(--lx-fs-body)/1 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text); }
+.lx-btn > .lx-btn__in { gap: 8px; padding: 0 18px; background: #0c1440; }
+.lx-btn--primary { background: var(--lx-grad-neon); }
+.lx-btn--primary > .lx-btn__in { background: var(--lx-grad-btn); }
+.lx-btn--secondary { background: #5a68b8; font-size: var(--lx-fs-body); font-weight: 600; letter-spacing: 0; color: var(--lx-text); }
+.lx-btn--secondary > .lx-btn__in { background: #0f1846; }
+.lx-btn:active > .lx-btn__in, .lx-btn.is-pressed > .lx-btn__in { background: var(--lx-surface-raised); }
+.lx-btn--primary:active > .lx-btn__in, .lx-btn--primary.is-pressed > .lx-btn__in { background: var(--lx-grad-btn-pressed); }
+.lx-btn--secondary:active, .lx-btn--secondary.is-pressed { background: var(--lx-cyan); filter: none; }
+.lx-btn:disabled, .lx-btn[aria-disabled="true"] { background: #343c63; color: var(--lx-text-disabled); }
+.lx-btn:disabled > .lx-btn__in, .lx-btn[aria-disabled="true"] > .lx-btn__in { color: var(--lx-text-disabled); }
+.lx-btn--sm { --c: 6px; height: var(--lx-btn-h-sm); font-size: 14px; letter-spacing: 0; }
+.lx-btn--sm > .lx-btn__in { padding: 0 14px; }
+.mission__act .lx-btn--sm { height: var(--lx-btn-h-sm); }
+.proof .lx-btn__in { letter-spacing: 0; }
+.activity .ps-actions .ps-later, .after .ps-actions .ps-later, .activity .ps-actions .ps-primary { letter-spacing: 0; font-size: var(--lx-fs-body); }
+
+/* ---------- чип места / фильтр */
+.lx-chip { --c: var(--lx-chamfer-chip); }
+.lx-chip > .lx-chip__in { height: var(--lx-chip-h); padding: 0 10px 0 6px; gap: 6px; font: 600 var(--lx-fs-meta)/1 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text); }
+.lx-chip.is-locked > .lx-chip__in { color: var(--lx-text-locked); }
+.filter-chip, .filter-chip.is-locked, .filter-chip.is-anywhere-chip { opacity: 1; min-height: 44px; display: inline-flex; align-items: center; background: transparent; clip-path: none; padding: 0; }
+.filter-chip > .lx-chip__in { padding: 0 12px; outline: 1px solid var(--lx-line-strong); outline-offset: -1px; clip-path: none; background: var(--lx-panel); }
+.filter-chip[aria-pressed="true"] > .lx-chip__in { outline-color: var(--lx-cyan); background: color-mix(in srgb, var(--lx-cyan) 14%, var(--lx-panel)); }
+.filter-chip.is-anywhere-chip[aria-pressed="true"] > .lx-chip__in { outline-color: var(--lx-violet); background: color-mix(in srgb, var(--lx-violet) 16%, var(--lx-panel)); }
+.filter-chip.is-locked > .lx-chip__in { color: var(--lx-text-locked); }
+.plan-chip > .lx-chip__in { min-height: var(--lx-chip-h); height: auto; padding: 6px 10px; }
+
+/* ---------- шапка (вариант как в main: Серия, Энергия, XP n/100, Уровень) */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; padding: 12px 0 10px; }
+.top .meters { order: 1; width: 100%; flex: none; gap: 8px; }
+.top .xp-line { order: 2; }
+.top .screen-title { order: 3; width: 100%; }
+.screen-title { margin: 6px 0 0; font: 600 var(--lx-fs-h1)/1.15 var(--lx-font-display); letter-spacing: var(--lx-ls-display); color: var(--lx-text); }
+.screen-title.is-map { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.cnt { gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--lx-line); background: var(--lx-panel); clip-path: none;
+  font: 600 15px var(--lx-font-mono); letter-spacing: 0; color: var(--lx-text); }
+.cnt small { margin: 0; font: 500 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+.lvl { gap: 8px; font: 500 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.lvl-hex { width: 38px; height: 38px; }
+.lvl-hex img { width: 100%; height: 100%; }
+.lvl-hex b { font: 600 15px var(--lx-font-display); text-shadow: var(--lx-text-glow); }
+.xp-line { gap: 10px; font: 500 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.xp-line em.num { font: 500 13px var(--lx-font-mono); color: var(--lx-text-2); }
+.xp-seg { height: 6px; gap: 2px; }
+.xp-seg i { background: #18214f; }
+.xp-seg i.on { background: var(--lx-grad-xp); }
+/* Пока /player не ответил: нейтральные плашки вместо чисел (никаких 0/100, 00, 50/50, «Уровень 01»). */
+.skel { display: inline-block; width: 2.4em; height: .9em; background: var(--lx-surface-raised); border-radius: 2px; vertical-align: middle; }
+.cnt .skel { width: 2.2em; }
+.lvl-hex .skel { position: relative; width: 14px; height: 12px; }
+.xp-line .skel { width: 3.6em; }
+.top.is-loading .xp-seg i { background: #141c46; }
+.main-skel { display: grid; gap: 16px; padding-top: 8px; }
+.main-skel i { display: block; border: 1px solid var(--lx-line); background: var(--lx-panel);
+  clip-path: polygon(var(--lx-chamfer-card) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-card)), calc(100% - var(--lx-chamfer-card)) 100%, 0 100%, 0 var(--lx-chamfer-card)); }
+.main-skel__a { height: 420px; }
+.main-skel__b { height: 180px; }
+@media (min-width: 1024px) { .main-skel { grid-template-columns: 392px minmax(0, 1fr); gap: 24px; } .main-skel__a { height: 640px; } .main-skel__b { height: 260px; } }
+
+/* ---------- навигация: таббар (< 1024px) и левая колонка (≥ 1024px) */
+.dock { height: calc(68px + env(safe-area-inset-bottom)); padding: 0 0.4rem env(safe-area-inset-bottom); background: rgba(5, 8, 24, .96); border-top: 1px solid var(--lx-line); }
+.dock::before { display: none; }
+.dock .brand { display: none; }
+.dock-btn { justify-content: center; gap: 4px; min-height: 44px; font: 500 var(--lx-fs-caption)/1.2 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+.dock-btn .ui-icon { width: 24px; height: 24px; }
+.dock-btn.on { color: var(--lx-cyan-soft); }
+.dock-btn.on::before { top: -1px; width: 32px; height: 2px; }
+.dock-btn:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: -4px; }
+.app { padding: 0 var(--lx-page-pad-m) calc(68px + env(safe-area-inset-bottom) + 2rem); }
+
+/* ---------- карточки */
+.stage-side, .new-mission, .profile-hero, .profile-card, .gallery-card, .journal-card { border: 1px solid var(--lx-line-strong); background: var(--lx-panel);
+  clip-path: polygon(var(--lx-chamfer-card) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-card)), calc(100% - var(--lx-chamfer-card)) 100%, 0 100%, 0 var(--lx-chamfer-card)); }
+.stage-side { padding: 18px 20px; }
+.stage-side h2, .panel h2 { margin: 0 0 8px; font: 600 var(--lx-fs-h2)/1.2 var(--lx-font-text); letter-spacing: 0; }
+.missions-view h3, .panel h3, .journal h3, .new-mission h3, .look-form h3 { font: 600 var(--lx-fs-title)/1.25 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text); }
+.page-head h2 { font: 600 var(--lx-fs-h2)/1.2 var(--lx-font-text); letter-spacing: 0; }
+.sheet h2 { font: 600 var(--lx-fs-h2)/1.2 var(--lx-font-text); letter-spacing: 0; }
+
+/* ---------- «Сегодня» и строки миссий */
+.streak-line, .today-sum, .missions-sum { font: 500 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.today-sum b, .missions-sum b { font-weight: 600; color: var(--lx-text); }
+.mission { background: var(--lx-surface-row); border: 1px solid var(--lx-line); border-left: 2px solid var(--place); gap: 12px; padding: 10px 12px; }
+.mission__ttl { font: 600 var(--lx-fs-body)/1.3 var(--lx-font-text); color: var(--lx-text); }
+.mission__meta, .mission__refl, .mission__also { font: 400 var(--lx-fs-meta)/1.35 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+.mission__st, .mission.is-own .mission__st { font-weight: 500; letter-spacing: 0; color: var(--lx-text-2); }
+.mission__xp, .mission.is-b2 .mission__xp { font: 600 var(--lx-fs-meta) var(--lx-font-text); color: var(--lx-gold); }
+.mission__from { font: 500 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; }
+.mission__del, .mission.is-own .mission__confirm .mission__del, .mission__ask, .mission.is-own .mission__ask { font-size: 14px; }
+.own-missions__count { padding: 3px 8px; border-color: var(--lx-line-strong); font: 500 var(--lx-fs-meta) var(--lx-font-mono); letter-spacing: 0; color: var(--lx-text); }
+.own-missions__note, .mission__also { font-size: var(--lx-fs-caption); color: var(--lx-text-2); }
+.placeless__name { font: 600 var(--lx-fs-body) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text); }
+.placeless__add { background: var(--lx-surface-row); border-color: var(--lx-line); font: 500 var(--lx-fs-body)/1.3 var(--lx-font-text); }
+.placeless__meta { font-size: var(--lx-fs-meta); }
+.today-plan__label { font-size: var(--lx-fs-meta); }
+.lx-field > span, .field-label { font: 600 var(--lx-fs-caption) var(--lx-font-text); color: var(--lx-text-muted); }
+.lx-field input, .lx-field select, .lx-field textarea { height: 44px; border-color: var(--lx-line-strong); background: #060a22; font: 400 var(--lx-fs-body) var(--lx-font-text); }
+.lx-field textarea { height: auto; }
+.lx-field input::placeholder, .lx-chat__field::placeholder { color: var(--lx-text-muted); }
+.journal-label, .tab-label, .lx-sublabel { font: 600 var(--lx-fs-meta)/1.3 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.tab { font-size: var(--lx-fs-meta); letter-spacing: 0; min-height: 44px; }
+.bars li { font-size: 14px; }
+.bars__hint, .gallery__none, .gallery em { font-size: var(--lx-fs-meta); }
+.banner, .banner.good { font: 500 14px var(--lx-font-text); }
+.toast { font: 600 14px var(--lx-font-text); letter-spacing: 0; }
+
+/* ---------- scene15–18 блоки: размеры не меньше 12px, без разрядки капса (сами файлы не трогаем) */
+.lx-week__nav { font: 500 14px var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.lx-week__nav button { width: 44px; min-width: 44px; height: 44px; font-size: 16px; }
+.lx-day__d b { font: 600 14px var(--lx-font-text); letter-spacing: 0; }
+.lx-day__d small { font: 400 12px var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+.lx-day__rest, .lx-week__sum div { font: 400 14px var(--lx-font-text); color: var(--lx-text-2); }
+.lx-week__sum div em, .lx-sp__n { font-size: 12px; }
+.lx-entry__ttl { font: 500 var(--lx-fs-body)/1.3 var(--lx-font-text); }
+.lx-entry__meta { font: 400 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; }
+.lx-undo { font: 500 14px/1 var(--lx-font-text); letter-spacing: 0; }
+.lx-hint__meta { font-size: var(--lx-fs-caption); }
+.lx-hint__txt, .lx-empty__line, .stage-side .lx-empty__line { font-size: 14px; }
+.lx-hint__chat-in { font: 600 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: 0; }
+.lx-chat__ttl { font: 600 var(--lx-fs-h2) var(--lx-font-text); letter-spacing: 0; }
+.lx-chat__st { font-size: var(--lx-fs-caption); letter-spacing: 0; }
+.lx-msg__b { font-size: 14px; letter-spacing: 0; }
+.lx-chat__count { font-size: var(--lx-fs-caption); }
+.lxC-ttl { letter-spacing: 0; }
+
+/* ---------- шторка места и «Начать» */
+.ps-meta, .ps-row, .ps-date { font: 500 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
+.ps-label, .activity__goal { font: 600 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: 0; color: var(--lx-cyan-soft); }
+.ps-label { letter-spacing: var(--lx-ls-label); }
+/* «Занятие · Карьера» on «Начать»: a two-word label, as in the mock */
+.activity .ps-meta { font: 600 var(--lx-fs-caption) var(--lx-font-text); letter-spacing: var(--lx-ls-label); color: var(--lx-cyan-soft); }
+.ps-title, .ps-title.long { font: 600 26px/1.15 var(--lx-font-text); letter-spacing: var(--lx-ls-display); }
+.ps-status { font-size: var(--lx-fs-caption); letter-spacing: 0; }
+.ps-reward__v { letter-spacing: 0; }
+.ps-missions li { font-size: 14px; letter-spacing: 0; }
+.ps-missions .xpv { font: 600 var(--lx-fs-meta) var(--lx-font-text); }
+.ps-cond__text, .ps-hint, .ps-pace { font-size: 14px; }
+.activity__title { font: 600 22px/1.25 var(--lx-font-text); }
+.activity__big { font: 600 var(--lx-fs-timer)/1 var(--lx-font-mono); letter-spacing: 0; }
+.after__result, .after__ok { font-family: var(--lx-font-text); }
+.after__result.is-calm { font-size: var(--lx-fs-meta); }
+
+/* ---------- робот-помощник на карте: 64 × 96 вместо 80 × 120 (решение Игрока); радость A и подсказка — в том же размере */
+.map-robot { width: 44px; height: 80px; }
+.map-robot img { left: -10px; top: -13px; width: var(--lx-robot-map-size); height: var(--lx-robot-map-h); }
+.map-robot img.map-robot__marker { left: 8px; top: -24px; width: 28px; height: 28px; }
+/* The hint tail still points at the palm of robot_hint_left (box left − 2.4px, 33px below its top at 64×96). */
+.map-hint { left: calc(75% + 15px - var(--tail)); bottom: 59px; }
+
+/* ---------- профиль: всегда «Портрет» (по плечи, шестиугольник, два тона), без переключателя */
+.profile-avatar { position: relative; flex: none; width: 96px; height: 100px; }
+.profile-avatar .portrait__clip { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, #1d2670, #0a1030 72%);
+  clip-path: polygon(50% 1.9%, 95% 26%, 95% 74%, 50% 98.1%, 5% 74%, 5% 26%); }
+.profile-avatar .portrait__clip .hero { width: 100%; height: 100%; }
+.profile-avatar .portrait__frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.profile-hero { align-items: center; gap: 18px; padding: 18px; margin-bottom: 16px; }
+.profile-id { gap: 4px; align-content: center; }
+.profile-id strong { font: 600 22px var(--lx-font-text); letter-spacing: 0; }
+.profile-id span { font: 500 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.profile-id .rename { font-size: var(--lx-fs-meta); }
+.profile-id .lx-btn { margin-top: 6px; }
+
+/* ---------- 390: фильтры мест — одна прокручиваемая строка */
+@media (max-width: 1023px) {
+  .place-filter { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * var(--lx-page-pad-m)); padding-right: var(--lx-page-pad-m); scrollbar-width: none; }
+  .place-filter > * { flex: none; }
+  /* карта на телефоне — 284px в ширину, как на макете (робот 64px не наезжает на «Учебный центр») */
+  .map-frame { width: 284px; max-width: 100%; margin: 4px auto 0; }
+  .map-robot { left: calc(81% - 22px); bottom: -14px; }
+  .map-robot img.map-robot__marker { top: -20px; }
+  .map-hint { left: calc(81% - 34px - var(--tail)); bottom: 55px; }
+  .proof-row { margin-top: 18px; }
+  /* a row with two buttons: the buttons get their own line under the text, as in the mock */
+  .mission.is-b2:has(.mission__act .lx-btn ~ .lx-btn) > .mission__act { grid-column: 2 / 4; grid-row: 3; justify-self: start; justify-items: start; }
+  .proof { width: min(240px, 100%); }
+}
+
+/* ---------- ≥ 1024px: левая навигация 224px + шапка-строка + контент до 1056px в две колонки */
+@media (min-width: 1024px) {
+  .app { max-width: none; margin: 0; padding: 0 0 2rem var(--lx-nav-w); }
+  .app > main { max-width: calc(var(--lx-content-max) + 2 * var(--lx-page-pad-d)); }
+  .top { flex-wrap: nowrap; gap: 14px; height: 76px; padding: 0 var(--lx-page-pad-d); border-bottom: 1px solid var(--lx-line); }
+  .top .meters { display: contents; }
+  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 0; }
+  .top .cnt.streak { order: 1; }
+  .top .cnt.energy { order: 2; }
+  .top .xp-line { order: 3; width: 250px; flex: none; }
+  .top .lvl { order: 4; margin-left: 24px; }
+  .app > main { padding: 24px var(--lx-page-pad-d) 0; }
+
+  .dock { left: 0; top: 0; bottom: 0; transform: none; width: var(--lx-nav-w); height: auto; display: flex; flex-direction: column; gap: 4px;
+    padding: 22px 14px; background: #050819; border-top: 0; border-right: 1px solid var(--lx-line); }
+  .dock .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; }
+  .dock .brand strong { font: 700 20px var(--lx-font-display); letter-spacing: .04em; }
+  .dock .brand .logo { width: 30px; height: 30px; }
+  .dock-btn { flex-direction: row; justify-content: flex-start; gap: 12px; height: 44px; padding: 0 12px; font: 500 var(--lx-fs-body) var(--lx-font-text); color: var(--lx-text-2); }
+  .dock-btn .ui-icon { width: 22px; height: 22px; }
+  .dock-btn.on { background: var(--lx-surface-raised); color: var(--lx-text); }
+  .dock-btn.on::before { left: 0; top: 8px; bottom: 8px; width: 2px; height: auto; background: var(--lx-grad-neon); }
+
+  /* Карта: карточка 392px слева, «Сегодня» справа */
+  .map-wrap { display: grid; grid-template-columns: 392px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .map-column { padding: 12px 12px 16px; border: 1px solid var(--lx-line-strong); background: var(--lx-panel); display: flex; flex-direction: column; align-items: center;
+    clip-path: polygon(var(--lx-chamfer-card) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-card)), calc(100% - var(--lx-chamfer-card)) 100%, 0 100%, 0 var(--lx-chamfer-card)); }
+  .map-frame { width: min(100%, calc((100vh - 230px) * 0.596)); max-width: 366px; margin: 0; }
+  .proof-row { margin-top: 12px; }
+  .proof { width: 204px; }
+  .stage-side { margin-top: 0; padding: 20px 24px; align-self: start; }
+  .stage-side .mission.is-b2 { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .stage-side .mission.is-b2 > .mission__act { grid-column: 3; grid-row: 1; }
+
+  /* Миссии: основная колонка + правая «Свои миссии / Новая миссия / Выполнены» */
+  .missions-view { max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+  .missions-main { min-width: 0; }
+  .missions-aside { display: grid; gap: 16px; }
+  .missions-aside > .own-missions, .missions-aside > .done-history { margin: 0; padding: 18px 20px; border: 1px solid var(--lx-line-strong); background: var(--lx-panel);
+    clip-path: polygon(var(--lx-chamfer-card) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-card)), calc(100% - var(--lx-chamfer-card)) 100%, 0 100%, 0 var(--lx-chamfer-card)); }
+  .missions-aside > .new-mission { margin: 0; padding: 18px 20px; }
+  .missions-aside .missions-view h3, .missions-aside h3 { margin-top: 0; }
+  .missions-main > h3:first-of-type { margin-top: 20px; }
+
+  /* Профиль: две колонки */
+  .profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hero journal" "gallery journal" ". journal";
+    grid-template-rows: auto auto 1fr; gap: 16px 24px; align-items: start; }
+  .profile > .profile-hero { grid-area: hero; }
+  .profile > .journal { grid-area: journal; margin: 0; gap: 16px; }
+  .profile > .gallery-block { grid-area: gallery; }
+  .profile > .journal > section, .profile > .gallery-block { padding: 18px 20px; border: 1px solid var(--lx-line-strong); background: var(--lx-panel);
+    clip-path: polygon(var(--lx-chamfer-card) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-card)), calc(100% - var(--lx-chamfer-card)) 100%, 0 100%, 0 var(--lx-chamfer-card)); }
+  .profile > .gallery-block > h3 { margin-top: 0; }
+  .profile-avatar { width: 140px; height: 146px; }
+  .profile-hero { margin-bottom: 0; }
+
+  /* «Начать» и другие шторки на 1280 — диалог по центру */
+  .sheet-back { align-items: center; padding-left: var(--lx-nav-w); }
+  .lx-sheet.sheet, .place-sheet { width: min(560px, 100%); }
+  .lx-sheet { clip-path: polygon(var(--lx-chamfer-sheet) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet)), calc(100% - var(--lx-chamfer-sheet)) 100%, 0 100%, 0 var(--lx-chamfer-sheet)); padding: 1px; }
+  .lx-sheet > .lx-sheet__in { clip-path: polygon(calc(var(--lx-chamfer-sheet) - 1px) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet) + 1px), calc(100% - var(--lx-chamfer-sheet) + 1px) 100%, 0 100%, 0 calc(var(--lx-chamfer-sheet) - 1px)); }
+  .lx-chat { left: calc(50% + var(--lx-nav-w) / 2); }
+  .toast-live { left: calc(50% + var(--lx-nav-w) / 2); top: 88px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-btn, .lx-chip, .lx-avatar { transition: none; animation: none; }
+}

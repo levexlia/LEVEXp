@@ -178,7 +178,7 @@ export function PlaceSheet({
                 <button
                   key={action}
                   type="button"
-                  className={primary ? "lx-btn ps-primary" : "lx-btn lx-btn--secondary ps-later"}
+                  className={primary ? "lx-btn lx-btn--primary ps-primary" : "lx-btn lx-btn--secondary ps-later"}
                   disabled={disabled}
                   onClick={action === "later" ? onClose : action === "repeat" && onMissions ? () => onMissions(id) : () => onEnter(id)}
                 >

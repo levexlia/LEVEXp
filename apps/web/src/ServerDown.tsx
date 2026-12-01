@@ -25,7 +25,7 @@ export function ServerDown({ busy, failedAgain, onRetry }: { busy: boolean; fail
         <section className="panel server-down" aria-labelledby="server-down-title" data-server-down="">
           <h1 id="server-down-title" ref={title} tabIndex={-1}>{SERVER_DOWN_TITLE}</h1>
           <p>{SERVER_DOWN_TEXT}</p>
-          <button type="button" className="lx-btn server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>
+          <button type="button" className="lx-btn lx-btn--primary server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>
             <span className="lx-btn__in">{busy ? "Обновляю…" : "Обновить"}</span>
           </button>
           <p className="server-down__note" role="status">{failedAgain && !busy ? "Пока не отвечает. Можно попробовать ещё раз чуть позже." : ""}</p>

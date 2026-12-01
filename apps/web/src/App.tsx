@@ -37,7 +37,7 @@ import {
   type Placement,
   type Player,
 } from "./api";
-import { Avatar } from "./avatar/Avatar";
+import { Portrait } from "./avatar/Portrait";
 import { AvatarBuilder } from "./AvatarBuilder";
 import { AssistantChat } from "./assistant/AssistantChat";
 import { ASSISTANT_ROBOT_SIZE, ROBOT_STATES, happyRobotSrc, robotSrc, type RobotState } from "./assistant/art";
@@ -65,6 +65,9 @@ import { ServerDown } from "./ServerDown";
 import { TodayRecords, WeekJournal } from "./journal/Journal";
 
 type Tab = "map" | "missions" | "resources" | "profile";
+
+/** Screen title in the header (Tektur, scene19). On the phone the map has no visible title, as in the mock. */
+const TAB_TITLE: Record<Tab, string> = { map: "Карта", missions: "Миссии", resources: "Ресурсы", profile: "Профиль" };
 
 /** Proof sheet: for a Workshop mission (goal) or, from the map button, a new Workshop mission. */
 interface ProofTarget {
@@ -469,29 +472,38 @@ export function App() {
     },
   };
 
+  /** Until the first /player answer: the header shows placeholders (scene19 / P3). */
+  const loading = player === null;
+
   if (serverDown && !player) {
     return <ServerDown busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
   }
 
   return (
     <div className="app">
-      <header className="top">
-        <div className="brand">
-          <Logo />
-          <strong>LEVEX</strong>
-        </div>
+      {/* scene19: same header variant as before (Серия, Энергия, XP n/100, Уровень). Until /player answers it shows
+          neutral placeholders, never made-up numbers (no 0/100, 00, 50/50, «Уровень 01»). */}
+      <header className={loading ? "top is-loading" : "top"} aria-busy={loading || undefined}>
+        <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
         <div className="meters">
-          <span className="cnt streak" title="Серия"><UiIcon name="streak" />{pad2(player?.streak ?? 0)}<small>Серия</small></span>
-          <span className="cnt energy" title="Энергия"><UiIcon name="energy" />{energy.current}/{energy.max}</span>
-          <span className="lvl">Уровень<span className="lvl-hex"><img src={HEX_LEVEL_URL} width={40} height={40} alt="" /><b>{pad2(level)}</b></span></span>
+          <span className="cnt streak" title="Серия"><UiIcon name="streak" />{loading ? <i className="skel" aria-hidden="true" /> : pad2(player.streak ?? 0)}<small>Серия</small></span>
+          <span className="cnt energy" title="Энергия"><UiIcon name="energy" />{loading ? <i className="skel" aria-hidden="true" /> : <>{energy.current}/{energy.max}</>}</span>
+          <span className="lvl">Уровень<span className="lvl-hex"><img src={HEX_LEVEL_URL} width={40} height={40} alt="" />{loading ? <i className="skel" aria-hidden="true" /> : <b>{pad2(level)}</b>}</span></span>
         </div>
         <div className="xp-line">
           <em>XP</em>
-          <div className="xp-seg" role="progressbar" aria-label="XP до следующего уровня" aria-valuenow={into} aria-valuemin={0} aria-valuemax={XP_PER_LEVEL}>
-            {segments(into, XP_PER_LEVEL, 20).map((on, index) => <i key={index} className={on ? (index >= goldFrom ? "on lxadd" : "on") : undefined} />)}
-          </div>
-          <em>{into}/{XP_PER_LEVEL}</em>
+          {loading ? (
+            <div className="xp-seg" role="progressbar" aria-label="XP до следующего уровня" aria-busy="true" aria-valuetext="Загрузка">
+              {segments(0, XP_PER_LEVEL, 20).map((_, index) => <i key={index} />)}
+            </div>
+          ) : (
+            <div className="xp-seg" role="progressbar" aria-label="XP до следующего уровня" aria-valuenow={into} aria-valuemin={0} aria-valuemax={XP_PER_LEVEL}>
+              {segments(into, XP_PER_LEVEL, 20).map((on, index) => <i key={index} className={on ? (index >= goldFrom ? "on lxadd" : "on") : undefined} />)}
+            </div>
+          )}
+          {loading ? <em className="num"><i className="skel" aria-hidden="true" /></em> : <em className="num">{into}/{XP_PER_LEVEL}</em>}
         </div>
+        {loading ? <span className="sr-only" role="status">Загружаю прогресс…</span> : null}
       </header>
 
       <main>
@@ -501,7 +513,14 @@ export function App() {
             <button type="button" className="quiet" onClick={() => setError(null)}>Скрыть</button>
           </p>
         ) : null}
-        {building ? (
+        {/* Until /player answers: calm placeholders, not a level-1 map or an empty «Сегодня» with zeros. */}
+        {loading ? (
+          <div className="main-skel" aria-hidden="true" data-loading="">
+            <i className="main-skel__a" />
+            <i className="main-skel__b" />
+          </div>
+        ) : null}
+        {!loading && building ? (
           <section className="builder-page" aria-labelledby="builder-head">
             <header className="page-head">
               <button
@@ -556,7 +575,7 @@ export function App() {
             />
           </section>
         ) : null}
-        {!building && tab === "map" ? (
+        {!loading && !building && tab === "map" ? (
           <div className="map-wrap">
             <div className="map-column">
               <div className="map-frame">
@@ -594,7 +613,7 @@ export function App() {
               </div>
 
               <div className="proof-row">
-                <button type="button" className="lx-btn proof" onClick={() => setProof({ goal: null })}>
+                <button type="button" className="lx-btn lx-btn--primary proof" onClick={() => setProof({ goal: null })}>
                   <span className="lx-btn__in"><UiIcon name="camera" />Proof</span>
                 </button>
               </div>
@@ -613,7 +632,7 @@ export function App() {
             />
           </div>
         ) : null}
-        {!building && tab === "missions" ? (
+        {!loading && !building && tab === "missions" ? (
           <MissionsView
             goals={goals}
             states={states}
@@ -625,8 +644,8 @@ export function App() {
             reducedMotion={reducedMotion}
           />
         ) : null}
-        {!building && tab === "resources" ? <Resources player={player} reducedMotion={reducedMotion} /> : null}
-        {!building && tab === "profile" ? (
+        {!loading && !building && tab === "resources" ? <Resources player={player} reducedMotion={reducedMotion} /> : null}
+        {!loading && !building && tab === "profile" ? (
           <Profile
             player={player}
             config={config}
@@ -660,6 +679,11 @@ export function App() {
       </main>
 
       <nav className="dock" aria-label="Разделы">
+        {/* ≥ 1024px the tab bar is the left column (224px) and the logo moves into it. */}
+        <div className="brand">
+          <Logo />
+          <strong>LEVEX</strong>
+        </div>
         <Dock id="map" tab={tab} label="Карта" icon="map" onPick={pick} />
         <Dock id="missions" tab={tab} label="Миссии" icon="missions" onPick={pick} />
         <Dock id="resources" tab={tab} label="Ресурсы" icon="resources" onPick={pick} />
@@ -781,8 +805,8 @@ function Resources({ player, reducedMotion }: { player: Player | null; reducedMo
   const rows = sphereRows(player?.progress.xpBySphere ?? {}, player?.progress.level ?? 1);
   const empty = rows.every((row) => row.zero);
   return (
-    <section className="panel">
-      <h2>Ресурсы</h2>
+    <section className="panel" aria-labelledby="resources-title">
+      <h2 id="resources-title" className="sr-only">Ресурсы</h2>
       {empty ? <EmptyState kind="resources" art="empty_resources" line="Сферы заполнятся после первой миссии." reducedMotion={reducedMotion} /> : null}
       <p className="empty">XP по сферам: за каждую выполненную миссию с начислением.</p>
       <ul className="bars">
@@ -824,12 +848,11 @@ function Profile({
 }) {
   const [editing, setEditing] = useState(false);
   return (
-    <section className="panel profile">
-      <h2>Профиль</h2>
+    <section className="panel profile" aria-labelledby="profile-title">
+      <h2 id="profile-title" className="sr-only">Профиль</h2>
       <div className="profile-hero">
-        <div className="profile-avatar">
-          <Avatar config={config} cheer={cheer} title="Мой персонаж" />
-        </div>
+        {/* Always «Портрет» (Игрок, 01.12): shoulders up, hex frame, two tones. No view switcher. */}
+        <Portrait config={config} cheer={cheer} title="Мой персонаж" />
         <div className="profile-id">
           {editing ? (
             <NicknameForm
@@ -847,11 +870,13 @@ function Profile({
             </>
           )}
           {player?.title ? <span>{player.title}</span> : null}
-          <span>Уровень {player?.progress.level ?? 1}</span>
-          <button type="button" className="lx-btn" onClick={onEdit}><span className="lx-btn__in">Собрать персонажа</span></button>
+          {player ? <span className="profile-level"><span>Уровень {player.progress.level}</span> · <span className="num">{player.progress.xp % XP_PER_LEVEL}/{XP_PER_LEVEL}</span> XP</span> : null}
+          <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" onClick={onEdit}><span className="lx-btn__in">Собрать персонажа</span></button>
         </div>
       </div>
+      {/* ≥ 1024px: hero and gallery on the left, the journal on the right (grid areas in theme/levex-pro.css). */}
       {journal ? <div className="journal">{journal}</div> : null}
+      <div className="gallery-block">
       <h3>Галерея</h3>
       {placements.length === 0 ? (
         <div className="empty-state" data-empty="gallery">
@@ -870,6 +895,7 @@ function Profile({
           </li>
         ))}
       </ul>
+      </div>
     </section>
   );
 }
@@ -972,7 +998,7 @@ function ProofForm({
       </label>
       <p className="field-label">Фото</p>
       <PhotoPick file={file} onFile={setFile} />
-      <button type="submit" className="lx-btn lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">Повесить и закрыть</span></button>
+      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">Повесить и закрыть</span></button>
     </form>
   );
 }

@@ -145,7 +145,7 @@ export function AvatarBuilder({
             </button>
           ))}
         </div>
-        <button type="button" className="lx-btn lx-btn--wide" onClick={onDone} disabled={busy}><span className="lx-btn__in">Готово</span></button>
+        <button type="button" className="lx-btn lx-btn--primary lx-btn--wide" onClick={onDone} disabled={busy}><span className="lx-btn__in">Готово</span></button>
         {extra}
       </div>
     </section>

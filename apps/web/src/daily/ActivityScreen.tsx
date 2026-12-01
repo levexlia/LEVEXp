@@ -151,7 +151,7 @@ export function ActivityScreen({
             <button type="button" className="lx-btn lx-btn--secondary ps-later" onClick={onClose}>
               <span className="lx-btn__in">Не сейчас</span>
             </button>
-            <button type="button" className="lx-btn ps-primary" disabled={busy} onClick={() => onDone(goal.id)}>
+            <button type="button" className="lx-btn lx-btn--primary ps-primary" disabled={busy} onClick={() => onDone(goal.id)}>
               <span className="lx-btn__in">Готово — отметить</span>
             </button>
           </div>
