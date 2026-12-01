@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Goal } from "../api";
 import { placeForSphere, placeName } from "../map/missions";
 import { sphereLabel } from "../map/spheres";
-import { focusMinutesFromSeconds } from "@levex/domain";
+import { FOCUS_MINUTES_MAX, FOCUS_MINUTES_MIN, focusMinutesFromSeconds, isFocusMinutes } from "@levex/domain";
 import { activityAid, clock } from "./activity";
+
+/** P7 (P6 add-on): a stopwatch that ran longer than this is checked with the player before recording. */
+export const LONG_STOPWATCH_SECONDS = 2 * 60 * 60;
 
 /**
  * Spec №2: «Начать» opens a calm screen for the mission. The timer / page counter is optional and can
@@ -32,10 +35,23 @@ export function ActivityScreen({
   const [pages, setPages] = useState(0);
   const startedAt = useRef<number | null>(null);
   const base = useRef(0);
+  // P7 (P6 add-on): «Записать N мин?» after a stopwatch of more than 2 h; `null` — not asked.
+  const [confirm, setConfirm] = useState<{ minutes: number; value: string } | null>(null);
+  const confirmInput = useRef<HTMLInputElement>(null);
+  const confirming = useRef(false);
+  confirming.current = confirm !== null;
+
+  const asking = confirm !== null;
+  useEffect(() => {
+    if (asking) confirmInput.current?.focus();
+  }, [asking]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      // Escape in the question goes back to the screen, not out of it.
+      if (confirming.current) setConfirm(null);
+      else onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -69,9 +85,28 @@ export function ActivityScreen({
   /** P6: whole minutes the timer / stopwatch ran (a countdown counts up to its length), by Date.now(). */
   function focusMinutesNow(): number | undefined {
     if (aid.kind !== "timer" && aid.kind !== "stopwatch") return undefined;
-    const seconds = base.current + (running && startedAt.current !== null ? (Date.now() - startedAt.current) / 1000 : 0);
+    const seconds = secondsNow();
     return focusMinutesFromSeconds(aid.kind === "timer" ? Math.min(seconds, aid.minutes * 60) : seconds);
   }
+
+  /** Seconds the stopwatch / timer has run so far, by Date.now(). */
+  function secondsNow(): number {
+    return base.current + (running && startedAt.current !== null ? (Date.now() - startedAt.current) / 1000 : 0);
+  }
+
+  /** «Готово — отметить»: a stopwatch over 2 h pauses and asks first; otherwise records as in P6. */
+  function done() {
+    if (aid.kind === "stopwatch" && secondsNow() > LONG_STOPWATCH_SECONDS) {
+      if (running) toggle();
+      const minutes = focusMinutesNow() ?? FOCUS_MINUTES_MAX;
+      setConfirm({ minutes, value: String(minutes) });
+      return;
+    }
+    onDone(goal.id, focusMinutesNow());
+  }
+
+  const confirmValue = confirm && /^\d+$/.test(confirm.value.trim()) ? Number(confirm.value.trim()) : null;
+  const confirmOk = confirmValue !== null && isFocusMinutes(confirmValue);
 
   const total = aid.kind === "timer" ? aid.minutes * 60 : 0;
   const left = Math.max(0, total - elapsed);
@@ -151,21 +186,64 @@ export function ActivityScreen({
                 ) : null}
               </div>
               {finishedTimer ? <p className="activity__note" role="status">Время вышло. Можно отметить, когда будет удобно.</p> : null}
-              {shownMinutes !== undefined ? <p className="activity__note activity__focus" data-focus-minutes={shownMinutes}>В журнал запишется: {shownMinutes} мин фокуса</p> : null}
+              {shownMinutes !== undefined && !confirm ? <p className="activity__note activity__focus" data-focus-minutes={shownMinutes}>В журнал запишется: {shownMinutes} мин фокуса</p> : null}
             </div>
           )}
           {goal.sphere === "finance" ? <p className="activity__note" data-no-amounts="true">Суммы в игре не нужны и нигде не сохраняются.</p> : null}
           <div className={reducedMotion ? "activity__bar still" : "activity__bar"} aria-hidden="true"><i style={{ width: `${Math.round(ratio * 100)}%` }} /></div>
           <p className="activity__note">{aid.kind === "steps" ? "Шаги — просто подсказка" : `${aid.kind === "pages" ? "Счётчик" : aid.kind === "timer" ? "Таймер" : "Секундомер"} необязателен`}: отметить можно в любой момент.</p>
 
-          <div className="ps-actions">
-            <button type="button" className="lx-btn lx-btn--secondary ps-later" onClick={onClose}>
-              <span className="lx-btn__in">Не сейчас</span>
-            </button>
-            <button type="button" className="lx-btn lx-btn--primary ps-primary" disabled={busy} onClick={() => onDone(goal.id, focusMinutesNow())}>
-              <span className="lx-btn__in">Готово — отметить</span>
-            </button>
-          </div>
+          {confirm ? (
+            // P7 (P6 add-on): the stopwatch may have been left running — the player decides what goes to the journal.
+            <form
+              className="activity__confirm"
+              role="group"
+              aria-labelledby="focus-confirm-title"
+              aria-describedby="focus-confirm-note"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (confirmOk && !busy) onDone(goal.id, confirmValue!);
+              }}
+            >
+              <p id="focus-confirm-title" className="activity__ask">Записать {confirm.minutes} мин?</p>
+              <p id="focus-confirm-note" className="activity__note">Секундомер шёл больше двух часов. Число можно поправить или не записывать минуты — миссия всё равно отметится.</p>
+              <label className="activity__minutes">
+                <span>Минуты фокуса, от {FOCUS_MINUTES_MIN} до {FOCUS_MINUTES_MAX}</span>
+                <input
+                  ref={confirmInput}
+                  type="number"
+                  inputMode="numeric"
+                  min={FOCUS_MINUTES_MIN}
+                  max={FOCUS_MINUTES_MAX}
+                  step={1}
+                  value={confirm.value}
+                  aria-invalid={!confirmOk}
+                  aria-describedby={confirmOk ? undefined : "focus-confirm-error"}
+                  onChange={(event) => setConfirm({ ...confirm, value: event.target.value })}
+                />
+              </label>
+              {confirmOk ? null : <p id="focus-confirm-error" className="activity__note activity__error" role="status">Нужно целое число от {FOCUS_MINUTES_MIN} до {FOCUS_MINUTES_MAX}.</p>}
+              <div className="ps-actions">
+                <button type="button" className="lx-btn lx-btn--secondary ps-later" disabled={busy} onClick={() => onDone(goal.id)}>
+                  <span className="lx-btn__in">Не записывать</span>
+                </button>
+                <button type="submit" className="lx-btn lx-btn--primary ps-primary" disabled={busy || !confirmOk}>
+                  <span className="lx-btn__in">Записать</span>
+                </button>
+              </div>
+              <button type="button" className="quiet activity__back" onClick={() => setConfirm(null)}>Назад к секундомеру</button>
+            </form>
+          ) : (
+            <div className="ps-actions">
+              <button type="button" className="lx-btn lx-btn--secondary ps-later" onClick={onClose}>
+                <span className="lx-btn__in">Не сейчас</span>
+              </button>
+              <button type="button" className="lx-btn lx-btn--primary ps-primary" disabled={busy} onClick={done}>
+                <span className="lx-btn__in">Готово — отметить</span>
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </div>

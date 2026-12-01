@@ -44,6 +44,10 @@ import {
   GoalNotDone,
   UndoPastDay,
   undoGoal,
+  pinGoal,
+  unpinGoal,
+  PinLimit,
+  NotPinnable,
   NotYetAvailable,
   PlaceLocked,
   saveReflection,
@@ -176,6 +180,25 @@ export function buildApp(opts: {
       if (err instanceof GoalNotOpen) return reply.code(409).send({ error: err.message });
       throw err;
     }
+  });
+
+  // P7 «Главное сегодня»: pin / unpin an open mission for today's player day. Idempotent; 4th pin → 409 pin_limit.
+  app.post<{ Params: { id: string } }>("/goals/:id/pin", async (req, reply) => {
+    try {
+      const goal = pinGoal(req.params.id);
+      if (!goal) return reply.code(404).send({ error: "goal not found" });
+      return goal;
+    } catch (err) {
+      if (err instanceof PinLimit) return reply.code(409).send({ error: "pin_limit", message: err.message });
+      if (err instanceof NotPinnable) return reply.code(409).send({ error: err.message });
+      throw err;
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/goals/:id/unpin", async (req, reply) => {
+    const goal = unpinGoal(req.params.id);
+    if (!goal) return reply.code(404).send({ error: "goal not found" });
+    return goal;
   });
 
   app.post<{ Params: { id: string } }>("/goals/:id/reflection", {

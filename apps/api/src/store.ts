@@ -27,6 +27,10 @@ import {
   type ReflectionFeeling,
   isDisplayableImageUrl,
   isFocusMinutes,
+  isPinnedOn,
+  pinnedCount,
+  PINS_PER_DAY,
+  PIN_LIMIT_MESSAGE,
   levelForXp,
   progressFromProgression,
   xpForGoal,
@@ -116,6 +120,53 @@ export function deleteGoal(id: string): boolean {
   }
   commitState(next);
   return true;
+}
+
+/** P7: only an open mission that can be done today can be pinned. */
+export class NotPinnable extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NotPinnable";
+  }
+}
+
+/** P7: a 4th pin for today. `message` is the calm Russian text the UI shows. */
+export class PinLimit extends Error {
+  constructor() {
+    super(PIN_LIMIT_MESSAGE);
+    this.name = "PinLimit";
+  }
+}
+
+/**
+ * P7 «Главное сегодня»: pin an open mission for today's player day. Idempotent (already pinned today → no
+ * change). At most {@link PINS_PER_DAY}; pins of earlier days do not count and are just overwritten.
+ * A copy for a later day or a mission in a locked place cannot be pinned. XP is never touched.
+ */
+export function pinGoal(id: string): Goal | undefined {
+  const goal = goals.get(id);
+  if (!goal) return undefined;
+  if (goal.status !== "open") throw new NotPinnable("only an open mission can be pinned");
+  const today = playerDay(clock());
+  if (goal.availableFrom && goal.availableFrom > today) throw new NotPinnable("this mission is for a later day");
+  if (lockedPlaceFor(goal.sphere, placeLevel(player.progression.totalXp))) throw new NotPinnable("this mission's place is locked");
+  if (isPinnedOn(goal, today)) return goal;
+  if (pinnedCount([...goals.values()], today) >= PINS_PER_DAY) throw new PinLimit();
+  const next = cloneState();
+  next.goals.get(id)!.pinnedOn = today;
+  commitState(next);
+  return goals.get(id)!;
+}
+
+/** P7: take the pin off. Idempotent: a mission without a pin (or with an old one) is just returned / cleaned. */
+export function unpinGoal(id: string): Goal | undefined {
+  const goal = goals.get(id);
+  if (!goal) return undefined;
+  if (goal.pinnedOn === undefined) return goal;
+  const next = cloneState();
+  delete next.goals.get(id)!.pinnedOn;
+  commitState(next);
+  return goals.get(id)!;
 }
 
 export class GoalNotDone extends Error {
@@ -646,6 +697,8 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
     nextGoal.status = "done";
     nextGoal.completedAt = clock().toISOString();
     delete nextGoal.undoneAt;
+    // P7: a completed mission leaves «Главное сегодня» (its slot frees); «Отменить» does not bring the pin back.
+    delete nextGoal.pinnedOn;
     // P6: minutes are stored only with the first completion; a repeated POST on a done goal changes nothing.
     // They never take part in the XP decision above or the amount below.
     if (focusMinutes !== undefined && isFocusMinutes(focusMinutes)) nextGoal.focusMinutes = focusMinutes;
@@ -1120,6 +1173,8 @@ function parseGoal(file: string, value: unknown, index: number): Goal {
     }
     goal.noXpReason = raw.noXpReason;
   }
+  // P7 (01.12.2026): older files have no pinnedOn. Anything but a `YYYY-MM-DD` day on an open goal is dropped.
+  if (raw.status === "open" && typeof raw.pinnedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.pinnedOn)) goal.pinnedOn = raw.pinnedOn;
   // P6 (01.12.2026): older files have no focusMinutes. A value that is not 1–240 whole minutes, or one on an
   // open goal, is dropped (not an error): the rest of the game must still load.
   if (raw.focusMinutes !== undefined && raw.status === "done" && isFocusMinutes(raw.focusMinutes)) goal.focusMinutes = raw.focusMinutes;

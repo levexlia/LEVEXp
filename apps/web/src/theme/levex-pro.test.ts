@@ -161,3 +161,20 @@ describe("scene19 layout", () => {
     expect(imports.at(-1)).toBe("./theme/levex-pro.css");
   });
 });
+
+describe("P7 «Главное сегодня» styles", () => {
+  const decl = (selector: string) => rules(css).find(([sel]) => sel === selector)?.[1] ?? "";
+  it("the star toggle keeps a 44×44 tap zone and a visible focus; no glow on it", () => {
+    const pin = decl(".mission__pin");
+    expect(pin).toMatch(/width:\s*44px/);
+    expect(pin).toMatch(/height:\s*44px/);
+    expect(decl(".mission__pin:focus-visible")).toMatch(/outline:\s*2px solid var\(--lx-cyan-soft\)/);
+    for (const [sel, body] of rules(css)) {
+      if (sel.includes("mission__pin") || sel.includes("today-pinned") || sel.includes("activity__confirm")) expect(body, sel).not.toMatch(/drop-shadow|box-shadow:\s*0 0/);
+    }
+  });
+  it("the «Записать N мин?» field is 44px tall with the focus ring token", () => {
+    expect(decl(".activity__minutes input")).toMatch(/min-height:\s*44px/);
+    expect(decl(".activity__minutes input:focus-visible")).toMatch(/box-shadow:\s*var\(--lx-focus\)/);
+  });
+});

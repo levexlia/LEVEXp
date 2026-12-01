@@ -20,6 +20,33 @@ export interface MissionActions {
   lockedText?: (row: MissionRow) => string | null;
   /** «Удалить» an open mission (Missions tab only). */
   onDelete?: (goal: Goal) => void;
+  /** P7 «Главное сегодня»: pin (`true`) or unpin an open mission for today. No XP either way. */
+  onPin?: (goal: Goal, pin: boolean) => void;
+}
+
+/**
+ * P7 «Главное сегодня»: a star toggle (44×44 zone, 32×32 plate like the trash) with `aria-pressed`.
+ * At 3 pins a 4th tap is not blocked silently: the app explains calmly (PIN_LIMIT_MESSAGE).
+ */
+function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; actions: MissionActions }) {
+  const label = row.pinned ? `Снять «Главное»: ${row.title}` : `Главное сегодня: ${row.title}`;
+  return (
+    <button
+      type="button"
+      className={row.pinned ? "mission__pin is-on" : "mission__pin"}
+      aria-pressed={row.pinned}
+      aria-label={label}
+      title={row.pinned ? "Снять отметку «Главное»" : "Отметить как главное сегодня"}
+      disabled={actions.busy}
+      onClick={() => actions.onPin!(goal, !row.pinned)}
+    >
+      <span className="mission__pin-in">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" />
+        </svg>
+      </span>
+    </button>
+  );
 }
 
 const TRASH_URL = "/art/scene17/ic_trash.svg";
@@ -78,6 +105,8 @@ export function MissionItem({
   // P6 (T-4): every open mission can be started, own ones too; without a timer in the title «Начать» offers
   // an optional stopwatch whose minutes go to the journal.
   const startable = !row.done && !row.proof && !locked && actions.onStart;
+  // P7: «Главное» on an open mission for today (not a later copy, not a locked place), list rows only.
+  const pinnable = variant === "list" && !row.done && !waiting && !locked && !!actions.onPin;
   const [confirming, setConfirming] = useState(false);
   const own = variant === "own";
   // scene17/18: missions are deleted in «Свои миссии» only; the B2 list cards carry just their action.
@@ -89,6 +118,7 @@ export function MissionItem({
   if (own) classes.push("is-own");
   if (deletable) classes.push("has-del");
   if (confirming) classes.push("is-confirming");
+  if (row.pinned && variant === "list") classes.push("is-pinned");
   return (
     <li
       className={classes.join(" ")}
@@ -139,11 +169,15 @@ export function MissionItem({
               <span className="lx-btn__in"><img src="/art/scene14/ui/ic_lock.svg" width={14} height={14} alt="" />Закрыто</span>
             </button>
           ) : row.proof ? (
-            <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={`Proof: ${row.title}`}>
-              <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" />Proof</span>
-            </button>
+            <span className="mission__btns">
+              {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
+              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={`Proof: ${row.title}`}>
+                <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" />Proof</span>
+              </button>
+            </span>
           ) : (
             <span className="mission__btns">
+              {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
               {startable ? (
                 <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" disabled={actions.busy} onClick={() => actions.onStart!(goal)} aria-label={`Начать: ${row.title}`}>
                   <span className="lx-btn__in">Начать</span>
@@ -552,7 +586,16 @@ export function TodayPanel({
       {capped && awards ? <p className="today-cap" role="status">{dailyCapHint(awards.awardCap)}</p> : null}
       {today.open.length > 0 ? (
         <>
-          <List rows={today.open} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+          {today.pinned > 0 ? (
+            // P7 «Главное сегодня»: the player's own picks first. No counters, nothing about other days.
+            <section className="today-pinned" aria-labelledby="today-pinned-title">
+              <h3 id="today-pinned-title" className="today-pinned__title">Главное</h3>
+              <List rows={today.open.slice(0, today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+            </section>
+          ) : null}
+          {today.open.length > today.pinned ? (
+            <List rows={today.open.slice(today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
+          ) : null}
           {today.openTotal > today.open.length ? (
             <p className="today-more" data-today-more={today.openTotal - today.open.length}>
               Ещё {today.openTotal - today.open.length} — во вкладке «Миссии»

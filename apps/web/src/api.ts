@@ -38,6 +38,8 @@ export interface Goal {
   undoneAt?: string;
   /** P6: minutes of a timer / stopwatch from «Начать» (1–240), only on a done goal. Never changes XP. */
   focusMinutes?: number;
+  /** P7 «Главное сегодня»: player day of the pin; counts only when it is today and the goal is open. */
+  pinnedOn?: string;
 }
 
 export interface UndoAnswer {
@@ -117,6 +119,9 @@ export class ApiError extends Error {
 }
 
 const KNOWN: Record<string, string> = {
+  "only an open mission can be pinned": "«Главное» можно отметить только у открытой миссии",
+  "this mission is for a later day": "Эту миссию можно отметить в её день",
+  "this mission's place is locked": "Это место пока закрыто",
   "file is required": "Выберите файл",
   "file is empty": "Файл пустой",
   "file is too large": "Файл больше 5 МБ",
@@ -179,6 +184,16 @@ export function repeatGoal(goalId: string, forTomorrow: boolean): Promise<Goal> 
 /** Remove an open mission (also the «Отменить» after «Повторить завтра»). XP does not change. */
 export async function deleteGoal(goalId: string): Promise<void> {
   await request<null>(`/goals/${goalId}`, { method: "DELETE" });
+}
+
+/** P7 «Главное сегодня»: pin an open mission for today (max 3; a 4th → ApiError with the calm message). */
+export function pinGoal(goalId: string): Promise<Goal> {
+  return sendJson<Goal>(`/goals/${goalId}/pin`);
+}
+
+/** P7: take the «Главное» mark off. Idempotent. */
+export function unpinGoal(goalId: string): Promise<Goal> {
+  return sendJson<Goal>(`/goals/${goalId}/unpin`);
 }
 
 /** Plan chip for a template that has no goal yet (a seed). */
@@ -307,7 +322,7 @@ function readError(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   // cycle2: the server sends a code plus a ready Russian message for a copy that is not due yet.
-  if (record.error === "not_yet" && typeof record.message === "string") return record.message;
+  if ((record.error === "not_yet" || record.error === "pin_limit") && typeof record.message === "string") return record.message;
   if (typeof record.error === "string" && record.error !== "Bad Request") return record.error;
   if (typeof record.message === "string") return record.message;
   return null;

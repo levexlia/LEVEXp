@@ -2,6 +2,8 @@ import {
   DEFAULT_AVATAR_CONFIG,
   MAP_NODES,
   NICKNAME_MAX_LENGTH,
+  PIN_LIMIT_MESSAGE,
+  PINS_PER_DAY,
   XP_PER_LEVEL,
   dailyLedger,
   lockedPlaceFor,
@@ -27,6 +29,8 @@ import {
   goalFromTemplate,
   loadRoom,
   mergePlayer,
+  pinGoal,
+  unpinGoal,
   repeatGoal,
   saveAvatar,
   saveReflection,
@@ -54,7 +58,7 @@ import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Mis
 import { PlaceSheet } from "./PlaceSheet";
 import { ActivityScreen } from "./daily/ActivityScreen";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
-import { availableOn, planChips, placeName, placeForSphere, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
+import { availableOn, planChips, placeName, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
 import { segments } from "./map/placeSheet";
 import { sphereRows } from "./map/resources";
 import { HEX_LEVEL_URL, tabIconUrl, uiIconUrl, type HeaderIcon, type TabIcon } from "./theme/uiArt";
@@ -426,6 +430,31 @@ export function App() {
     }
   }
 
+  /**
+   * P7 «Главное сегодня»: pin / unpin. At 3 pins the 4th tap gets the calm explanation as a toast (checked here
+   * first, and by the server's 409 pin_limit). Pins never touch XP.
+   */
+  async function togglePin(goal: Goal, pin: boolean) {
+    if (pin && pinnedToday(goals, new Date()) >= PINS_PER_DAY) {
+      say(PIN_LIMIT_MESSAGE);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (pin) await pinGoal(goal.id);
+      else await unpinGoal(goal.id);
+      await refresh();
+      say(pin ? `«${goal.title}» — главное сегодня` : `Отметка «Главное» снята`);
+    } catch (err) {
+      const text = errorMessage(err);
+      if (text === PIN_LIMIT_MESSAGE) say(text);
+      else setError(text);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function reflect(goalId: string, felt: ReflectionFeeling, note: string): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -463,6 +492,7 @@ export function App() {
     onDone: finish,
     onProof: (goal) => setProof({ goal }),
     onStart: (goal) => setActivity(goal),
+    onPin: (goal, pin) => void togglePin(goal, pin),
     lockedText: (row) => {
       const node = row.place ? MAP_NODES.find((item) => item.id === row.place) : undefined;
       return node && states.get(node.id) === "locked" ? placeLockedMessage(node) : null;
