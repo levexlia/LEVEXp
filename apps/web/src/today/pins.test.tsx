@@ -71,7 +71,7 @@ const today = () => playerDay(new Date());
 
 async function renderApp() {
   const view = render(<App />);
-  await screen.findByText(/Серия: 1/);
+  await screen.findByText(/с отметками из 7/);
   return view;
 }
 const todayPanel = () => screen.getByRole("complementary", { name: "Сегодня" });

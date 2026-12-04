@@ -73,7 +73,7 @@ const doneOld = (id: string): Goal => ({ ...walk(id), status: "done", completedA
 
 async function renderApp() {
   const view = render(<App />);
-  await screen.findByText(/Серия: 3/);
+  await screen.findByText(/с отметками из 7/);
   return view;
 }
 const robotImg = () => document.querySelector(".map-robot img") as HTMLImageElement;
@@ -298,11 +298,11 @@ describe("C: new places, levels 2 and 4 only", () => {
 });
 
 describe("words and nothing else changes", () => {
-  it("10. chat header «ИИ-помощник», map bubble «Помощник», «Серия» stays in the header", async () => {
+  it("10. chat header «ИИ-помощник», map bubble «Помощник», days with marks stay in the header", async () => {
     server([doneOld("old")], { xp: 10 });
     await renderApp();
     await waitFor(() => expect(document.querySelector(".lx-hint__meta")?.textContent).toBe("Помощник"));
-    expect(document.querySelector(".meters .streak")?.textContent).toContain("Серия");
+    expect(document.querySelector(".meters .marks__label")?.textContent).toMatch(/с отметками из 7/);
     openChat();
     expect(screen.getByRole("heading", { name: "ИИ-помощник" })).toBeTruthy();
   });

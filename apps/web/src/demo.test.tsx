@@ -52,7 +52,7 @@ describe("«Демо-данные» badge", () => {
     vi.stubEnv("VITE_LEVEX_DEMO", "1");
     expect(isDemoMode()).toBe(true);
     const { container } = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     const badge = container.querySelector("header.top [data-demo-badge]") as HTMLElement;
     expect(badge).not.toBeNull();
     expect(badge.textContent).toBe("Демо-данные: это показ на примерном игроке, не настоящий прогресс");
@@ -65,7 +65,7 @@ describe("«Демо-данные» badge", () => {
       if (value === undefined) vi.unstubAllEnvs();
       else vi.stubEnv("VITE_LEVEX_DEMO", value);
       const { container, unmount } = render(<App />);
-      await screen.findByText(/Серия: 1/);
+      await screen.findByText(/с отметками из 7/);
       expect(container.querySelector("[data-demo-badge]")).toBeNull();
       expect(screen.queryByText(/Демо-данные/)).toBeNull();
       unmount();

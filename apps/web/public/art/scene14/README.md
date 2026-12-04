@@ -14,7 +14,7 @@
 | `ui/ic_*.svg` | UI-иконки (таб-бар, счётчики, check/lock/play/star/replay) |
 | `ui/hex_frame_96_{place}.svg`, `hex_frame_96.svg`, `hex_frame_96_locked.svg` | Шестиугольная рамка 96 px под иконку места (58 px, отступ 19 px) в шторке |
 | `ui/hex_level.svg` | Шестиугольник уровня в шапке, 40 px (цифра — текстом сверху) |
-| `ui/ic_streak.svg`, `ui/ic_energy.svg` | Иконки шапки в своих цветах: пламя #ff7a45, молния #ffd23d, 18 px |
+| `ui/ic_streak.svg`, `ui/ic_energy.svg` | Файлы набора (пламя #ff7a45, молния #ffd23d, 18 px). Шапка их не показывает |
 | `ui/ic_tab_{map,missions,resources,profile}.svg`, `…_active.svg` | Иконки таб-бара: неактивные #56618c, активные #7ff3ff (свечение — CSS), 24 px |
 | `ui/ic_reward.svg` | Иконка награды в шторке «пройдено» (блок «Награда получена»): золотая звезда в голубом гексе, 40 px |
 | `badges/mission_open.svg` | Пустой гекс-контур открытой миссии в строке шторки, 20 px |

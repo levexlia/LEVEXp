@@ -269,16 +269,18 @@ describe("daily XP rules", () => {
     expect(seed.statusCode).toBe(200);
   });
 
-  it("R-XP-11: energy at 0 does not stop XP; energy is spent only by completions with XP", async () => {
+  it("R-XP-11: XP does not depend on a separate resource; a record without XP is still a mark, caps stay 5 and 3", async () => {
     await complete(seedId("seed-walk"));
-    const player = (await app().inject({ method: "GET", url: "/player" })).json();
-    expect(player.energy.current).toBe(45);
     for (const title of ["1", "2", "3", "4"]) await complete(await make({ title, sphere: "health" }));
     const after = (await app().inject({ method: "GET", url: "/player" })).json();
-    // 1 seed + 3 own with XP = 4 paid, the 4th own without XP does not spend energy.
-    expect(after.energy.current).toBe(30);
-    // The streak still counts the day (a record without XP is still activity).
-    expect(after.streak).toBe(1);
+    // 1 seed + 3 own with XP = 40. The 4th own is recorded without XP and does not raise the total.
+    expect(after.progress.xp).toBe(40);
+    expect(after.today).toMatchObject({ awarded: 4, awardCap: 5, ownAwarded: 3, ownAwardCap: 3 });
+    expect(after.streak).toBeUndefined();
+    expect(after.energy).toBeUndefined();
+    const recorded = listGoals().filter((goal) => goal.status === "done" && goal.completedAt);
+    expect(recorded).toHaveLength(5);
+    expect(recorded.filter((goal) => goal.xpGranted === 0)).toHaveLength(1);
   });
 
   it("parallel completes of one goal do not double XP", async () => {

@@ -135,8 +135,6 @@ button { cursor: pointer; }
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
 }
 .stage-side h2 { margin: 0 0 0.4rem; font-size: 1rem; letter-spacing: 0.16em; text-transform: uppercase; }
-.streak-line { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.7rem; font: 600 11px var(--lx-font-mono); letter-spacing: 0.08em; color: var(--lx-text-2); }
-
 /* ---------- buttons: size variants on top of .lx-btn */
 .lx-btn > .lx-btn__in > img { flex: none; }
 .lx-btn--wide { width: 100%; }

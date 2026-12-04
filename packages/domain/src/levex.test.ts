@@ -13,29 +13,6 @@ import {
   parseAvatarConfig,
 } from "./avatarConfig.js";
 import { mapNodeStates } from "./map.js";
-import { energyForDay, streakDays } from "./streak.js";
-
-const NOW = new Date("2026-11-15T12:00:00.000Z");
-
-describe("streak and energy", () => {
-  it("counts a run of days that reaches today or yesterday", () => {
-    expect(streakDays([
-      "2026-11-13T08:00:00.000Z",
-      "2026-11-14T08:00:00.000Z",
-      "2026-11-15T01:00:00.000Z",
-      "2026-11-15T18:00:00.000Z",
-    ], NOW)).toBe(3);
-    expect(streakDays(["2026-11-14T22:00:00.000Z"], NOW)).toBe(1);
-    expect(streakDays(["2026-11-12T22:00:00.000Z"], NOW)).toBe(0);
-    expect(streakDays([undefined, "not-a-date"], NOW)).toBe(0);
-  });
-
-  it("spends five energy for each goal finished today", () => {
-    expect(energyForDay(["2026-11-15T01:00:00.000Z", "2026-11-15T02:00:00.000Z", "2026-11-14T02:00:00.000Z"], NOW))
-      .toEqual({ current: 40, max: 50 });
-    expect(energyForDay(Array.from({ length: 12 }, () => "2026-11-15T03:00:00.000Z"), NOW).current).toBe(0);
-  });
-});
 
 describe("map nodes", () => {
   it("unlocks by level and marks a sphere done only after a finished goal", () => {

@@ -582,8 +582,6 @@ function TodayDone({ count, plan, busy, onPlan }: { count: number; plan: readonl
 
 export function TodayPanel({
   goals,
-  streak,
-  streakWord,
   now,
   actions,
   reducedMotion,
@@ -593,8 +591,6 @@ export function TodayPanel({
   onPlan,
 }: {
   goals: readonly Goal[];
-  streak: number;
-  streakWord: string;
   now: Date;
   actions: MissionActions;
   reducedMotion: boolean;
@@ -610,7 +606,6 @@ export function TodayPanel({
   return (
     <aside className="stage-side" aria-labelledby="today-title">
       <h2 id="today-title">Сегодня</h2>
-      <p className="streak-line"><img className="ui-icon" src={uiIconUrl("streak")} width={20} height={20} alt="" /> Серия: {streak} {streakWord}</p>
       <p className="today-sum">
         Выполнено сегодня: <b>{today.doneToday}</b> · Доступно: <b>{today.openTotal}</b>
         {awards ? <> · XP-начислений: <b>{awards.awarded}/{awards.awardCap}</b></> : null}

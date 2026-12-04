@@ -92,7 +92,7 @@ const READ: Goal = { id: "g2", title: "Прочитать 10 страниц", sp
 
 async function renderApp() {
   const view = render(<App />);
-  await screen.findByText(/Серия: 1/);
+  await screen.findByText(/с отметками из 7/);
   return view;
 }
 

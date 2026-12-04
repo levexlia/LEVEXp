@@ -63,7 +63,7 @@ describe("header while /player is loading", () => {
     expect(top.classList.contains("is-loading")).toBe(true);
     expect(top.getAttribute("aria-busy")).toBe("true");
     expect(top.textContent).not.toMatch(/\d/);
-    expect(top.querySelectorAll(".skel").length).toBe(4);
+    expect(top.querySelectorAll(".skel").length).toBe(3);
     expect(top.querySelector(".lvl-hex b")).toBeNull();
     const bar = screen.getByRole("progressbar", { name: "XP до следующего уровня" });
     expect(bar.getAttribute("aria-valuenow")).toBeNull();
@@ -77,8 +77,10 @@ describe("header while /player is loading", () => {
     await waitFor(() => expect(document.querySelector(".lvl-hex b")?.textContent).toBe("02"));
     expect(top.classList.contains("is-loading")).toBe(false);
     expect(top.getAttribute("aria-busy")).toBeNull();
-    expect(top.querySelector(".meters")!.textContent).toContain("03");
-    expect(top.querySelector(".meters")!.textContent).toContain("40/50");
+    expect(top.querySelector(".meters")!.textContent).toContain("02");
+    expect(top.querySelector(".marks__label")!.textContent).toBe("0 дней с отметками из 7");
+    expect(top.textContent).not.toContain("40/50");
+    expect(top.textContent).not.toContain("50/50");
     expect(top.querySelector(".xp-line")!.textContent).toContain("50/100");
     expect(screen.getByRole("progressbar", { name: "XP до следующего уровня" }).getAttribute("aria-valuenow")).toBe("50");
     expect(document.querySelector("[data-loading]")).toBeNull();

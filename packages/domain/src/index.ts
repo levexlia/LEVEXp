@@ -175,7 +175,7 @@ export interface Goal {
   id: string;
   title: string;
   sphere?: LifeSphereId;
-  /** ISO time of the first completion. Omitted for goals finished before streaks existed. */
+  /** ISO time of the first completion. Omitted for goals finished before completion times were stored. */
   completedAt?: string;
   /**
    * Activity XP granted once on the first completion. The server sets it
@@ -310,7 +310,8 @@ export type {
   SkinTone,
 } from "./avatarConfig.js";
 
-export { ENERGY_MAX, ENERGY_PER_COMPLETION, energyForDay, streakDays, utcDay } from "./streak.js";
+export { MARK_WINDOW_DAYS, dayWord, markWindow, marksLabel } from "./marks.js";
+export type { MarkWindow } from "./marks.js";
 export { MAP_NODES, mapNodeStates } from "./map.js";
 export type { MapNode, MapNodeId, MapNodeState } from "./map.js";
 export * from "./assistant.js";

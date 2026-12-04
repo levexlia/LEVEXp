@@ -113,7 +113,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
   it("«Отменить» sends POST /goals/:id/undo without a dialog; the row says «запись отменена» and offers «Вернуть»", async () => {
     const api = server([done("t", "spirit", "2026-11-24T08:00:00.000Z", { title: "Прогулка без телефона" }), done("y", "health", "2026-11-23T08:00:00.000Z", { title: "Зарядка" })]);
     render(<App />);
-    await screen.findByText(/Серия: 2/);
+    await screen.findByText(/с отметками из 7/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     const today = screen.getByRole("region", { name: "Сегодня · вт 24" });
     expect(today.textContent).toContain("Если запись сделана по ошибке, её можно отменить. Это можно сделать до конца дня.");
@@ -144,7 +144,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
       done("c", "finance", "2026-11-24T06:00:00.000Z"), done("d", "mind", "2026-11-18T06:00:00.000Z"),
     ]);
     render(<App />);
-    await screen.findByText(/Серия: 2/);
+    await screen.findByText(/с отметками из 7/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     const week = screen.getByRole("region", { name: "Журнал недели" });
     expect(week.querySelector(".lx-week__nav span")?.textContent).toBe("23 — 29 ноября");

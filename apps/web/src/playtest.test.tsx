@@ -13,7 +13,7 @@ function json(body: unknown, status = 200) {
 }
 
 /** A tiny in-memory server: completing a goal adds its XP, as the API does on the first completion only. */
-function server(initial: G[], options: { avatarAnswerWithoutDerived?: boolean; level?: number } = {}) {
+function server(initial: G[], options: { level?: number } = {}) {
   const goals = initial.map((goal) => ({ ...goal }));
   const player = {
     id: "p1",
@@ -21,8 +21,6 @@ function server(initial: G[], options: { avatarAnswerWithoutDerived?: boolean; l
     avatarConfig: DEFAULT_AVATAR_CONFIG,
     // Level 2 opens Мастерская (R-XP-8); level 1 keeps it locked as for a new player.
     progress: { xp: ((options.level ?? 1) - 1) * 100, level: options.level ?? 1, xpBySphere: {} as Record<string, number> },
-    streak: 1,
-    energy: { current: 35, max: 50 },
   };
   const calls: Array<{ method: string; url: string; body?: unknown }> = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -48,15 +46,12 @@ function server(initial: G[], options: { avatarAnswerWithoutDerived?: boolean; l
         goal.status = "done";
         goal.completedAt = new Date().toISOString();
         player.progress.xp += goal.xpReward;
-        player.energy = { current: player.energy.current - 5, max: 50 };
       }
       return json({ goal, progress: player.progress });
     }
     if (url === "/room") return json({ placements: [] });
     if (url === "/player/avatar" && method === "PUT") {
-      // The API before the fix answered without streak and energy.
-      const { streak: _s, energy: _e, ...bare } = player;
-      return json(options.avatarAnswerWithoutDerived ? { ...bare, avatarConfig: body } : { ...player, avatarConfig: body });
+      return json({ ...player, avatarConfig: body });
     }
     return json({ error: "not found" }, 404);
   });
@@ -66,7 +61,7 @@ function server(initial: G[], options: { avatarAnswerWithoutDerived?: boolean; l
 
 async function renderApp() {
   const view = render(<App />);
-  await screen.findByText(/Серия: 1/);
+  await screen.findByText(/с отметками из 7/);
   return view;
 }
 
@@ -129,12 +124,12 @@ describe("playtest fixes", () => {
     expect(within(sheet).getByText(/«Нарисовать закат»/)).toBeTruthy();
   });
 
-  it("«Готово» in the builder keeps streak and energy (API answer without them)", async () => {
-    server(OPEN, { avatarAnswerWithoutDerived: true });
+  it("«Готово» in the builder keeps the header (days with marks and level)", async () => {
+    server(OPEN);
     const { container } = await renderApp();
-    const meters = () => container.querySelector(".meters")!.textContent;
+    const meters = () => container.querySelector(".meters")!.textContent ?? "";
     expect(meters()).toContain("01");
-    expect(meters()).toContain("35/50");
+    expect(meters()).toMatch(/с отметками из 7/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     fireEvent.click(screen.getByRole("button", { name: "Собрать персонажа" }));
     // The builder is a page with «Назад»; the tab bar stays.
@@ -144,7 +139,7 @@ describe("playtest fixes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Готово" }));
     await screen.findByRole("img", { name: "Мой персонаж" });
     expect(meters()).toContain("01");
-    expect(meters()).toContain("35/50");
+    expect(meters()).toMatch(/с отметками из 7/);
     expect(meters()).not.toContain("50/50");
   });
 

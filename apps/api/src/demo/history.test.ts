@@ -122,7 +122,7 @@ describe("demo history: the rules of the game", () => {
     expect(done.filter((goal) => playerDayOf(goal.completedAt)! >= "2026-11-29").length).toBeGreaterThanOrEqual(5);
   });
 
-  it("streak and energy are untouched: the player has no fields beyond a fresh one, besides the nickname", () => {
+  it("the demo player has no fields beyond a fresh one, besides the nickname", () => {
     openStore(null);
     resetStore(false);
     const fresh = getPlayer();
@@ -144,6 +144,7 @@ const FORBIDDEN = [
   /тест/iu, /test/i, /провер(ка|ить) кнопк/iu, /кнопк/iu, /lorem/i, /asdf|qwerty|йцукен/iu, /foo|bar\b/i, /todo/i, /xxx/i,
   /ли[яи]\b|lia\b|levex(lia)?@|игрок\b/iu,
   /(^|[^а-яё])(закончил|закончила|сделал|сделала|устал|устала|смог|смогла|готов|готова|рад|рада|сам|сама)(?![а-яё])|\((а|ла)\)/iu,
+  /сери[яиюей]|серий|энерги/iu,
 ];
 
 function strings(value: unknown, out: string[] = []): string[] {
