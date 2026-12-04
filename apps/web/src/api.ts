@@ -8,8 +8,6 @@ export interface Player {
   title?: string;
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
-  streak?: number;
-  energy?: { current: number; max: number };
   /** Today's XP count by the daily rules (player day in Asia/Jerusalem). */
   today?: TodayAwards;
   progress: {
@@ -228,14 +226,12 @@ export function updateNickname(nickname: string): Promise<Player> {
 }
 
 /**
- * Take a player the server sent back after a change. Streak and energy are derived from
- * completions; an answer without them keeps the ones we had instead of showing 0 and 50/50.
+ * Take a player the server sent back after a change. Today's XP count stays if the answer omits it.
+ * Days with marks are counted from goals, not from this object.
  */
 export function mergePlayer(previous: Player | null, next: Player): Player {
   return {
     ...next,
-    streak: next.streak ?? previous?.streak,
-    energy: next.energy ?? previous?.energy,
     today: next.today ?? previous?.today,
   };
 }

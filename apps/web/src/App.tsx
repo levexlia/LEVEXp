@@ -5,7 +5,10 @@ import {
   PIN_LIMIT_MESSAGE,
   PINS_PER_DAY,
   XP_PER_LEVEL,
+  MARK_WINDOW_DAYS,
   dailyLedger,
+  markWindow,
+  marksLabel,
   lockedPlaceFor,
   placeLockedMessage,
   playerDay,
@@ -174,7 +177,6 @@ export function App() {
   const xp = player?.progress.xp ?? 0;
   const into = xp % XP_PER_LEVEL;
   const config = player?.avatarConfig ?? DEFAULT_AVATAR_CONFIG;
-  const energy = player?.energy ?? { current: 50, max: 50 };
   const reducedMotion = useReducedMotion();
   const states = mapStates(level, goals);
   const now = new Date();
@@ -323,7 +325,7 @@ export function App() {
 
   /**
    * «Отменить» today's record (scene18): the server takes back exactly the XP it granted and frees its
-   * cap slot / template mark; energy follows (it counts today's records with XP). No confirm dialog.
+   * cap slot / template mark. No confirm dialog.
    */
   const [pendingUndo, setPendingUndo] = useState<string | null>(null);
   async function undoRecord(goal: Goal) {
@@ -506,6 +508,7 @@ export function App() {
 
   /** Until the first /player answer: the header shows placeholders (scene19 / P3). */
   const loading = player === null;
+  const marks = player ? markWindow(goals.map((goal) => goal.completedAt), now) : null;
 
   if (serverDown && !player) {
     return <ServerDown kind={serverDown.kind} busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
@@ -513,8 +516,7 @@ export function App() {
 
   return (
     <div className="app">
-      {/* scene19: same header variant as before (Серия, Энергия, XP n/100, Уровень). Until /player answers it shows
-          neutral placeholders, never made-up numbers (no 0/100, 00, 50/50, «Уровень 01»). */}
+      {/* P9: days with marks out of 7, XP n/100, level. Until /player answers: placeholders, never made-up numbers. */}
       <header ref={setTopEl} className={["top", loading ? "is-loading" : "", demo ? "top--sticky" : "", compactTop ? "top--compact" : ""].filter(Boolean).join(" ")} aria-busy={loading || undefined}>
         {/* 960–1023px only: the tab bar is at the bottom, so the logo stays in the header (CSS hides it elsewhere). */}
         <div className="top-brand">
@@ -524,8 +526,14 @@ export function App() {
         <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
         {demo ? <DemoBadge /> : null}
         <div className="meters">
-          <span className="cnt streak" title="Серия"><UiIcon name="streak" />{loading ? <i className="skel" aria-hidden="true" /> : pad2(player.streak ?? 0)}<small>Серия</small></span>
-          <span className="cnt energy" title="Энергия"><UiIcon name="energy" />{loading ? <i className="skel" aria-hidden="true" /> : <>{energy.current}/{energy.max}</>}</span>
+          <div className="marks">
+            <span className="marks__days" aria-hidden="true">
+              {(marks?.days ?? Array.from({ length: MARK_WINDOW_DAYS }, () => false)).map((on, index) => (
+                <i key={index} className={marks ? (on ? "on" : undefined) : "is-wait"} data-mark={marks ? (on ? "yes" : "no") : undefined} />
+              ))}
+            </span>
+            {marks ? <span className="marks__label">{marksLabel(marks.count)}</span> : <i className="skel" aria-hidden="true" />}
+          </div>
           <span className="lvl">Уровень<span className="lvl-hex"><img src={HEX_LEVEL_URL} width={40} height={40} alt="" />{loading ? <i className="skel" aria-hidden="true" /> : <b>{pad2(level)}</b>}</span></span>
         </div>
         <div className="xp-line">
@@ -671,8 +679,6 @@ export function App() {
             </div>
             <TodayPanel
               goals={goals}
-              streak={player?.streak ?? 0}
-              streakWord={dayWord(player?.streak ?? 0)}
               now={new Date()}
               actions={actions}
               reducedMotion={reducedMotion}
@@ -813,15 +819,6 @@ export function App() {
 
 /** One gender-neutral line on what Proof is (playtest 24.11). */
 export const PROOF_WHAT = "Proof — фото того, что сделано своими руками. Оно попадёт в галерею.";
-
-function dayWord(count: number): string {
-  const abs = Math.abs(count) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return "дней";
-  if (last === 1) return "день";
-  if (last >= 2 && last <= 4) return "дня";
-  return "дней";
-}
 
 function Dock({ id, tab, label, icon, onPick }: { id: Tab; tab: Tab; label: string; icon: TabIcon; onPick: (id: Tab) => void }) {
   return (

@@ -170,10 +170,34 @@ h1, h2, h3 { letter-spacing: 0; }
 .filter-chip.is-locked > .lx-chip__in { color: var(--lx-text-locked); }
 .plan-chip > .lx-chip__in { min-height: var(--lx-chip-h); height: auto; padding: 6px 10px; }
 
-/* ---------- шапка (вариант как в main: Серия, Энергия, XP n/100, Уровень) */
+/* ---------- шапка (P9: дни с отметками из 7, XP n/100, уровень) */
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; padding: 12px 0 10px; }
 .top .meters { order: 1; width: 100%; flex: none; gap: 8px; }
 .top .xp-line { order: 2; }
+.marks { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; height: 40px; padding: 0 10px;
+  border: 1px solid var(--lx-line); background: var(--lx-panel); }
+.marks__days { display: flex; gap: 3px; flex: none; }
+.marks__days i { width: 9px; height: 9px; box-sizing: border-box; border: 1px solid #5d6eae; background: transparent; border-radius: 2px; }
+.marks__days i.on { background: var(--lx-cyan); border-color: var(--lx-cyan); }
+.marks__days i.is-wait { background: var(--lx-surface-raised); border-color: transparent; }
+.marks__label { min-width: 0; white-space: nowrap;
+  font: 500 var(--lx-fs-meta)/1.2 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text); }
+.marks .skel { width: 11em; }
+/* Narrow phones: the whole phrase stays on one line next to the squares. 12px is the floor. */
+@media (max-width: 480px) {
+  .marks { gap: 6px; padding: 0 8px; }
+  .marks__days { gap: 2px; }
+  .marks__days i { width: 8px; height: 8px; }
+  .lvl { gap: 4px; }
+  .lvl-hex { width: 34px; height: 34px; }
+}
+@media (max-width: 370px) {
+  .marks { gap: 4px; padding: 0 6px; }
+  .marks__days i { width: 7px; height: 7px; }
+  .lvl { font-size: 12px; }
+  .lvl-hex { width: 32px; height: 32px; }
+  .marks__label { font-size: 12px; }
+}
 .top .screen-title { order: 3; width: 100%; }
 .screen-title { margin: 6px 0 0; font: 600 var(--lx-fs-h1)/1.15 var(--lx-font-display); letter-spacing: var(--lx-ls-display); color: var(--lx-text); }
 .screen-title.is-map { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -223,7 +247,7 @@ h1, h2, h3 { letter-spacing: 0; }
 .sheet h2 { font: 600 var(--lx-fs-h2)/1.2 var(--lx-font-text); letter-spacing: 0; }
 
 /* ---------- «Сегодня» и строки миссий */
-.streak-line, .today-sum, .missions-sum { font: 500 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
+.today-sum, .missions-sum { font: 500 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
 .today-sum b, .missions-sum b { font-weight: 600; color: var(--lx-text); }
 .mission { background: var(--lx-surface-row); border: 1px solid var(--lx-line); border-left: 2px solid var(--place); gap: 12px; padding: 10px 12px; }
 .mission__ttl { font: 600 var(--lx-fs-body)/1.3 var(--lx-font-text); color: var(--lx-text); }
@@ -339,8 +363,7 @@ h1, h2, h3 { letter-spacing: 0; }
   .top-brand strong { font: 700 18px var(--lx-font-display); letter-spacing: .04em; color: var(--lx-text); }
   .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 8px; white-space: nowrap; }
   .top .meters { display: contents; }
-  .top .cnt.streak { order: 1; }
-  .top .cnt.energy { order: 2; }
+  .top .marks { order: 1; flex: none; }
   .top .xp-line { order: 3; width: 200px; flex: none; }
   .top .lvl { order: 4; margin-left: 8px; }
 }
@@ -352,9 +375,8 @@ h1, h2, h3 { letter-spacing: 0; }
   .top { flex-wrap: nowrap; gap: 14px; height: 76px; padding: 0 var(--lx-page-pad-d); border-bottom: 1px solid var(--lx-line); }
   .top .meters { display: contents; }
   .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 0; }
-  .top .cnt.streak { order: 1; }
-  .top .cnt.energy { order: 2; }
-  .top .xp-line { order: 3; width: 250px; flex: none; }
+  .top .marks { order: 1; flex: none; }
+  .top .xp-line { order: 3; width: 280px; flex: none; }
   .top .lvl { order: 4; margin-left: 24px; }
   .app > main { padding: 24px var(--lx-page-pad-d) 0; }
   /* Экран ошибки первой загрузки: без левой навигации, значит и без отступа под неё */

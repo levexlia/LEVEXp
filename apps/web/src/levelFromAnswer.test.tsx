@@ -64,7 +64,7 @@ const today = () => screen.getByRole("complementary", { name: "Сегодня" }
 
 async function renderApp() {
   render(<App />);
-  await screen.findByText(/Серия: 3/);
+  await screen.findByText(/с отметками из 7/);
 }
 async function markWalk() {
   fireEvent.click(within(today()).getByRole("button", { name: "Выполнить: Утренняя прогулка 20 мин" }));

@@ -1,4 +1,4 @@
-// scene18 «Отменить» / «Вернуть»: today's record only; an undo/redo loop never farms XP, energy or levels.
+// scene18 «Отменить» / «Вернуть»: today's record only; an undo/redo loop never farms XP or levels.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,7 +25,7 @@ const player = async () => (await app().inject({ method: "GET", url: "/player" }
 /** Everything an undo/redo loop could try to farm. */
 async function state() {
   const p = await player();
-  return { xp: p.progress.xp as number, level: p.progress.level as number, bySphere: p.progress.xpBySphere as Record<string, number>, energy: p.energy.current as number, awarded: p.today.awarded as number, ownAwarded: p.today.ownAwarded as number };
+  return { xp: p.progress.xp as number, level: p.progress.level as number, bySphere: p.progress.xpBySphere as Record<string, number>, awarded: p.today.awarded as number, ownAwarded: p.today.ownAwarded as number };
 }
 const seedId = (templateId: string) => listGoals().find((goal) => goal.templateId === templateId && goal.status === "open")!.id;
 
@@ -44,11 +44,11 @@ describe("«Отменить» today's record (scene18)", () => {
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  it("takes back exactly the XP and energy, frees the slot; «Вернуть» is a new completion", async () => {
+  it("takes back exactly the XP, frees the slot; «Вернуть» is a new completion", async () => {
     const walk = seedId("seed-walk");
     const before = await state();
     await complete(walk);
-    expect(await state()).toMatchObject({ xp: 10, energy: 45, awarded: 1, bySphere: { health: 10 } });
+    expect(await state()).toMatchObject({ xp: 10, awarded: 1, bySphere: { health: 10 } });
     const res = await undo(walk);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ removedXp: 10, awardedToday: 0, awardCap: 5 });
@@ -56,11 +56,11 @@ describe("«Отменить» today's record (scene18)", () => {
     expect(res.json().goal.undoneAt).toBe(now.toISOString());
     expect(res.json().goal.completedAt).toBeUndefined();
     expect(res.json().goal.xpGranted).toBeUndefined();
-    expect(await state()).toMatchObject({ xp: before.xp, energy: before.energy, awarded: 0, level: before.level, bySphere: { health: 0 } });
+    expect(await state()).toMatchObject({ xp: before.xp, awarded: 0, level: before.level, bySphere: { health: 0 } });
     const again = (await complete(walk)).json();
     expect(again).toMatchObject({ awarded: true, awardedToday: 1 });
     expect(again.goal.undoneAt).toBeUndefined();
-    expect(await state()).toMatchObject({ xp: 10, energy: 45, awarded: 1 });
+    expect(await state()).toMatchObject({ xp: 10, awarded: 1 });
   });
 
   it("an undo/redo loop on one record ends where one honest record ends", async () => {
@@ -80,7 +80,7 @@ describe("«Отменить» today's record (scene18)", () => {
     for (const id of ids.slice(0, 5)) expect((await complete(id)).json().awarded).toBe(true);
     const sixth = (await complete(ids[5]!)).json();
     expect(sixth).toMatchObject({ awarded: false, reason: "daily_cap" });
-    expect(await state()).toMatchObject({ xp: 50, awarded: 5, energy: 25 });
+    expect(await state()).toMatchObject({ xp: 50, awarded: 5 });
     // Undo a paid record: the slot is free.
     expect((await undo(ids[0]!)).json()).toMatchObject({ removedXp: 10, awardedToday: 4 });
     // The sixth (no XP) is taken back for 0 and done again: now it takes the slot.
@@ -88,7 +88,7 @@ describe("«Отменить» today's record (scene18)", () => {
     expect((await complete(ids[5]!)).json()).toMatchObject({ awarded: true, awardedToday: 5 });
     // «Вернуть» on the first: the cap is full again.
     expect((await complete(ids[0]!)).json()).toMatchObject({ awarded: false, reason: "daily_cap" });
-    expect(await state()).toMatchObject({ xp: 50, awarded: 5, energy: 25 });
+    expect(await state()).toMatchObject({ xp: 50, awarded: 5 });
     // Any order of undo/redo over all six never passes 5 awards / 50 XP.
     for (let round = 0; round < 4; round += 1) {
       for (const id of ids) { await undo(id); }
@@ -96,7 +96,6 @@ describe("«Отменить» today's record (scene18)", () => {
       const s = await state();
       expect(s.awarded).toBe(5);
       expect(s.xp).toBe(50);
-      expect(s.energy).toBe(25);
     }
   });
 
@@ -114,7 +113,7 @@ describe("«Отменить» today's record (scene18)", () => {
       await undo(own[i % 4]!);
       await complete(own[i % 4]!);
     }
-    expect(await state()).toMatchObject({ xp: 30, ownAwarded: 3, energy: 35 });
+    expect(await state()).toMatchObject({ xp: 30, ownAwarded: 3 });
   });
 
   it("template once a day: undo resets the mark; «Вернуть» on the first copy gets template_already_awarded", async () => {

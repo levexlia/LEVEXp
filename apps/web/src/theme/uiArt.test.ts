@@ -24,8 +24,6 @@ describe("scene14 UI art", () => {
     const urls = [
       ...tabs.flatMap((tab) => [tabIconUrl(tab, false), tabIconUrl(tab, true)]),
       ...MAP_NODES.flatMap((node) => [hexFrameUrl(node.id, false), hexFrameUrl(node.id, true)]),
-      uiIconUrl("streak"),
-      uiIconUrl("energy"),
       uiIconUrl("camera"),
       HEX_LEVEL_URL,
       MISSION_OPEN_URL,

@@ -1,6 +1,4 @@
 const ICONS = {
-  streak: "ic_streak",
-  energy: "ic_energy",
   level: "ic_level",
   xp: "ic_xp",
   camera: "ic_camera",

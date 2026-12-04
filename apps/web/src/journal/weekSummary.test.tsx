@@ -176,7 +176,7 @@ describe("«Итог недели» and «Скопировать» in Профи
   async function openSummary(goals: Goal[]) {
     const calls = server(goals);
     render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     fireEvent.click(screen.getAllByRole("button", { name: "Профиль" })[0]!);
     const week = await screen.findByRole("region", { name: "Журнал недели" });
     const toggle = within(week).getByRole("button", { name: "Итог недели" });
@@ -262,7 +262,7 @@ describe("«Включить заметки»", () => {
   async function openSummary() {
     server(SAMPLE);
     render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     fireEvent.click(screen.getAllByRole("button", { name: "Профиль" })[0]!);
     const week = await screen.findByRole("region", { name: "Журнал недели" });
     const toggle = within(week).getByRole("button", { name: "Итог недели" });

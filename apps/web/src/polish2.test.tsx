@@ -69,7 +69,7 @@ describe("«Главное» covers only the pinned missions (regression)", () =
   it("one pinned of three: «Главное» holds 1 row, «Ещё на сегодня» the other 2", async () => {
     server([g("a", "Первое"), g("b", "Второе", { pinnedOn: today() }), g("c", "Третье")]);
     render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     const pinned = within(todayPanel()).getByRole("region", { name: "Главное" });
     expect(titles(pinned)).toEqual(["Второе"]);
     expect(within(pinned).getByRole("button", { name: "Снять «Главное»: Второе" }).getAttribute("aria-pressed")).toBe("true");
@@ -83,14 +83,14 @@ describe("«Главное» covers only the pinned missions (regression)", () =
   it("no pins: no headings at all, the three rows as before; all pinned: no «Ещё на сегодня»", async () => {
     server([g("a", "Первое"), g("b", "Второе"), g("c", "Третье")]);
     const first = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     expect(within(todayPanel()).queryByRole("region", { name: "Главное" })).toBeNull();
     expect(within(todayPanel()).queryByRole("region", { name: "Ещё на сегодня" })).toBeNull();
     expect(titles(todayPanel())).toHaveLength(3);
     first.unmount();
     server([g("a", "Первое", { pinnedOn: today() }), g("b", "Второе", { pinnedOn: today() }), g("c", "Третье", { pinnedOn: today() })]);
     render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     expect(titles(within(todayPanel()).getByRole("region", { name: "Главное" }))).toHaveLength(3);
     expect(within(todayPanel()).queryByRole("region", { name: "Ещё на сегодня" })).toBeNull();
   });
@@ -98,7 +98,7 @@ describe("«Главное» covers only the pinned missions (regression)", () =
   it("yesterday's pin does not count: no «Главное» heading over today's rows", async () => {
     server([g("a", "Первое", { pinnedOn: "2020-01-01" }), g("b", "Второе"), g("c", "Третье")]);
     render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     expect(within(todayPanel()).queryByRole("region", { name: "Главное" })).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("folding the demo header on phones", () => {
     stubMedia(narrow);
     server([g("a", "Первое")]);
     const view = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     return view.container.querySelector("header.top") as HTMLElement;
   }
 
@@ -157,7 +157,7 @@ describe("folding the demo header on phones", () => {
     stubMedia(true);
     server([g("a", "Первое")]);
     const { container } = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     scrollTo(400);
     expect(container.querySelector("header.top")!.classList.contains("top--compact")).toBe(false);
   });

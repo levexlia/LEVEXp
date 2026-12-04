@@ -46,7 +46,7 @@ describe("sticky demo header", () => {
   it("demo mode: the header is sticky and its height feeds scroll-padding; cleaned up on unmount", async () => {
     vi.stubEnv("VITE_LEVEX_DEMO", "1");
     const { container, unmount } = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     const header = container.querySelector("header.top")!;
     expect(header.classList.contains("top--sticky")).toBe(true);
     expect(header.querySelector("[data-demo-badge]")).not.toBeNull();
@@ -59,7 +59,7 @@ describe("sticky demo header", () => {
 
   it("normal mode: the header scrolls as before", async () => {
     const { container } = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     expect(container.querySelector("header.top")!.classList.contains("top--sticky")).toBe(false);
     expect(document.documentElement.classList.contains("has-sticky-top")).toBe(false);
   });
@@ -97,7 +97,7 @@ const token = (name: string) => pro.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})
 describe("map places: keyboard focus ring", () => {
   it("every place has the two-tone ring (hidden from screen readers)", async () => {
     const { container } = render(<App />);
-    await screen.findByText(/Серия: 1/);
+    await screen.findByText(/с отметками из 7/);
     const nodes = [...container.querySelectorAll(".map-node")];
     expect(nodes.length).toBeGreaterThan(0);
     for (const node of nodes) {

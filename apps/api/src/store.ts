@@ -204,8 +204,8 @@ export interface UndoResult {
 
 /**
  * scene18 «Отменить»: takes back today's record of a goal. The goal is open again (`undoneAt`), the XP it
- * granted leaves totalXp / xpBySphere / level, and — since the daily ledger and energy are derived from
- * today's done goals — its cap slot (5 a day, own 3), its template-once-a-day mark and its energy come back.
+ * granted leaves totalXp / xpBySphere / level, and — since the daily ledger is derived from
+ * today's done goals — its cap slot (5 a day, own 3) and its template-once-a-day mark come back.
  * «Вернуть» is a plain new completion (POST /goals/:id/complete) under R-XP-5…10. Photos stay linked.
  */
 export function undoGoal(id: string): UndoResult | undefined {
@@ -368,7 +368,7 @@ function currentDay(): string {
   return clock().toISOString().slice(0, 10);
 }
 
-/** The clock used for streaks, energy, and the avatar day limit. */
+/** The clock used for the player day, marks, and the avatar day limit. */
 export function currentTime(): Date {
   return clock();
 }
@@ -722,7 +722,7 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
       next.player = playerWithXp(next.player, amount, nextGoal.sphere);
       awarded = true;
     } else {
-      // R-XP-6/7/10: recorded as done (journal, streak), totalXp / xpBySphere / level unchanged.
+      // R-XP-6/7/10: recorded as done (journal, a mark for the day), totalXp / xpBySphere / level unchanged.
       nextGoal.xpGranted = 0;
       nextGoal.noXpReason = decision.reason;
       reason = decision.reason;

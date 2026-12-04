@@ -11,8 +11,6 @@ import {
   templateKeyOf,
   type DailyGoal,
 } from "./daily.js";
-import { energyForDay, streakDays } from "./streak.js";
-
 // 01:30 in Israel on 24.11 is still 23.11 in UTC (winter, UTC+2).
 const NIGHT = new Date("2026-11-23T23:30:00.000Z");
 
@@ -33,14 +31,6 @@ describe("R-XP-5 player day (Asia/Jerusalem)", () => {
   it("summer time is UTC+3", () => {
     expect(playerDay(new Date("2026-07-01T21:30:00.000Z"))).toBe("2026-07-02");
     expect(playerDay(new Date("2026-07-01T20:30:00.000Z"))).toBe("2026-07-01");
-  });
-
-  it("streak and energy count by the Israeli day", () => {
-    // 23.11 22:30Z = 24.11 00:30 in Israel: today, not yesterday.
-    expect(streakDays(["2026-11-23T22:30:00.000Z"], NIGHT)).toBe(1);
-    expect(energyForDay(["2026-11-23T22:30:00.000Z"], NIGHT).current).toBe(45);
-    // 21:30Z on 23.11 is 23:30 on 23.11 in Israel: yesterday.
-    expect(energyForDay(["2026-11-23T21:30:00.000Z"], NIGHT).current).toBe(50);
   });
 
   it("ledger groups by the Israeli day", () => {

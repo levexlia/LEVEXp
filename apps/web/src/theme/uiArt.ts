@@ -4,14 +4,14 @@ import type { MapNodeId } from "@levex/domain";
 const UI = "/art/scene14/ui";
 
 export type TabIcon = "map" | "missions" | "resources" | "profile";
-export type HeaderIcon = "streak" | "energy" | "camera";
+export type HeaderIcon = "camera";
 
 /** Tab bar icon: grey when inactive, cyan when active. */
 export function tabIconUrl(tab: TabIcon, active: boolean): string {
   return `${UI}/ic_tab_${tab}${active ? "_active" : ""}.svg`;
 }
 
-/** Header and button icons, already in their own colours (orange flame, gold bolt, cyan camera). */
+/** Button icons, already in their own colours (cyan camera). */
 export function uiIconUrl(name: HeaderIcon): string {
   return `${UI}/ic_${name}.svg`;
 }

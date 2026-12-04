@@ -4,9 +4,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { buildApp } from "./app.js";
-import { getPlayer, openStore, resetStore, setClockForTests, setStoreWriterForTests } from "./store.js";
+import { getPlayer, listGoals, openStore, resetStore, setClockForTests, setStoreWriterForTests, updatePlayer } from "./store.js";
 
-describe("vector avatar and streak", () => {
+describe("vector avatar", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
@@ -86,30 +86,53 @@ describe("vector avatar and streak", () => {
     expect(readFileSync(file, "utf8")).toBe(before);
   });
 
-  it("counts a streak from completion days and spends today's energy", async () => {
+  it("loads a saved file that still has streak and energy fields, and the next save drops them", () => {
     const file = tempFile();
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      streak: 9,
+      energy: { current: 50, max: 50 },
+      player: {
+        id: "p1",
+        nickname: "Игрок",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        streak: 4,
+        energy: { current: 15, max: 50 },
+        progression: { level: 9, totalXp: 250, xpBySphere: { health: 20 } },
+      },
+      goals: [{
+        id: "g1",
+        title: "Прогулка",
+        xpReward: 10,
+        status: "done",
+        completedAt: "2026-11-14T08:00:00.000Z",
+        xpGranted: 10,
+        streak: 4,
+        energy: 15,
+      }],
+    }));
     openStore(file);
-    const a = buildApp({ logger: false });
-    setClockForTests(() => new Date("2026-11-14T09:00:00.000Z"));
-    const first = (await a.inject({
-      method: "POST",
-      url: "/goals",
-      payload: { title: "Walk", sphere: "health" },
-    })).json();
-    await a.inject({ method: "POST", url: `/goals/${first.id}/complete` });
-
-    setClockForTests(() => new Date("2026-11-15T09:00:00.000Z"));
-    const second = (await a.inject({
-      method: "POST",
-      url: "/goals",
-      payload: { title: "Read", sphere: "mind" },
-    })).json();
-    await a.inject({ method: "POST", url: `/goals/${second.id}/complete` });
-
-    const player = (await a.inject({ method: "GET", url: "/player" })).json();
-    expect(player.streak).toBe(2);
-    expect(player.energy).toEqual({ current: 45, max: 50 });
-    expect(player.progress).toEqual({ xp: 20, level: 1, xpBySphere: { health: 10, mind: 10 } });
+    const loaded = getPlayer();
+    expect(loaded.nickname).toBe("Игрок");
+    // Level follows totalXp. The old fields are not a counter and do not change XP.
+    expect(loaded.progress).toEqual({ xp: 250, level: 3, xpBySphere: { health: 20 } });
+    expect(loaded).not.toHaveProperty("streak");
+    expect(loaded).not.toHaveProperty("energy");
+    expect(listGoals()).toHaveLength(1);
+    expect(listGoals()[0]).not.toHaveProperty("streak");
+    expect(listGoals()[0]).not.toHaveProperty("energy");
+    updatePlayer({ nickname: "Игрок" });
+    const saved = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    expect(saved).not.toHaveProperty("streak");
+    expect(saved).not.toHaveProperty("energy");
+    const player = saved.player as Record<string, unknown>;
+    expect(player).not.toHaveProperty("streak");
+    expect(player).not.toHaveProperty("energy");
+    expect(player.progression).toMatchObject({ totalXp: 250 });
+    const goal = (saved.goals as Record<string, unknown>[])[0]!;
+    expect(goal).not.toHaveProperty("streak");
+    expect(goal).not.toHaveProperty("energy");
+    expect(goal.completedAt).toBe("2026-11-14T08:00:00.000Z");
   });
 
   it("reads a legacy avatarConfig as the default kit and still rejects garbage", () => {

@@ -2,7 +2,7 @@ import {
   LIFE_SPHERES,
   XP_PER_LEVEL,
   mapNodeStates,
-  streakDays,
+  markWindow,
   playerDay,
   playerDayOf,
   type Goal,
@@ -15,7 +15,8 @@ export interface PlayerContext {
   level: number;
   xpIntoLevel: number;
   xpPerLevel: number;
-  streak: number;
+  /** Days with at least one mark among the last 7 player days, including today. Not a stored counter. */
+  markedDays: number;
   /** Open missions (titles are player text, trimmed and capped). */
   openMissions: Array<{ title: string; sphere: string | null }>;
   doneToday: number;
@@ -37,7 +38,7 @@ export function readPlayerContext(): PlayerContext {
     level: player.progress.level,
     xpIntoLevel: player.progress.xp % XP_PER_LEVEL,
     xpPerLevel: XP_PER_LEVEL,
-    streak: streakDays(goals.map((goal) => goal.completedAt), now),
+    markedDays: markWindow(goals.map((goal) => goal.completedAt), now).count,
     openMissions: goals
       .filter((goal) => goal.status === "open")
       .slice(0, MAX_MISSIONS)
