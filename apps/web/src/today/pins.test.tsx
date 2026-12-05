@@ -177,7 +177,7 @@ describe("«Главное» in the app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     const star = await screen.findByRole("button", { name: "Главное сегодня: Четвёртое" });
     fireEvent.click(star);
-    expect(await screen.findByText(PIN_LIMIT_MESSAGE)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".toast__text")?.textContent).toBe(PIN_LIMIT_MESSAGE));
     // P8 review: announced in exactly one live region (the toast), and the text is on the page once.
     const live = [...document.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].filter((node) => node.textContent?.includes(PIN_LIMIT_MESSAGE));
     expect(live).toHaveLength(1);
@@ -185,7 +185,7 @@ describe("«Главное» in the app", () => {
     expect(live[0]!.getAttribute("aria-live")).toBe("polite");
     expect(live[0]!.hasAttribute("role")).toBe(false);
     expect(live[0]!.querySelector("[aria-live], [role=status], [role=alert]")).toBeNull();
-    expect(screen.getAllByText(PIN_LIMIT_MESSAGE)).toHaveLength(1);
+    expect(document.querySelectorAll(".toast__text")).toHaveLength(1);
     expect(api.calls.some((call) => call.url.endsWith("/pin"))).toBe(false);
     expect(api.goals.filter((goal) => goal.pinnedOn === day).map((goal) => goal.id)).toEqual(["a", "b", "c"]);
     expect(document.querySelector(".error, [role=alert]")).toBeNull();
@@ -195,7 +195,7 @@ describe("«Главное» in the app", () => {
     server([g("a", "А")], { refusePin: "a" });
     await renderApp();
     fireEvent.click(within(todayPanel()).getByRole("button", { name: "Главное сегодня: А" }));
-    expect(await screen.findByText(PIN_LIMIT_MESSAGE)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".toast__text")?.textContent).toBe(PIN_LIMIT_MESSAGE));
     expect(document.querySelector("[role=alert]")).toBeNull();
   });
 

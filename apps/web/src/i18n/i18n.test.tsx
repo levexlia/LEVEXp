@@ -16,6 +16,7 @@ import {
 } from "@levex/domain";
 import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { HINT_TEXT } from "../assistant/hints";
+import { Toast } from "../Controls";
 import { App, PROOF_WHAT } from "../App";
 import { ServerDown } from "../ServerDown";
 import { AfterMission } from "../daily/AfterMission";
@@ -253,5 +254,18 @@ describe("server-down screen", () => {
     expect(panel.getAttribute("lang")).toBe("ru");
     expect(panel.getAttribute("dir")).toBe("ltr");
     expect(screen.getByRole("combobox", { name: "שפה" })).toBeTruthy();
+  });
+});
+
+describe("mixed toast", () => {
+  afterEach(() => cleanup());
+
+  it("isolates +N XP and numbers without changing the sentence", () => {
+    const text = "+10 XP · «25 דקות על משימה חשובה» הושלמה";
+    render(<Toast toast={{ id: 1, text }} onDone={() => {}} />);
+    const line = document.querySelector(".toast__text");
+    expect(line?.textContent).toBe(text);
+    expect([...document.querySelectorAll(".toast__text bdi")].map((node) => node.textContent)).toEqual(["+10 XP", "25"]);
+    expect(document.querySelector(".toast__text bdi")?.getAttribute("dir")).toBe("ltr");
   });
 });
