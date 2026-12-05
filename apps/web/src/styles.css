@@ -880,12 +880,6 @@ button { cursor: pointer; }
 }
 .help-head { display: flex; align-items: center; gap: 0.6rem; }
 .help-title { margin: 0; flex: 1; font-size: 1.35rem; line-height: 1.5; }
-.help-tag {
-  font-size: 14px;
-  line-height: 1.5;
-  letter-spacing: 0;
-  color: var(--lx-text-2, #c7d2fe);
-}
 .help-back, .help-open, .help-tel {
   min-height: 44px;
   min-width: 44px;

@@ -11,8 +11,6 @@ export const HELP_REMOTE_UPDATES_ENABLED = false;
 export const HELP_COPY = {
   title: "עזרה",
   back: "חזרה",
-  /** Palette tag from the mockup. Not the in-app demo badge. */
-  tag: "דוגמה / ПРИМЕР",
   kicker: "אם רע או מפחיד — כאן יש לאן לפנות. זה לא תחליף לאדם קרוב.",
   now: "סכנה עכשיו",
   other: "קווי עזרה",
@@ -102,7 +100,7 @@ export const HELP_LINES: readonly HelpLine[] = [
     chip: "לא שירות חירום",
     buttons: [
       { href: "tel:105", action: "שיחה", number: "105", quiet: true },
-      { href: "tel:0521210105", action: "וואטסאפ", number: "052-1210105", quiet: true },
+      { href: "https://wa.me/972521210105", action: "וואטסאפ", number: "052-1210105", quiet: true },
     ],
   },
   {
@@ -124,7 +122,7 @@ export const HELP_LINES: readonly HelpLine[] = [
     chip: "",
     buttons: [
       { href: "tel:1201", action: "שיחה", number: "1201", quiet: false },
-      { href: "tel:0528451201", action: "וואטסאפ", number: "052-8451201", quiet: false },
+      { href: "https://wa.me/972528451201", action: "וואטסאפ", number: "052-8451201", quiet: false },
     ],
   },
   {
@@ -142,7 +140,7 @@ export const HELP_LINES: readonly HelpLine[] = [
     chip: "",
     buttons: [
       { href: "tel:118", action: "שיחה", number: "118", quiet: false },
-      { href: "tel:0502270118", action: "הודעה / וואטסאפ", number: "050-2270118", quiet: false },
+      { href: "https://wa.me/972502270118", action: "הודעה / וואטסאפ", number: "050-2270118", quiet: false },
     ],
   },
   {
@@ -210,7 +208,11 @@ function yomKippurRD(hebrewYear: number): number {
   return day + 347998 + 9;
 }
 
-/** True on the Jerusalem civil date of Yom Kippur. The eve before sunset is not included. */
+/**
+ * True on the Jerusalem civil date of 10 Tishrei. The eve before sunset is not included.
+ * Reference dates (convertdate and hebcal): packages/domain/src/safety.test.ts.
+ * 2027-10-11 is 10 Tishrei 5788; 2027-09-11 is not.
+ */
 export function isYomKippur(date: Date): boolean {
   const parts = dayFormat.formatToParts(date);
   const year = Number(parts.find((part) => part.type === "year")?.value);

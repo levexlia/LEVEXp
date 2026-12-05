@@ -69,7 +69,8 @@ describe("עזרה screen", () => {
     expect(document.querySelector("iframe")).toBeNull();
     fireEvent.click(links[0]!);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("דוגמה / ПРИМЕР");
+    expect(document.body.textContent).not.toContain("ПРИМЕР");
+    expect(document.body.textContent).not.toContain("דוגמה /");
   });
 
   it("marks 105 as calmer and does not put a WhatsApp number or «אנונימי» on סה\"ר", () => {
@@ -79,7 +80,13 @@ describe("עזרה screen", () => {
     expect(hotline.textContent).toContain("לא שירות חירום");
     expect(hotline.textContent).toContain("ביום כיפור");
     expect(hotline.querySelector('a[href="tel:105"]')).toBeTruthy();
-    expect(hotline.querySelector('a[href="tel:0521210105"]')).toBeTruthy();
+    expect(hotline.querySelector('a[href="https://wa.me/972521210105"]')).toBeTruthy();
+    expect(hotline.querySelector('a[href^="tel:052"]')).toBeNull();
+    expect(document.querySelector('[data-service="1201"] a[href="https://wa.me/972528451201"]')).toBeTruthy();
+    expect(document.querySelector('[data-service="118"] a[href="https://wa.me/972502270118"]')).toBeTruthy();
+    expect(document.querySelector('[data-service="100"] a[href^="https://wa.me"]')).toBeNull();
+    expect(document.querySelector('[data-service="101"] a[href^="https://wa.me"]')).toBeNull();
+    expect(document.querySelector('[data-service="sahar"] a[href^="https://wa.me"]')).toBeNull();
     const sahar = document.querySelector('[data-service="sahar"]')!;
     expect(sahar.textContent).not.toContain("אנונימי");
     expect(sahar.textContent).not.toMatch(/05\d/);

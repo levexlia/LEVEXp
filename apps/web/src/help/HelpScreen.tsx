@@ -29,7 +29,6 @@ export function HelpScreen({
             <span>{HELP_COPY.back}</span>
           </button>
           <h1 className="help-title">{HELP_COPY.title}</h1>
-          <span className="help-tag">{HELP_COPY.tag}</span>
         </div>
         <p className="help-kicker">{HELP_COPY.kicker}</p>
         <div className="help-list">

@@ -24,11 +24,42 @@ describe("help lines", () => {
     expect(byId["sahar"]!.num).toBeNull();
   });
 
+  it("matches 10 Tishrei from convertdate and hebcal, including 2027-10-11", () => {
+    // Civil dates of 10 Tishrei, checked against Python convertdate and the hebcal converter.
+    // 2027-10-11 is Monday, 10 Tishrei 5788. 2027-09-11 is 9 Elul 5787, not Yom Kippur.
+    const yomKippur = [
+      "2024-10-12",
+      "2025-10-02",
+      "2026-09-21",
+      "2027-10-11",
+      "2028-09-30",
+      "2029-09-19",
+      "2030-10-07",
+      "2031-09-27",
+      "2032-09-15",
+      "2033-10-03",
+      "2034-09-23",
+      "2035-10-13",
+      "2036-10-01",
+      "2037-09-19",
+      "2038-10-09",
+    ];
+    const atNoon = (day: string) => new Date(`${day}T09:00:00.000Z`);
+    const shift = (day: string, delta: number) => {
+      const [year, month, date] = day.split("-").map(Number);
+      return new Date(Date.UTC(year!, (month ?? 1) - 1, (date ?? 1) + delta)).toISOString().slice(0, 10);
+    };
+    const misses: string[] = [];
+    for (const day of yomKippur) {
+      if (!isYomKippur(atNoon(day))) misses.push(day);
+      if (isYomKippur(atNoon(shift(day, -1)))) misses.push(`${shift(day, -1)} (day before ${day})`);
+      if (isYomKippur(atNoon(shift(day, 1)))) misses.push(`${shift(day, 1)} (day after ${day})`);
+    }
+    if (isYomKippur(atNoon("2027-09-11"))) misses.push("2027-09-11");
+    expect(misses).toEqual([]);
+  });
+
   it("dials 100 instead of 105 on Yom Kippur and ignores a remote document", () => {
-    expect(isYomKippur(new Date("2026-09-21T09:00:00.000Z"))).toBe(true);
-    expect(isYomKippur(new Date("2026-06-15T09:00:00.000Z"))).toBe(false);
-    expect(isYomKippur(new Date("2024-10-12T09:00:00.000Z"))).toBe(true);
-    expect(isYomKippur(new Date("2028-09-30T09:00:00.000Z"))).toBe(true);
     const ordinary = helpLinesFor(new Date("2026-06-15T09:00:00.000Z"), { num: "999" });
     expect(ordinary.find((line) => line.id === "105")!.buttons.map((button) => button.href)).toContain("tel:105");
     expect(JSON.stringify(ordinary)).not.toContain("999");
@@ -36,6 +67,7 @@ describe("help lines", () => {
     const call = yom.find((line) => line.id === "105")!.buttons[0]!;
     expect(call.href).toBe("tel:100");
     expect(call.number).toBe("100");
+    expect(yom.find((line) => line.id === "105")!.buttons[1]!.href).toBe("https://wa.me/972521210105");
     expect(yom.find((line) => line.id === "105")!.num).toBe("105");
   });
 });
