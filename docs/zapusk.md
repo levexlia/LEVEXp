@@ -10,7 +10,7 @@ npm run dev:web
 
 API и страница — два процесса. `npm run dev:api` перезапускает API при правках, `npm run start:api` запускает его один раз. Страница в режиме разработки: `http://127.0.0.1:5173`. Проверка API: `curl 127.0.0.1:3000/health`.
 
-Файл `.env` процесс не читает. Переменные задаются в окружении процесса (например `PORT=3100 npm run start:api`). Шаблон имён — `.env.example`. Ключи `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` остаются только у процесса API.
+Файл `.env` процесс не читает. Переменные задаются в окружении процесса (например `PORT=3100 npm run start:api`). Шаблон имён — `.env.example`. Ключи `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` остаются только у процесса API. Модель помощника окружением не задаётся: в коде это `openai/gpt-6-luna` с запасной `anthropic/claude-haiku-5.5`, только Azure и Amazon Bedrock. Gemini и провайдеры Google не используются.
 
 | Что | По умолчанию | Переменная |
 |---|---|---|

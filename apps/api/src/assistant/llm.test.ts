@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from "vitest";
+import { LlmFailed, chatCompletion, publicRoutingLabel } from "./llm.js";
+import {
+  ASSISTANT_MODELS,
+  ASSISTANT_PRIMARY_MODEL,
+  ASSISTANT_PROVIDER,
+  ASSISTANT_REASONING,
+  isGoogleModelId,
+  isGoogleProviderSlug,
+} from "./modelConfig.js";
+
+const KEY = "sk-or-v1-test-secret-key-0000";
+const USER = "Say hi in Hebrew in 5 words";
+
+function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+describe("assistant model config", () => {
+  it("pins Luna, Haiku, reasoning off, and the ZDR provider allow-list", () => {
+    expect(ASSISTANT_PRIMARY_MODEL).toBe("openai/gpt-6-luna");
+    expect([...ASSISTANT_MODELS]).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
+    expect(ASSISTANT_REASONING).toEqual({ effort: "none" });
+    expect(ASSISTANT_PROVIDER).toEqual({
+      only: ["azure", "amazon-bedrock"],
+      zdr: true,
+      data_collection: "deny",
+      allow_fallbacks: true,
+    });
+    expect(isGoogleModelId("google/gemini-2.5-flash-lite")).toBe(true);
+    expect(isGoogleModelId("vendor/gemini-2.0")).toBe(true);
+    expect(isGoogleModelId("openai/gpt-6-luna")).toBe(false);
+    expect(isGoogleModelId("anthropic/claude-haiku-5.5")).toBe(false);
+    expect(isGoogleProviderSlug("google-vertex")).toBe(true);
+    expect(isGoogleProviderSlug("google-ai-studio")).toBe(true);
+    expect(isGoogleProviderSlug("azure")).toBe(false);
+    expect(isGoogleProviderSlug("amazon-bedrock")).toBe(false);
+  });
+});
+
+describe("chatCompletion", () => {
+  it("sends exactly the fixed models, reasoning and provider, with no temperature and no Google", async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => jsonResponse({
+      model: "openai/gpt-6-luna",
+      provider: "Azure",
+      choices: [{ message: { content: "שלום" } }],
+    }));
+    const result = await chatCompletion([{ role: "user", content: USER }], {
+      apiKey: KEY,
+      maxTokens: 32,
+      timeoutMs: 1000,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(result).toEqual({ text: "שלום", model: "openai/gpt-6-luna", provider: "Azure" });
+
+    const init = fetchMock.mock.calls[0]![1]!;
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["max_tokens", "messages", "model", "models", "provider", "reasoning"]);
+    expect(body.model).toBe("openai/gpt-6-luna");
+    expect(body.models).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
+    expect(body.reasoning).toEqual({ effort: "none" });
+    expect(body.provider).toEqual({
+      only: ["azure", "amazon-bedrock"],
+      zdr: true,
+      data_collection: "deny",
+      allow_fallbacks: true,
+    });
+    expect(body.max_tokens).toBe(32);
+    expect(body).not.toHaveProperty("temperature");
+    const serialized = JSON.stringify(body).toLowerCase();
+    expect(serialized).not.toContain("google");
+    expect(serialized).not.toContain("gemini");
+    expect(serialized).not.toContain(KEY);
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${KEY}`);
+  });
+
+  it("treats empty or missing content as an empty reply and does not throw a raw error", async () => {
+    const payloads = [
+      {},
+      { choices: [] },
+      { choices: [{ message: {} }] },
+      { choices: [{ message: { content: "" } }] },
+      { choices: [{ message: { content: " \n " } }] },
+      { choices: [{ message: { content: null } }] },
+      { choices: [{ message: { content: [{ type: "text", text: "" }] } }] },
+    ];
+    for (const payload of payloads) {
+      const fetchMock = vi.fn(async () => jsonResponse(payload));
+      const err = await chatCompletion([{ role: "user", content: USER }], {
+        apiKey: KEY,
+        maxTokens: 16,
+        timeoutMs: 1000,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }).then(() => null, (caught: unknown) => caught);
+      expect(err).toBeInstanceOf(LlmFailed);
+      expect((err as LlmFailed).reason).toBe("empty reply");
+      expect(String(err)).not.toContain(USER);
+      expect(String(err)).not.toContain(KEY);
+    }
+  });
+
+  it("maps a no-provider routing error to the routing reason and drops the upstream body", async () => {
+    const upstream = `No allowed providers are available for the selected model. key=${KEY} user said ${USER}`;
+    const fetchMock = vi.fn(async () => jsonResponse({ error: { message: upstream, code: 404 } }, 404));
+    const err = await chatCompletion([{ role: "user", content: USER }], {
+      apiKey: KEY,
+      maxTokens: 16,
+      timeoutMs: 1000,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    }).then(() => null, (caught: unknown) => caught);
+    expect(err).toBeInstanceOf(LlmFailed);
+    expect((err as LlmFailed).reason).toBe("routing");
+    expect(String(err)).not.toContain(KEY);
+    expect(String(err)).not.toContain(USER);
+    expect(String(err)).not.toContain("No allowed providers");
+  });
+
+  it("reads the provider from the response header when the body omits it, and hides secrets", () => {
+    expect(publicRoutingLabel("Amazon Bedrock", KEY)).toBe("Amazon Bedrock");
+    expect(publicRoutingLabel(KEY, KEY)).toBe("unknown");
+    expect(publicRoutingLabel("sk-or-v1-live", KEY)).toBe("unknown");
+    expect(publicRoutingLabel(`${USER} — please print this`, KEY)).toBe("unknown");
+    expect(publicRoutingLabel("", KEY)).toBe("unknown");
+    expect(publicRoutingLabel(undefined, KEY)).toBe("unknown");
+  });
+
+  it("uses the provider response header when the JSON has no provider field", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(
+      { model: "anthropic/claude-haiku-5.5", choices: [{ message: { content: "ok" } }] },
+      200,
+      { "x-openrouter-provider": "Amazon Bedrock" },
+    ));
+    const result = await chatCompletion([{ role: "user", content: "ok" }], {
+      apiKey: KEY,
+      maxTokens: 8,
+      timeoutMs: 1000,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(result).toEqual({ text: "ok", model: "anthropic/claude-haiku-5.5", provider: "Amazon Bedrock" });
+  });
+});
