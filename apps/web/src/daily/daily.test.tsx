@@ -250,7 +250,7 @@ describe("App: usefulness v1", () => {
     server([WALK, { id: "w1", title: "Скетч", sphere: "creativity", xpReward: 10, status: "open" }]);
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Proof" }));
-    const sheet = screen.getByRole("dialog", { name: "Proof: фото к миссии" });
+    const sheet = screen.getByRole("dialog", { name: "Proof: текст к миссии" });
     expect(within(sheet).getByText(/Место «Мастерская» откроется на уровне 2/)).toBeTruthy();
     expect(sheet.querySelector('input[type="file"]')).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "К миссиям" }));

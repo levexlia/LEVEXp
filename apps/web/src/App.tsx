@@ -180,6 +180,8 @@ export function App() {
   }, []);
 
   const level = player?.progress.level ?? 1;
+  /** Teen default: the server omits this or sends false, and the photo controls stay hidden. */
+  const photosOn = player?.photos === true;
   const xp = player?.progress.xp ?? 0;
   const into = xp % XP_PER_LEVEL;
   const config = player?.avatarConfig ?? DEFAULT_AVATAR_CONFIG;
@@ -393,7 +395,7 @@ export function App() {
     }
   }
 
-  async function sendProof(target: ProofTarget, caption: string, file: File) {
+  async function sendProof(target: ProofTarget, caption: string, file: File | null) {
     setBusy(true);
     setError(null);
     try {
@@ -402,8 +404,11 @@ export function App() {
       const title = caption || target.goal?.title || "Фото";
       // A Workshop mission gets the photo linked; the map button makes a new Workshop mission, as before.
       const goal = target.goal ?? (await createGoal(title, "creativity"));
-      const url = await uploadImage(file);
-      await createArtifact({ title, imageUrl: url, goalId: goal.id });
+      // LEVEX_PHOTOS off: text proof only. No upload, no artifact, no photo bonus.
+      if (file && player?.photos === true) {
+        const url = await uploadImage(file);
+        await createArtifact({ title, imageUrl: url, goalId: goal.id });
+      }
       const done = await completeGoal(goal.id);
       setProof(null);
       applyAnswer(done.goal, done.progress);
@@ -622,7 +627,7 @@ export function App() {
                   setBusy(false);
                 }
               }}
-              extra={
+              extra={photosOn ? (
                 <PhotoLook
                   busy={busy}
                   onLook={async (file, consent) => {
@@ -643,7 +648,7 @@ export function App() {
                     }
                   }}
                 />
-              }
+              ) : null}
             />
             </Suspense>
           </section>
@@ -797,7 +802,12 @@ export function App() {
       <div className="lxC-live" aria-live="polite" data-milestone-live="">{milestoneText}</div>
 
       {proof ? (
-        <Sheet title={t.proof.title} closeLabel={t.proof.close} onClose={() => setProof(null)}>
+        <Sheet
+          title={photosOn ? t.proof.title : `Proof: ${t.proof.titleText}`}
+          heading={photosOn ? t.proof.title : <><Ltr>Proof</Ltr>{`: ${t.proof.titleText}`}</>}
+          closeLabel={t.proof.close}
+          onClose={() => setProof(null)}
+        >
           {workshopLocked ? (
             // R-XP-8: no upload while Мастерская is locked; the server would refuse it too.
             <div data-proof-locked="true">
@@ -810,7 +820,7 @@ export function App() {
               </button>
             </div>
           ) : (
-            <ProofForm busy={busy} goal={proof.goal} error={error} onSubmit={(caption, file) => sendProof(proof, caption, file)} />
+            <ProofForm photos={photosOn} busy={busy} goal={proof.goal} error={error} onSubmit={(caption, file) => sendProof(proof, caption, file)} />
           )}
         </Sheet>
       ) : null}
@@ -1083,7 +1093,21 @@ function NicknameForm({ value, busy, onSave, onCancel }: { value: string; busy: 
   );
 }
 
-function Sheet({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+function Sheet({
+  title,
+  heading,
+  closeLabel,
+  onClose,
+  children,
+}: {
+  /** Accessible name. A flat string, so «Proof» in it is the same word the heading isolates. */
+  title: string;
+  /** Visible heading. Defaults to `title`. When photos are off, «Proof» is an LTR island. */
+  heading?: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -1096,7 +1120,7 @@ function Sheet({ title, closeLabel, onClose, children }: { title: string; closeL
       <section className="lx-sheet sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <div className="lx-sheet__in">
           <header>
-            <h2>{title}</h2>
+            <h2>{heading ?? title}</h2>
             <button type="button" className="quiet" onClick={onClose}>{closeLabel}</button>
           </header>
           {children}
@@ -1107,22 +1131,25 @@ function Sheet({ title, closeLabel, onClose, children }: { title: string; closeL
 }
 
 function ProofForm({
+  photos,
   busy,
   goal,
   error,
   onSubmit,
 }: {
+  /** False (the default): caption only. The file picker is the photo-upload control. */
+  photos: boolean;
   busy: boolean;
   goal: Goal | null;
   error: string | null;
-  onSubmit: (caption: string, file: File) => void;
+  onSubmit: (caption: string, file: File | null) => void;
 }) {
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!file) return;
-    onSubmit(caption.trim(), file);
+    if (photos && !file) return;
+    onSubmit(caption.trim(), photos ? file : null);
   }
   const { locale, t } = useI18n();
   const placeId = placeForSphere(goal?.sphere ?? "creativity");
@@ -1143,9 +1170,13 @@ function ProofForm({
         <span>{t.proof.caption}</span>
         <input value={caption} placeholder={goal ? title : t.proof.captionPh} maxLength={200} onChange={(event) => setCaption(event.target.value)} />
       </label>
-      <p className="field-label">{t.proof.photo}</p>
-      <PhotoPick file={file} onFile={setFile} />
-      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">{t.proof.submit}</span></button>
+      {photos ? (
+        <>
+          <p className="field-label">{t.proof.photo}</p>
+          <PhotoPick file={file} onFile={setFile} />
+        </>
+      ) : null}
+      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || (photos && !file)}><span className="lx-btn__in">{t.proof.submit}</span></button>
     </form>
   );
 }

@@ -117,6 +117,8 @@ export const ru = {
   },
   proof: {
     title: "Proof: фото к миссии",
+    /** Rest of the heading when photos are off. «Proof» is rendered separately, LTR. */
+    titleText: "текст к миссии",
     what: "Proof — фото того, что сделано своими руками. Оно попадёт в галерею.",
     lockedTail: ". Тогда здесь можно будет прикрепить фото к миссии.",
     toMissions: "К миссиям",

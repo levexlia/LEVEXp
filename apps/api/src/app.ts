@@ -63,6 +63,7 @@ import {
   UPLOAD_MAX_BYTES,
 } from "./uploads.js";
 import { playerView } from "./playerView.js";
+import { photosEnabled, refusePhotosWhenOff } from "./photos.js";
 import { registerAvatarRoutes } from "./avatar/routes.js";
 import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
@@ -101,7 +102,7 @@ export function buildApp(opts: {
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
 
-  app.post("/uploads", async (req, reply) => {
+  app.post("/uploads", { onRequest: refusePhotosWhenOff }, async (req, reply) => {
     try {
       const part = await req.file();
       if (!part) return reply.code(400).send({ error: "file is required" });
@@ -118,7 +119,8 @@ export function buildApp(opts: {
     }
   });
 
-  app.get<{ Params: { name: string } }>("/uploads/:name", async (req, reply) => {
+  app.get<{ Params: { name: string } }>("/uploads/:name", { onRequest: refusePhotosWhenOff }, async (req, reply) => {
+    if (!photosEnabled()) return reply.code(404).send({ error: "not found" });
     const found = resolveUpload(uploadsDir(), req.params.name);
     if (found === "bad-name") return reply.code(400).send({ error: "invalid upload name" });
     if (found === "missing") return reply.code(404).send({ error: "upload not found" });
@@ -289,6 +291,13 @@ export function buildApp(opts: {
       },
     },
   }, async (req, reply) => {
+    if (!photosEnabled()) {
+      const body = req.body as { kind?: unknown; imageUrl?: unknown };
+      // A photo record, with or without an address, would land in the room JSON.
+      if (body?.kind === "photo" || body?.imageUrl !== undefined) {
+        return reply.code(400).send({ error: "photos are disabled" });
+      }
+    }
     try {
       const artifact = createArtifact(req.body as ArtifactInput);
       return reply.code(201).send(artifact);
@@ -353,6 +362,11 @@ export function buildApp(opts: {
       },
     },
   }, async (req, reply) => {
+    const body = req.body as { avatarUrl?: unknown };
+    // Manual looks go through PUT /player/avatar. avatarUrl is a picture address.
+    if (!photosEnabled() && body && Object.prototype.hasOwnProperty.call(body, "avatarUrl")) {
+      return reply.code(400).send({ error: "avatarUrl is not accepted" });
+    }
     try {
       return playerView(updatePlayer(req.body as Parameters<typeof updatePlayer>[0]));
     } catch (err) {

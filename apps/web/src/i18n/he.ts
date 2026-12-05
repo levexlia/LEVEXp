@@ -123,6 +123,8 @@ export const he = {
   },
   proof: {
     title: "Proof: תמונה למשימה",
+    // Draft noun phrase for a native review. «Proof» is rendered LTR, outside this string.
+    titleText: "טקסט למשימה",
     what: "הוכחה — תמונה של משהו שנעשה במו ידיים. היא תיכנס לגלריה.",
     lockedTail: ". אחר כך אפשר לצרף כאן תמונה למשימה.",
     toMissions: "למשימות",

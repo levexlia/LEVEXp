@@ -26,12 +26,14 @@ const seedId = (templateId: string) => listGoals().find((goal) => goal.templateI
 describe("daily XP rules", () => {
   const temps: string[] = [];
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     at("2026-11-24T08:00:00.000Z");
     setClockForTests(() => now);
     openStore(null);
     resetStore(true);
   });
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     setClockForTests(null);
     openStore(null);
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });

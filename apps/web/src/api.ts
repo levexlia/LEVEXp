@@ -15,6 +15,11 @@ export interface Player {
     level: number;
     xpBySphere: Partial<Record<string, number>>;
   };
+  /**
+   * From GET /player. True only when the API has LEVEX_PHOTOS on.
+   * Missing or false: hide selfie and photo upload. The manual avatar stays.
+   */
+  photos?: boolean;
 }
 
 export interface Goal {

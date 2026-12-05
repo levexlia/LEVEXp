@@ -7,12 +7,16 @@ import { getProgress, getRoom, listArtifacts, listGoals, openStore, resetStore, 
 
 describe("photo room", () => {
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     // Photo/save mechanics from before R-XP-8: Мастерская open, XP numbers unchanged.
     setUnlockLevelForTests(99);
     openStore(null);
     resetStore(false);
   });
-  afterEach(() => setUnlockLevelForTests(null));
+  afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
+    setUnlockLevelForTests(null);
+  });
   const app = () => buildApp({ logger: false });
 
   it("places a photo in the room and links it to a creativity goal", async () => {
@@ -207,12 +211,14 @@ describe("room persistence", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     setUnlockLevelForTests(99);
     openStore(null);
     resetStore(false);
   });
 
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     setUnlockLevelForTests(null);
     openStore(null);
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });

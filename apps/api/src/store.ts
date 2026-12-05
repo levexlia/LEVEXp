@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { assertDemoNotReal } from "./demo/guard.js";
+import { photosEnabled } from "./photos.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -711,7 +712,8 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
     if (focusMinutes !== undefined && isFocusMinutes(focusMinutes)) nextGoal.focusMinutes = focusMinutes;
     else delete nextGoal.focusMinutes;
     if (decision.award) {
-      const photoLinked = willLink || hasLinkedPhoto(next.artifacts, id);
+      // The +5 photo bonus is not a separate reward. It applies only while LEVEX_PHOTOS is on.
+      const photoLinked = photosEnabled() && (willLink || hasLinkedPhoto(next.artifacts, id));
       const amount = xpGrantedForGoal({
         sphere: nextGoal.sphere,
         xpReward: nextGoal.xpReward,
@@ -784,7 +786,7 @@ export function createArtifact(input: ArtifactInput): Artifact {
   if (linkedGoal) {
     artifact.goalId = linkedGoal.id;
     // Only the server standard reward grows. Legacy amounts stay put until completion clamps them.
-    if (linkedGoal.status === "open" && linkedGoal.xpReward === XP_REWARD_STANDARD) {
+    if (photosEnabled() && linkedGoal.status === "open" && linkedGoal.xpReward === XP_REWARD_STANDARD) {
       linkedGoal.xpReward = xpForGoal({ sphere: "creativity", photoLinked: true });
     }
   }

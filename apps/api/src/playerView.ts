@@ -1,8 +1,14 @@
+import { photosEnabled } from "./photos.js";
 import { todayAwards, type PlayerView } from "./store.js";
 
 export type PlayerAnswer = PlayerView & {
   /** Today's XP count by the daily rules (R-XP-6/7), player day in Asia/Jerusalem. */
   today: ReturnType<typeof todayAwards>;
+  /**
+   * Mirrors {@link photosEnabled}. The page shows selfie and photo-upload controls only when this is true.
+   * Missing or false means the teen default: those controls stay hidden.
+   */
+  photos: boolean;
 };
 
 /**
@@ -13,5 +19,6 @@ export function playerView(player: PlayerView): PlayerAnswer {
   return {
     ...player,
     today: todayAwards(),
+    photos: photosEnabled(),
   };
 }
