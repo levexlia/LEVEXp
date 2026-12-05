@@ -9,9 +9,11 @@ import {
 } from "@levex/domain";
 import { currentTime, getPlayer, listGoals } from "../store.js";
 
-/** What the assistant may know about the player. Built on the server only; the client never sends it. */
+/**
+ * What the assistant may know about the player. Built on the server only; the client never sends it.
+ * Nickname, title, avatar URL and player id are not fields here: they must not reach the model.
+ */
 export interface PlayerContext {
-  nickname: string;
   level: number;
   xpIntoLevel: number;
   xpPerLevel: number;
@@ -34,7 +36,6 @@ export function readPlayerContext(): PlayerContext {
   const today = playerDay(now);
   const doneSpheres = goals.filter((goal) => goal.status === "done" && goal.sphere).map((goal) => goal.sphere as string);
   return {
-    nickname: clean(player.nickname, 32),
     level: player.progress.level,
     xpIntoLevel: player.progress.xp % XP_PER_LEVEL,
     xpPerLevel: XP_PER_LEVEL,

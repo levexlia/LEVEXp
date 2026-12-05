@@ -67,9 +67,11 @@ import { photosEnabled, refusePhotosWhenOff } from "./photos.js";
 import { registerAvatarRoutes } from "./avatar/routes.js";
 import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
+import { apiLoggerOptions, type LogStream } from "./logger.js";
 
 export function buildApp(opts: {
-  logger?: boolean;
+  /** `false` silences logs. An object supplies a stream (tests). Otherwise the API logger, which omits client IP. */
+  logger?: boolean | { stream?: LogStream };
   uploadsDir?: string;
   maxUploadBytes?: number;
   avatarGenerator?: AvatarGenerator;
@@ -78,7 +80,7 @@ export function buildApp(opts: {
   assistant?: AssistantOptions;
 } = {}) {
   const app = Fastify({
-    logger: opts.logger ?? true,
+    logger: opts.logger === false ? false : apiLoggerOptions(typeof opts.logger === "object" ? opts.logger.stream : undefined),
     // Default Ajv removes unknown fields. Reject them so additionalProperties: false means 400.
     ajv: { customOptions: { removeAdditional: false } },
   });

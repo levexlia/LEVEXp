@@ -338,7 +338,7 @@ function translate(message: string): string {
   return message;
 }
 
-/** Ask the AI assistant. The server adds the player's context itself; the client sends only the chat. */
+/** Ask the AI assistant. The client sends only the chat. The server adds progress, not the nickname or avatar. */
 export function askAssistant(message: string, history: AssistantTurn[], signal?: AbortSignal): Promise<AssistantReply> {
   return request<AssistantReply>("/assistant/chat", {
     method: "POST",
