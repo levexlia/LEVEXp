@@ -37,6 +37,7 @@ describe("avatar from photo", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     setStoreWriterForTests(null);
     setClockForTests(() => new Date("2026-11-13T12:00:00.000Z"));
     openStore(null);
@@ -44,6 +45,7 @@ describe("avatar from photo", () => {
   });
 
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     setStoreWriterForTests(null);
     setClockForTests(null);
     openStore(null);

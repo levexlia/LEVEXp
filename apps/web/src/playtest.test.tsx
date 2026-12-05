@@ -13,7 +13,7 @@ function json(body: unknown, status = 200) {
 }
 
 /** A tiny in-memory server: completing a goal adds its XP, as the API does on the first completion only. */
-function server(initial: G[], options: { level?: number } = {}) {
+function server(initial: G[], options: { level?: number; photos?: boolean } = {}) {
   const goals = initial.map((goal) => ({ ...goal }));
   const player = {
     id: "p1",
@@ -21,6 +21,7 @@ function server(initial: G[], options: { level?: number } = {}) {
     avatarConfig: DEFAULT_AVATAR_CONFIG,
     // Level 2 opens Мастерская (R-XP-8); level 1 keeps it locked as for a new player.
     progress: { xp: ((options.level ?? 1) - 1) * 100, level: options.level ?? 1, xpBySphere: {} as Record<string, number> },
+    ...(options.photos ? { photos: true } : {}),
   };
   const calls: Array<{ method: string; url: string; body?: unknown }> = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -125,7 +126,7 @@ describe("playtest fixes", () => {
   });
 
   it("«Готово» in the builder keeps the header (days with marks and level)", async () => {
-    server(OPEN);
+    server(OPEN, { photos: true });
     const { container } = await renderApp();
     const meters = () => container.querySelector(".meters")!.textContent ?? "";
     expect(meters()).toContain("01");
@@ -194,7 +195,7 @@ describe("playtest fixes", () => {
   });
 
   it("Proof sheet: empty caption with a placeholder, Russian photo picker, closes on Esc and on the backdrop", async () => {
-    server(OPEN, { level: 2 });
+    server(OPEN, { level: 2, photos: true });
     const { container } = await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Proof" }));
     let sheet = screen.getByRole("dialog", { name: "Proof: фото к миссии" });

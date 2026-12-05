@@ -180,6 +180,8 @@ export function App() {
   }, []);
 
   const level = player?.progress.level ?? 1;
+  /** Teen default: the server omits this or sends false, and the photo controls stay hidden. */
+  const photosOn = player?.photos === true;
   const xp = player?.progress.xp ?? 0;
   const into = xp % XP_PER_LEVEL;
   const config = player?.avatarConfig ?? DEFAULT_AVATAR_CONFIG;
@@ -393,7 +395,7 @@ export function App() {
     }
   }
 
-  async function sendProof(target: ProofTarget, caption: string, file: File) {
+  async function sendProof(target: ProofTarget, caption: string, file: File | null) {
     setBusy(true);
     setError(null);
     try {
@@ -402,8 +404,11 @@ export function App() {
       const title = caption || target.goal?.title || "Фото";
       // A Workshop mission gets the photo linked; the map button makes a new Workshop mission, as before.
       const goal = target.goal ?? (await createGoal(title, "creativity"));
-      const url = await uploadImage(file);
-      await createArtifact({ title, imageUrl: url, goalId: goal.id });
+      // LEVEX_PHOTOS off: text proof only. No upload, no artifact, no photo bonus.
+      if (file && player?.photos === true) {
+        const url = await uploadImage(file);
+        await createArtifact({ title, imageUrl: url, goalId: goal.id });
+      }
       const done = await completeGoal(goal.id);
       setProof(null);
       applyAnswer(done.goal, done.progress);
@@ -622,7 +627,7 @@ export function App() {
                   setBusy(false);
                 }
               }}
-              extra={
+              extra={photosOn ? (
                 <PhotoLook
                   busy={busy}
                   onLook={async (file, consent) => {
@@ -643,7 +648,7 @@ export function App() {
                     }
                   }}
                 />
-              }
+              ) : null}
             />
             </Suspense>
           </section>
@@ -810,7 +815,7 @@ export function App() {
               </button>
             </div>
           ) : (
-            <ProofForm busy={busy} goal={proof.goal} error={error} onSubmit={(caption, file) => sendProof(proof, caption, file)} />
+            <ProofForm photos={photosOn} busy={busy} goal={proof.goal} error={error} onSubmit={(caption, file) => sendProof(proof, caption, file)} />
           )}
         </Sheet>
       ) : null}
@@ -1107,22 +1112,25 @@ function Sheet({ title, closeLabel, onClose, children }: { title: string; closeL
 }
 
 function ProofForm({
+  photos,
   busy,
   goal,
   error,
   onSubmit,
 }: {
+  /** False (the default): caption only. The file picker is the photo-upload control. */
+  photos: boolean;
   busy: boolean;
   goal: Goal | null;
   error: string | null;
-  onSubmit: (caption: string, file: File) => void;
+  onSubmit: (caption: string, file: File | null) => void;
 }) {
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!file) return;
-    onSubmit(caption.trim(), file);
+    if (photos && !file) return;
+    onSubmit(caption.trim(), photos ? file : null);
   }
   const { locale, t } = useI18n();
   const placeId = placeForSphere(goal?.sphere ?? "creativity");
@@ -1143,9 +1151,13 @@ function ProofForm({
         <span>{t.proof.caption}</span>
         <input value={caption} placeholder={goal ? title : t.proof.captionPh} maxLength={200} onChange={(event) => setCaption(event.target.value)} />
       </label>
-      <p className="field-label">{t.proof.photo}</p>
-      <PhotoPick file={file} onFile={setFile} />
-      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">{t.proof.submit}</span></button>
+      {photos ? (
+        <>
+          <p className="field-label">{t.proof.photo}</p>
+          <PhotoPick file={file} onFile={setFile} />
+        </>
+      ) : null}
+      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || (photos && !file)}><span className="lx-btn__in">{t.proof.submit}</span></button>
     </form>
   );
 }

@@ -15,6 +15,8 @@ describe("photo upload", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
+    // Adult/dev path. The teen default (LEVEX_PHOTOS unset) is covered in photos.test.ts.
+    process.env.LEVEX_PHOTOS = "1";
     // Photo/save mechanics from before R-XP-8: Мастерская open, XP numbers unchanged.
     setUnlockLevelForTests(99);
     openStore(null);
@@ -22,6 +24,7 @@ describe("photo upload", () => {
   });
 
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     setUnlockLevelForTests(null);
     openStore(null);
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });

@@ -63,6 +63,7 @@ import {
   UPLOAD_MAX_BYTES,
 } from "./uploads.js";
 import { playerView } from "./playerView.js";
+import { photosEnabled, refusePhotosWhenOff } from "./photos.js";
 import { registerAvatarRoutes } from "./avatar/routes.js";
 import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
@@ -101,7 +102,7 @@ export function buildApp(opts: {
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
 
-  app.post("/uploads", async (req, reply) => {
+  app.post("/uploads", { onRequest: refusePhotosWhenOff }, async (req, reply) => {
     try {
       const part = await req.file();
       if (!part) return reply.code(400).send({ error: "file is required" });
@@ -118,7 +119,8 @@ export function buildApp(opts: {
     }
   });
 
-  app.get<{ Params: { name: string } }>("/uploads/:name", async (req, reply) => {
+  app.get<{ Params: { name: string } }>("/uploads/:name", { onRequest: refusePhotosWhenOff }, async (req, reply) => {
+    if (!photosEnabled()) return reply.code(404).send({ error: "not found" });
     const found = resolveUpload(uploadsDir(), req.params.name);
     if (found === "bad-name") return reply.code(400).send({ error: "invalid upload name" });
     if (found === "missing") return reply.code(404).send({ error: "upload not found" });

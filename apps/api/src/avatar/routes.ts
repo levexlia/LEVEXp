@@ -6,6 +6,7 @@ import {
   selectAvatar,
 } from "../store.js";
 import { playerView } from "../playerView.js";
+import { refusePhotosWhenOff } from "../photos.js";
 import { InvalidUpload } from "../uploads.js";
 import { generateAvatars } from "./generate.js";
 import {
@@ -37,7 +38,7 @@ export function registerAvatarRoutes(
     return { provider: active.id, ...avatarQuota(dailyLimit()) };
   });
 
-  app.post("/avatar/generate", async (req, reply) => {
+  app.post("/avatar/generate", { onRequest: refusePhotosWhenOff }, async (req, reply) => {
     try {
       const form = await readForm(req as unknown as { parts: () => AsyncIterable<MultipartPart> });
       if (form.truncated || (form.bytes && form.bytes.length > opts.maxUploadBytes)) {

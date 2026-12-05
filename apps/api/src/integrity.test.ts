@@ -19,6 +19,7 @@ describe("save integrity and legacy XP", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     // Photo/save mechanics from before R-XP-8: Мастерская open, XP numbers unchanged.
     setUnlockLevelForTests(99);
     setStoreWriterForTests(null);
@@ -27,6 +28,7 @@ describe("save integrity and legacy XP", () => {
   });
 
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     setUnlockLevelForTests(null);
     setClockForTests(null);
     setStoreWriterForTests(null);
