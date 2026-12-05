@@ -99,17 +99,27 @@ html:lang(he) {
 }
 
 /* Directional chevrons and the undo arrow. Not for the logo, star, checks,
-   place or tab icons, camera, play, or the map. */
+   place or tab icons, camera, play, or the map.
+   The nearest ancestor with [dir] wins, not <html>: a Russian block
+   (dir=ltr) inside a Hebrew page keeps «‹ ›» unflipped. The custom property
+   inherits, so nesting works in either order. :dir() is the same rule for
+   browsers that have it; the variable is the fallback. */
 i.lx-flip-rtl { font-style: normal; }
-[dir="rtl"] .lx-flip-rtl { display: inline-block; transform: scaleX(-1); }
+[dir="rtl"] { --lx-flip: -1; }
+[dir="ltr"] { --lx-flip: 1; }
+.lx-flip-rtl { display: inline-block; transform: scaleX(var(--lx-flip, 1)); }
+.lx-flip-rtl:dir(rtl) { transform: scaleX(-1); }
+.lx-flip-rtl:dir(ltr) { transform: scaleX(1); }
 
 /* XP segments lean with the fill, which starts at the inline start. */
 [dir="rtl"] .xp-seg i,
 [dir="rtl"] .ps-seg i,
 [dir="rtl"] .bars i { transform: skewX(20deg); }
 
-/* Numbers and the XP label stay left-to-right inside Hebrew. */
-.num, .xp-word, .mission__xp, .after__result, [data-ltr] {
+/* Numbers and the XP label stay left-to-right inside Hebrew.
+   .mission__xp is not here: «בלי XP היום» follows the phrase direction,
+   and only the «XP» or the number inside it is an LTR isolate. */
+.num, .xp-word, .after__result, [data-ltr] {
   unicode-bidi: isolate;
   direction: ltr;
 }

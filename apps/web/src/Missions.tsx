@@ -1,7 +1,7 @@
 import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
-import { RU_BLOCK, chipTitle, dailyCap, displayTitle, fill, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
+import { MixedLine, RU_BLOCK, chipTitle, dailyCap, displayTitle, fill, minutesMeta, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
 import { useI18n } from "./i18n/useI18n";
 import { PlaceWords } from "./HomeMap";
 import { ANYWHERE, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
@@ -185,7 +185,7 @@ export function MissionItem({
           {waiting ? (own ? ` · с ${row.from}` : null) : (
             <>
               {" · "}
-              <bdi dir="ltr" className="mission__xp">{row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)}</bdi>
+              <MixedLine className="mission__xp" text={row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)} />
             </>
           )}
         </span>
@@ -455,9 +455,7 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
                 >
                   <span className="placeless__ttl">{state === "open" ? "✓" : "+"} {template.title}</span>
                   <span className="placeless__meta">
-                    <bdi dir="ltr">~{template.minutes} мин</bdi>
-                    {" · "}
-                    {state === "open" ? "уже в списке" : <bdi dir="ltr">{xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t)}</bdi>}
+                    <MixedLine text={minutesMeta(template.minutes, state === "open" ? "уже в списке" : xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t), locale, t)} />
                   </span>
                 </button>
               </li>
@@ -559,7 +557,7 @@ function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: b
                   onClick={() => onPlan(chip)}
                   data-plan={chip.key}
                 >
-                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <bdi dir="ltr">{xpPromise(true, 0, locale, t)}</bdi></small> : null}</span></span>
+                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <MixedLine text={xpPromise(true, 0, locale, t)} /></small> : null}</span></span>
                 </button>
               ))}
             </div>

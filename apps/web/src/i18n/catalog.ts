@@ -75,6 +75,16 @@ export function xpPromise(noXpToday: boolean, xp: number, locale: Locale, catalo
   return noXpToday ? catalog.mission.noXp : fill(catalog.mission.promise, { xp }, locale);
 }
 
+/** «~25 мин» / «~25 דק׳». The unit is the catalog, so a Hebrew screen does not keep the Russian word. */
+export function approxMinutes(minutes: number, locale: Locale, catalog: Catalog): string {
+  return `~${formatNumber(minutes, locale)} ${catalog.units.min}`;
+}
+
+/** Duration plus the XP tail: «~25 мин · без XP сегодня», «~25 דק׳ · בלי XP היום». */
+export function minutesMeta(minutes: number, tail: string, locale: Locale, catalog: Catalog): string {
+  return `${approxMinutes(minutes, locale, catalog)} · ${tail}`;
+}
+
 export function xpDone(granted: number, locale: Locale, catalog: Catalog): string {
   return granted > 0 ? fill(catalog.mission.gained, { xp: granted }, locale) : catalog.mission.recorded;
 }

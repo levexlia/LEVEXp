@@ -804,7 +804,7 @@ export function App() {
       {proof ? (
         <Sheet
           title={photosOn ? t.proof.title : `Proof: ${t.proof.titleText}`}
-          heading={photosOn ? t.proof.title : <><Ltr>Proof</Ltr>{`: ${t.proof.titleText}`}</>}
+          heading={<ProofTitle title={photosOn ? t.proof.title : `Proof: ${t.proof.titleText}`} />}
           closeLabel={t.proof.close}
           onClose={() => setProof(null)}
         >
@@ -1091,6 +1091,12 @@ function NicknameForm({ value, busy, onSave, onCancel }: { value: string; busy: 
       </div>
     </form>
   );
+}
+
+/** «Proof» stays an LTR island. The rest of the heading, including the Hebrew, is unchanged. */
+function ProofTitle({ title }: { title: string }) {
+  if (!title.startsWith("Proof")) return <>{title}</>;
+  return <><Ltr>Proof</Ltr>{title.slice("Proof".length)}</>;
 }
 
 function Sheet({

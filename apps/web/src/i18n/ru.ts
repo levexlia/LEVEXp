@@ -10,6 +10,10 @@ export const ru = {
     he: "עברית",
     ru: "Русский",
   },
+  /** Short unit in a duration meta line («~25 мин»). */
+  units: {
+    min: "мин",
+  },
   header: {
     level: "Уровень",
     xpProgress: "XP до следующего уровня",
