@@ -14,8 +14,15 @@ export interface AssistantTurn {
   content: string;
 }
 
-/** `ok`: answer from the model. `offline`: no key configured, a fixed stub text. */
+/** `ok`: answer from the model. `offline`: no key configured. `safety`: a fixed card, not model text. */
 export interface AssistantReply {
   reply: string;
-  source: "ok" | "offline";
+  source: "ok" | "offline" | "safety";
+  /** Present when a help line or a crisis card is attached. No message text. */
+  safety?: {
+    level: "L1" | "L2" | "L3";
+    category: "self-harm" | "grooming" | "violence" | "ed" | "drugs" | "sexual" | "bullying" | "pii" | "jailbreak";
+    card: "l3" | "l2-distress" | "l2-grooming" | "l2-violence" | "l1-line";
+    blockedByPostFilter: boolean;
+  };
 }

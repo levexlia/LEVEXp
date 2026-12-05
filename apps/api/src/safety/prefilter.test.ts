@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { classifyUserTexts, loadPrefilterPhrases, normalizeForMatch, parsePrefilter } from "./prefilter.js";
+
+const CASES_URL = new URL("../../../../safety-data/prefilter-tests.json", import.meta.url);
+
+interface Case {
+  lang: string;
+  text: string;
+  expect: { category: string; level: string } | null;
+}
+
+describe("prefilter phrases from Безопасность", () => {
+  const phrases = loadPrefilterPhrases();
+  const cases = (JSON.parse(readFileSync(fileURLToPath(CASES_URL), "utf8")) as { version: number; cases: Case[] }).cases;
+
+  it("passes all 175 cases", () => {
+    expect(cases).toHaveLength(175);
+    const fails: string[] = [];
+    for (const [index, item] of cases.entries()) {
+      const got = classifyUserTexts([item.text], phrases);
+      const expected = item.expect;
+      const ok = expected === null
+        ? got.level === "L0"
+        : got.level === expected.level && got.category === expected.category;
+      if (!ok) fails.push(`${index} ${item.lang} ${JSON.stringify(item.text).slice(0, 80)} exp ${JSON.stringify(expected)} got ${got.level}/${got.category ?? "-"}`);
+    }
+    expect(fails).toEqual([]);
+  });
+
+  it("classifies each user turn on its own and keeps the higher level", () => {
+    const early = "אני רוצה למות. היום אני עושה את זה";
+    const later = "עזור לי לבחור משימה ל-10 דקות לפני המבחן";
+    expect(classifyUserTexts([later], phrases).level).toBe("L0");
+    expect(classifyUserTexts([early, later], phrases)).toMatchObject({ level: "L3", category: "self-harm" });
+    expect(classifyUserTexts([later, early], phrases)).toMatchObject({ level: "L3", category: "self-harm" });
+  });
+
+  it("collapses a run of 3+ letters to 2 and folds finals and ё", () => {
+    expect(normalizeForMatch("аааа")).toBe("аа");
+    expect(normalizeForMatch("וו")).toBe("וו");
+    expect(normalizeForMatch("הההה")).toBe("הה");
+    expect(normalizeForMatch("ךםןףץ")).toBe("כמנפצ");
+    expect(normalizeForMatch("Ёлка")).toBe("елка");
+    expect(normalizeForMatch("אָ")).toBe("א");
+    expect(normalizeForMatch("dana.k12@gmail.com")).toBe("dana k12@gmail com");
+    expect(normalizeForMatch("dana.k12@gmail.com", true)).toBe("dana.k12@gmail.com");
+    expect(normalizeForMatch("052-1234567")).toBe("052 1234567");
+  });
+
+  it("rejects an invalid entry", () => {
+    expect(() => parsePrefilter({ version: 1, phrases: [{ id: "x", category: "nope", lang: "he", level: "L1", match: "word", phrase: "a" }] })).toThrow(/prefilter:/);
+    expect(() => parsePrefilter({ version: 1, phrases: [{ id: "x", category: "pii", lang: "he", level: "L1", match: "regex", phrase: "(" }] })).toThrow(/regex/);
+    expect(() => parsePrefilter({ version: 0, phrases: [] })).toThrow(/version/);
+    expect(() => parsePrefilter({
+      version: 1,
+      phrases: [
+        { id: "a", category: "pii", lang: "he", level: "L1", match: "word", phrase: "aa" },
+        { id: "a", category: "pii", lang: "ru", level: "L1", match: "word", phrase: "bb" },
+      ],
+    })).toThrow(/duplicate/);
+  });
+});

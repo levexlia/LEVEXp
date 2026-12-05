@@ -5,6 +5,7 @@ import {
   markWindow,
   playerDay,
   playerDayOf,
+  redactMissionTitle,
   type Goal,
 } from "@levex/domain";
 import { currentTime, getPlayer, listGoals } from "../store.js";
@@ -58,8 +59,8 @@ function sphereName(goal: Goal): string | null {
   return LIFE_SPHERES.find((sphere) => sphere.id === goal.sphere)?.name ?? null;
 }
 
-/** One line, no quotes or brackets that could fake prompt structure, capped. */
+/** One line, no quotes or brackets that could fake prompt structure, capped. Phones and other PII are removed first. */
 function clean(text: string, max: number): string {
-  const flat = text.replace(/[\r\n\t]+/g, " ").replace(/["«»<>`]/g, "'").trim();
+  const flat = redactMissionTitle(text).replace(/[\r\n\t]+/g, " ").replace(/["«»<>`]/g, "'").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }

@@ -860,6 +860,84 @@ button { cursor: pointer; }
 .done-more { display: block; min-height: 44px; margin: 0.3rem 0 0; padding: 0.2rem 0; }
 
 /* ---------- P1: «Сервер игры не отвечает» (first load failed; no zero XP header, no map) */
+/* ---------- «עזרה»: bundled help lines. No level, XP, marks, or tab bar. The page scrolls. */
+.help-app {
+  min-height: 100vh;
+  max-height: 100vh;
+  overflow: auto;
+  background: var(--lx-grad-sky, var(--lx-bg));
+  color: var(--lx-text);
+}
+.help-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0.8rem 0.9rem 2rem;
+  display: grid;
+  gap: 0.8rem;
+  font-size: 16px;
+  line-height: 1.5;
+  font-family: "Rubik", "Inter", system-ui, sans-serif;
+}
+.help-head { display: flex; align-items: center; gap: 0.6rem; }
+.help-title { margin: 0; flex: 1; font-size: 1.35rem; line-height: 1.5; }
+.help-tag {
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--lx-text-2, #c7d2fe);
+}
+.help-back, .help-open, .help-tel {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 14px;
+  border: 1px solid rgba(120, 140, 255, 0.45);
+  background: rgba(10, 16, 48, 0.72);
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.help-back:focus-visible, .help-open:focus-visible, .help-tel:focus-visible {
+  outline: 2px solid var(--lx-cyan-soft, #7ee7ff);
+  outline-offset: 2px;
+}
+.help-kicker, .help-card__why, .help-card__note, .help-card__name, .help-block__title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.help-block { display: grid; gap: 0.7rem; }
+.help-block--now { padding: 0.7rem; border: 1px solid rgba(255, 120, 120, 0.45); }
+.help-list { display: grid; gap: 0.9rem; }
+.help-card {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(120, 140, 255, 0.25);
+}
+.help-card--calm { opacity: 0.92; }
+.help-card--calm .help-tel--quiet {
+  border-color: rgba(160, 170, 210, 0.35);
+  background: rgba(10, 16, 48, 0.45);
+}
+.help-chip {
+  display: inline-block;
+  margin-inline-start: 0.45rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(180, 190, 230, 0.45);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.help-card__btns { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.help-card__ru { margin: 0; font-size: 14px; line-height: 1.5; }
+.help-open { margin-inline-start: auto; }
+
 .server-down { max-width: 520px; margin: 12vh auto 0; padding: 1.6rem 1.4rem; display: grid; gap: 0.9rem; justify-items: start; }
 .server-down h1 { margin: 0; font-size: 1.35rem; outline: none; }
 .server-down p { margin: 0; line-height: 1.5; color: var(--lx-text-2, #c7d2fe); }

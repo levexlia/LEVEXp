@@ -13,7 +13,7 @@ export const LOAD_FAILED_TEXT = "Твой прогресс хранится на
  * P1 (S-1): the first load of the player failed because the server is down. No header with «0/100» and
  * «Уровень 01», no map in its starting state: those would look like lost progress. «Обновить» loads again.
  */
-export function ServerDown({ busy, failedAgain, onRetry, kind = "down" }: { busy: boolean; failedAgain: boolean; onRetry: () => void; kind?: "down" | "failed" }) {
+export function ServerDown({ busy, failedAgain, onRetry, onHelp, kind = "down" }: { busy: boolean; failedAgain: boolean; onRetry: () => void; onHelp: () => void; kind?: "down" | "failed" }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
@@ -34,6 +34,7 @@ export function ServerDown({ busy, failedAgain, onRetry, kind = "down" }: { busy
           <button type="button" className="lx-btn lx-btn--primary server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>
             <span className="lx-btn__in">{busy ? "Обновляю…" : "Обновить"}</span>
           </button>
+          <button type="button" className="help-open" onClick={onHelp}>עזרה</button>
           <p className="server-down__note" role="status">{failedAgain && !busy ? (kind === "down" ? "Пока не отвечает. Можно попробовать ещё раз чуть позже." : "Пока не получилось. Можно попробовать ещё раз чуть позже.") : ""}</p>
         </section>
       </main>

@@ -64,6 +64,7 @@ import { HEX_LEVEL_URL, tabIconUrl, uiIconUrl, type HeaderIcon, type TabIcon } f
 import { useReducedMotion } from "./theme/useReducedMotion";
 import { KitIcon, SPHERE_ICON } from "./map/KitIcon";
 import { Logo } from "./Logo";
+import { HelpScreen } from "./help/HelpScreen";
 import { ServerDown } from "./ServerDown";
 import { RU_BLOCK, displayTitle, fill, formatNumber, marksLine, noXpText, pinLimit, placeLabel, placeLocked } from "./i18n";
 import { Ltr } from "./i18n/Mixed";
@@ -167,6 +168,7 @@ export function App() {
   // P1 (S-1): the first load failed because the server is down → an honest screen, not zero XP.
   // P3 review: any other first-load failure (4xx, broken JSON) gets the same screen with «Обновить», not endless placeholders.
   const [serverDown, setServerDown] = useState<{ busy: boolean; failedAgain: boolean; kind: "down" | "failed" } | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   function firstLoad(retry: boolean) {
     if (retry) setServerDown((current) => ({ busy: true, failedAgain: false, kind: current?.kind ?? "down" }));
     refresh()
@@ -526,8 +528,12 @@ export function App() {
   const loading = player === null;
   const marks = player ? markWindow(goals.map((goal) => goal.completedAt), now) : null;
 
+  if (helpOpen) {
+    return <HelpScreen onBack={() => setHelpOpen(false)} russian={locale === "ru"} />;
+  }
+
   if (serverDown && !player) {
-    return <ServerDown kind={serverDown.kind} busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} />;
+    return <ServerDown kind={serverDown.kind} busy={serverDown.busy} failedAgain={serverDown.failedAgain} onRetry={() => firstLoad(true)} onHelp={() => setHelpOpen(true)} />;
   }
 
   return (
@@ -541,6 +547,7 @@ export function App() {
         </div>
         <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{tabTitle[tab]}</h1>
         {demo ? <DemoBadge /> : null}
+        <button type="button" className="help-open" onClick={() => setHelpOpen(true)}>עזרה</button>
         <LocaleSwitch />
         <div className="meters">
           <div className="marks">
