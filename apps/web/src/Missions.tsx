@@ -40,8 +40,9 @@ const STAR_FACET = "M12 12.6 L12.00 2.80 L14.53 9.12 L21.32 9.57 L16.09 13.93 L1
  * does not jump on every load or list redraw; unpinning has no animation.
  */
 function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; actions: MissionActions }) {
-  const { locale, t } = useI18n();
-  const title = displayTitle(goal, t);
+  const page = useI18n();
+  const block = useBlockLocale();
+  const title = displayTitle(goal, block.t);
   const [just, setJust] = useState(() => justPinned.id === goal.id);
   useEffect(() => {
     // The 1 s fallback starts once the pin is on screen (the request may take a moment).
@@ -52,7 +53,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [just, row.pinned, goal.id]);
-  const label = fill(row.pinned ? t.mission.pinOffAria : t.mission.pinOnAria, { title }, locale);
+  const label = fill(row.pinned ? page.t.mission.pinOffAria : page.t.mission.pinOnAria, { title }, page.locale);
   const classes = ["mission__pin"];
   if (row.pinned) classes.push("is-on");
   if (row.pinned && just) classes.push("is-just-on");
@@ -62,7 +63,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
       className={classes.join(" ")}
       aria-pressed={row.pinned}
       aria-label={label}
-      title={row.pinned ? t.mission.pinOffTitle : t.mission.pinOnTitle}
+      title={row.pinned ? page.t.mission.pinOffTitle : page.t.mission.pinOnTitle}
       disabled={actions.busy}
       onClick={() => {
         if (!row.pinned) {
@@ -135,10 +136,10 @@ export function MissionItem({
   alsoIn?: string;
 }) {
   const page = useI18n();
-  // Meta (place, status, XP) follows the Russian island. Button labels stay the page language:
-  // the Missions cards share those labels with «Сегодня».
+  // Meta and built-in titles follow the Russian island. A player's own title is
+  // returned unchanged. Button labels stay the page language: the cards share them with «Сегодня».
   const { locale, t } = useBlockLocale();
-  const title = displayTitle(goal, page.t);
+  const title = displayTitle(goal, t);
   void reducedMotion;
   // cycle2 P-C3: an open copy for a later day («Повторить завтра») cannot be done before its day.
   const waiting = !row.done && row.from !== null;

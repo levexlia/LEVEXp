@@ -121,6 +121,7 @@ describe("Russian island meta on the Missions tab", () => {
         return json([
           { id: "sub", title: "Проверить одну подписку", sphere: "finance", xpReward: 10, status: "open", templateId: "finance-sub" },
           { id: "thanks", title: "Поблагодарить кого-то", sphere: "relationships", xpReward: 10, status: "done", templateId: "rel-thanks", completedAt: now, xpGranted: 10 },
+          { id: "ownhe", title: "שלום ליום", sphere: "health", xpReward: 10, status: "open" },
         ]);
       }
       if (url === "/room") return json({ placements: [] });
@@ -128,8 +129,9 @@ describe("Russian island meta on the Missions tab", () => {
     }));
     render(<App />);
     const today = await screen.findByRole("complementary", { name: "היום" });
-    expect(today.querySelector(".mission__meta")?.textContent).toMatch(/כספים/);
-    expect(today.querySelector(".mission__meta")?.textContent).toContain("+10 XP");
+    expect(today.querySelector('[data-mission="sub"] .mission__ttl')?.textContent).toBe("לבדוק מנוי אחד");
+    expect(today.querySelector('[data-mission="sub"] .mission__meta')?.textContent).toMatch(/כספים/);
+    expect(today.querySelector('[data-mission="sub"] .mission__meta')?.textContent).toContain("+10 XP");
 
     fireEvent.click(screen.getByRole("button", { name: (name) => name === "משימות" }));
     const island = screen.getByRole("region", { name: "Миссии" });
@@ -149,6 +151,25 @@ describe("Russian island meta on the Missions tab", () => {
     const card = island.querySelector('[data-mission="sub"] .mission__meta');
     expect(card?.textContent).toBe("Финансы · где угодно · доступна · +10 XP");
     expect(card?.querySelector('bdi[dir="rtl"]')).toBeNull();
+    expect(island.querySelector('[data-mission="sub"] .mission__ttl')?.textContent).toBe("Проверить одну подписку");
+    const done = screen.getByRole("region", { name: "Выполнены" });
+    const doneTitle = done.querySelector('[data-mission="thanks"] .mission__ttl');
+    expect(doneTitle?.textContent).toBe("Поблагодарить кого-то");
+    expect(doneTitle?.textContent).not.toMatch(/[\u0590-\u05FF]/);
+    expect(doneTitle?.getAttribute("dir")).toBe("auto");
+    const ownTitle = island.querySelector('[data-mission="ownhe"] .mission__ttl');
+    expect(ownTitle?.textContent).toBe("שלום ליום");
+    expect(ownTitle?.getAttribute("dir")).toBe("auto");
+  });
+});
+
+describe("Russian island font", () => {
+  it("gives lang=ru inside Hebrew the Russian text face, so the tilde is Inter's", () => {
+    expect(rtlCss).toMatch(/html:lang\(he\) :lang\(ru\)\s*\{[^}]*--lx-font-text:\s*"Inter"/);
+    expect(rtlCss).toMatch(/html:lang\(he\) :lang\(ru\)\s*\{[^}]*--lx-font-display:\s*"Tektur"/);
+    const hebrew = rtlCss.indexOf("html:lang(he) {");
+    const island = rtlCss.indexOf("html:lang(he) :lang(ru)");
+    expect(island).toBeGreaterThan(hebrew);
   });
 });
 
