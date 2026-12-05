@@ -145,8 +145,9 @@ function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[];
       </button>
       {open ? (
         <div id="week-summary" className="lx-week__summary-box">
-          <label className="lx-week__notes">
+          <label className="lx-week__notes lx-check">
             <input type="checkbox" checked={withNotes} onChange={(event) => setWithNotes(event.target.checked)} aria-describedby="week-summary-note" />
+            <span className="lx-check__box" aria-hidden="true" />
             <span>Включить заметки</span>
           </label>
           <label className="journal-label" htmlFor="week-summary-text">Текст итога</label>

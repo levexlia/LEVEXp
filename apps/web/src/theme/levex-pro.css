@@ -19,6 +19,9 @@
   --lx-surface-raised: #111a46;
   --lx-line: #1f2a66;
   --lx-line-strong: #34408a;
+  /* Interactive field borders. --lx-line-strong is 2.1:1 on the field fill; this is ≥ 3:1 on
+     #060a22, #070b22, --lx-panel and --lx-bg (WCAG 1.4.11). */
+  --lx-line-control: #5268b8;
 
   --lx-violet: #b47bff;
   --lx-cyan: #22e1ff;
@@ -263,7 +266,8 @@ h1, h2, h3 { letter-spacing: 0; }
 .placeless__meta { font-size: var(--lx-fs-meta); }
 .today-plan__label { font-size: var(--lx-fs-meta); }
 .lx-field > span, .field-label { font: 600 var(--lx-fs-caption) var(--lx-font-text); color: var(--lx-text-muted); }
-.lx-field input, .lx-field select, .lx-field textarea { height: 44px; border-color: var(--lx-line-strong); background: #060a22; font: 400 var(--lx-fs-body) var(--lx-font-text); }
+.lx-field input, .lx-field select, .lx-field textarea { height: 44px; border-color: var(--lx-line-control); background: #060a22; font: 400 var(--lx-fs-body) var(--lx-font-text); }
+.lx-chat__field { border-color: var(--lx-line-control); }
 .lx-field textarea { height: auto; }
 .lx-field input::placeholder, .lx-chat__field::placeholder { color: var(--lx-text-muted); }
 .journal-label, .tab-label, .lx-sublabel { font: 600 var(--lx-fs-meta)/1.3 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
@@ -503,7 +507,7 @@ h1, h2, h3 { letter-spacing: 0; }
 .activity__ask { margin: 0; font: 600 var(--lx-fs-h2, 18px)/1.3 var(--lx-font-text); color: var(--lx-text); }
 .activity__confirm .activity__note { margin: 0; text-align: left; }
 .activity__minutes { display: grid; gap: 4px; font: 500 var(--lx-fs-meta)/1.4 var(--lx-font-text); color: var(--lx-text-2); }
-.activity__minutes input { box-sizing: border-box; width: 8em; min-height: 44px; padding: 0 12px; border: 1px solid var(--lx-line-strong); background: var(--lx-bg); color: var(--lx-text);
+.activity__minutes input { box-sizing: border-box; width: 8em; min-height: 44px; padding: 0 12px; border: 1px solid var(--lx-line-control); background: var(--lx-bg); color: var(--lx-text);
   font: 600 18px var(--lx-font-text); font-variant-numeric: tabular-nums; }
 .activity__minutes input:focus-visible { outline: none; box-shadow: var(--lx-focus); }
 .activity__minutes input[aria-invalid="true"] { border-color: var(--lx-violet); }
@@ -516,7 +520,7 @@ h1, h2, h3 { letter-spacing: 0; }
 .lx-week__summary { margin-top: 16px; display: grid; gap: 10px; justify-items: start; }
 .lx-week__summary-box { width: 100%; display: grid; gap: 8px; justify-items: start; }
 .lx-week__summary-box .journal-label, .lx-week__summary-box .journal-note { margin: 0; }
-.lx-week__summary-text { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; resize: vertical; border: 1px solid var(--lx-line-strong); background: var(--lx-bg);
+.lx-week__summary-text { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; resize: vertical; border: 1px solid var(--lx-line-control); background: var(--lx-bg);
   color: var(--lx-text); font: 400 14px/1.45 var(--lx-font-text); letter-spacing: 0; white-space: pre-wrap; }
 .lx-week__summary-text:focus-visible { outline: none; box-shadow: var(--lx-focus); }
 .lx-week__summary-btn, .lx-week__copy { min-height: 44px; }
@@ -535,10 +539,9 @@ h1, h2, h3 { letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
-/* P8 (ревью): «Включить заметки» — обычный флажок, зона 44px. */
+/* «Включить заметки» uses the shared .lx-check (the inner ring from the focus tokens). The label stays a 44px hit area. */
 .lx-week__notes { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 500 var(--lx-fs-meta)/1.3 var(--lx-font-text); color: var(--lx-text); cursor: pointer; }
-.lx-week__notes input { width: 20px; height: 20px; margin: 0; accent-color: var(--lx-cyan); }
-.lx-week__notes input:focus-visible { outline: 2px solid var(--lx-cyan-soft); outline-offset: 2px; }
+.activity__steps input:focus-visible { outline: var(--lx-ring); outline-offset: var(--lx-ring-offset); }
 
 /* P4 «Демо-данные»: the badge exists only under `npm run demo`. Below 960px it sits alone on the first header line (the meters row is 100% wide). */
 .top .demo-badge { order: 0; display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: var(--lx-chip-h); padding: 0 10px;
@@ -608,8 +611,10 @@ html.has-sticky-top .map-column { isolation: isolate; }
    · Unclipped controls (quiet text buttons, «Добавить: …», filter chips, swatches): the outline ring --lx-ring.
    · Cut-corner controls (clip-path clips outlines and outer shadows): the ring is drawn INSIDE the clip — the edge
      layer is recoloured to the ring colour and the inner layer gets an inset ring (+1px dark line so it reads as a
-     ring against light content). No blur anywhere: these are rings, not glows; the primary button keeps its own
-     glow token unchanged, focus adds nothing to `filter`.
+     ring against light content). No blur anywhere: these are rings, not glows; focus adds nothing to `filter`.
+   · The primary button is the exception: its neon edge is already bright, so an inside recolour is under 3:1, and
+     the clip would eat an outline. Focus lifts the clip and draws the same 2px ring outside, on a dark halo.
+     The chamfer and the glow token stay.
    · Forced colours: backgrounds and shadows are replaced by the system, so the clip is removed and a Highlight
      outline is used instead. */
 :root {
@@ -633,15 +638,42 @@ html.has-sticky-top .map-column { isolation: isolate; }
 .lx-btn:focus-visible > .lx-btn__in, .photo-pick__input:focus-visible + .photo-pick__btn > .lx-btn__in,
 .lx-undo:focus-visible > .lx-undo__in, .lx-undo-hit:focus-visible > .lx-undo > .lx-undo__in { box-shadow: var(--lx-ring-inset); color: #fff; }
 
-/* single-layer cut-corner controls with a border: week arrows, the custom checkbox */
+/* single-layer cut-corner controls with a border: week arrows, the custom checkbox (including «Включить заметки»).
+   The real input is invisible; its own outline would stack on the ring, so it is turned off. */
+.lx-check input:focus-visible { outline: none; }
 .lx-week__nav button:focus-visible, .lx-check input:focus-visible + .lx-check__box {
   outline: none; border-color: var(--lx-ring-color); box-shadow: var(--lx-ring-inset); }
 .lx-week__nav button:focus-visible { color: #fff; }
+
+/* Primary (the one glowing button per screen: Proof, «Добавить миссию», «Готово — отметить»…).
+   Recolouring its 1px neon edge to cyan is under 3:1 against that edge (#7ff3ff on #22e1ff is 1.2:1), and
+   clip-path eats any outline. On focus the clip comes off the button so a 2px ring can sit OUTSIDE it, on a
+   2px dark halo (the same two-tone idea as the map places) — readable on the night UI and on the map art.
+   A clipped ::before keeps the chamfered neon edge. filter stays the glow token, focused or not. */
+.lx-btn--primary:focus-visible {
+  clip-path: none;
+  background: transparent;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-offset);
+  box-shadow: 0 0 0 var(--lx-ring-offset) var(--lx-bg-deep);
+}
+.lx-btn--primary:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lx-grad-neon);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  pointer-events: none;
+}
+.lx-btn--primary:focus-visible > .lx-btn__in { position: relative; z-index: 1; }
 
 @media (forced-colors: active) {
   .lx-btn, .lx-btn > .lx-btn__in, .lx-undo, .lx-undo > .lx-undo__in, .lx-week__nav button, .lx-check__box { clip-path: none; }
   .lx-btn:focus-visible, .photo-pick__input:focus-visible + .photo-pick__btn, .lx-undo:focus-visible, .lx-undo-hit:focus-visible > .lx-undo,
   .lx-week__nav button:focus-visible, .lx-check input:focus-visible + .lx-check__box,
-  .lx-ring:focus-visible, .quiet:focus-visible, .link:focus-visible, .placeless__add:focus-visible, .filter-chip:focus-visible, .swatch:focus-visible {
+  .lx-ring:focus-visible, .quiet:focus-visible, .link:focus-visible, .placeless__add:focus-visible, .filter-chip:focus-visible, .swatch:focus-visible,
+  .activity__steps input:focus-visible {
     outline: 2px solid Highlight; outline-offset: 2px; }
+  .lx-btn--primary:focus-visible { background: ButtonFace; outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; }
+  .lx-btn--primary:focus-visible::before { content: none; }
 }
