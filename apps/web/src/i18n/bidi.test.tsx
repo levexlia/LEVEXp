@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
+import { App } from "../App";
 import { Toast } from "../Controls";
 import { WeekJournal } from "../journal/Journal";
+import { LOCALE_STORAGE_KEY, applyDocumentLocale } from "./locale";
+import { setLocale } from "./useI18n";
 import { he } from "./he";
 import { ru } from "./ru";
 import { approxMinutes, minutesMeta, xpPromise } from "./catalog";
@@ -81,6 +85,70 @@ describe("mixed Hebrew lines", () => {
     const title = [...document.querySelectorAll(".toast__text bdi")].find((node) => node.textContent?.includes("דקות"));
     expect(title?.textContent).toBe("25 דקות על משימה חשובה");
     expect(title?.querySelector("bdi")).toBeNull();
+  });
+});
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+describe("Russian island meta on the Missions tab", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    setLocale("ru");
+    applyDocumentLocale("ru");
+    vi.unstubAllGlobals();
+  });
+
+  it("builds Placeless meta from the Russian catalog when the page is Hebrew", async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "he");
+    applyDocumentLocale("he");
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    const now = new Date().toISOString();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/player") {
+        return json({
+          id: "p1",
+          nickname: "Игрок",
+          avatarConfig: DEFAULT_AVATAR_CONFIG,
+          progress: { xp: 50, level: 1, xpBySphere: { finance: 10, relationships: 10 } },
+          today: { day: "2026-12-05", awarded: 1, awardCap: 5, ownAwarded: 0, ownAwardCap: 3 },
+        });
+      }
+      if (url === "/goals") {
+        return json([
+          { id: "sub", title: "Проверить одну подписку", sphere: "finance", xpReward: 10, status: "open", templateId: "finance-sub" },
+          { id: "thanks", title: "Поблагодарить кого-то", sphere: "relationships", xpReward: 10, status: "done", templateId: "rel-thanks", completedAt: now, xpGranted: 10 },
+        ]);
+      }
+      if (url === "/room") return json({ placements: [] });
+      return json({ error: "no" }, 404);
+    }));
+    render(<App />);
+    const today = await screen.findByRole("complementary", { name: "היום" });
+    expect(today.querySelector(".mission__meta")?.textContent).toMatch(/כספים/);
+    expect(today.querySelector(".mission__meta")?.textContent).toContain("+10 XP");
+
+    fireEvent.click(screen.getByRole("button", { name: (name) => name === "משימות" }));
+    const island = screen.getByRole("region", { name: "Миссии" });
+    expect(island.getAttribute("lang")).toBe("ru");
+    expect(island.getAttribute("dir")).toBe("ltr");
+    const block = screen.getByRole("region", { name: "Без места на карте" });
+    const metas = [...block.querySelectorAll(".placeless__meta")];
+    expect(metas.length).toBeGreaterThan(0);
+    for (const meta of metas) {
+      expect(meta.textContent, meta.textContent ?? "").toMatch(/мин/);
+      expect(meta.textContent).not.toMatch(/[\u0590-\u05FF]/);
+      expect(meta.querySelector('bdi[dir="rtl"]')).toBeNull();
+    }
+    expect(block.textContent).toContain("~25 мин · +10 XP");
+    expect(block.textContent).toContain("~10 мин · уже в списке");
+    expect(block.textContent).toContain("~5 мин · без XP сегодня");
+    const card = island.querySelector('[data-mission="sub"] .mission__meta');
+    expect(card?.textContent).toBe("Финансы · где угодно · доступна · +10 XP");
+    expect(card?.querySelector('bdi[dir="rtl"]')).toBeNull();
   });
 });
 
