@@ -12,11 +12,13 @@
  * Exit 0: five replies whose model and provider are both allowed, and the
  * google-vertex probe was the expected routing refusal (HTTP 404, or another
  * 4xx that says no provider or endpoint matched). A 5xx is not a pass.
+ * Provider is read from the JSON body only. A missing body field fails the
+ * check even if a response header names a provider.
  * Exit 1: any check failed.
  * Exit 2: no key was set, so nothing was sent.
  */
-import { LlmFailed, chatCompletion, isExpectedRoutingRefusal, OPENROUTER_URL } from "../src/assistant/llm.js";
-import { ASSISTANT_PRIMARY_MODEL, isAllowedResponseModel, isAllowedResponseProvider } from "../src/assistant/modelConfig.js";
+import { assistantRequestBody, isExpectedRoutingRefusal, OPENROUTER_URL, publicRoutingLabel } from "../src/assistant/llm.js";
+import { ASSISTANT_PRIMARY_MODEL, isAllowedResponseModel, isAllowedResponseProvider, providerFromBody } from "../src/assistant/modelConfig.js";
 
 const PROMPTS = [
   "Say hi in Hebrew in 5 words",
@@ -98,22 +100,45 @@ async function main(): Promise<number> {
   for (let i = 0; i < PROMPTS.length; i++) {
     const prompt = PROMPTS[i]!;
     try {
-      const served = await chatCompletion([{ role: "user", content: prompt }], {
-        apiKey: key,
-        maxTokens: 32,
-        timeoutMs: 30_000,
+      const response = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/json",
+          "x-title": "LEVEX",
+        },
+        body: JSON.stringify(assistantRequestBody([{ role: "user", content: prompt }], 32)),
       });
-      const pass = isAllowedResponseModel(served.model) && isAllowedResponseProvider(served.provider);
-      record(pass, { n: i + 1, model: served.model, provider: served.provider });
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        data = undefined;
+      }
+      // Body field only. x-openrouter-provider is not consulted.
+      const bodyProvider = providerFromBody(data);
+      const bodyModel = data && typeof data === "object" && typeof (data as { model?: unknown }).model === "string"
+        ? (data as { model: string }).model
+        : "";
+      if (!response.ok || !bodyProvider) {
+        const message = data && typeof data === "object" && typeof (data as { error?: { message?: unknown } }).error?.message === "string"
+          ? (data as { error: { message: string } }).error.message
+          : "";
+        record(false, {
+          n: i + 1,
+          status: response.status,
+          error: bodyProvider ? clip(message || `status ${response.status}`) : "provider missing from body",
+          model: bodyModel ? publicRoutingLabel(bodyModel, key) : undefined,
+        });
+        continue;
+      }
+      const model = publicRoutingLabel(bodyModel, key);
+      const provider = publicRoutingLabel(bodyProvider, key);
+      const pass = isAllowedResponseModel(bodyModel) && isAllowedResponseProvider(bodyProvider);
+      record(pass, { n: i + 1, model, provider });
     } catch (err) {
-      const served = err instanceof LlmFailed ? err.served : undefined;
       const reason = err instanceof Error ? err.message : "error";
-      record(false, {
-        n: i + 1,
-        error: clip(reason),
-        model: served?.model,
-        provider: served?.provider,
-      });
+      record(false, { n: i + 1, error: clip(reason) });
     }
   }
   await probeGoogleVertex();

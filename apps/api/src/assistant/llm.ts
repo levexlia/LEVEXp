@@ -7,6 +7,7 @@ import {
   isAllowedResponseProvider,
   isGoogleModelId,
   isGoogleProviderSlug,
+  providerFromBody,
 } from "./modelConfig.js";
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -114,9 +115,21 @@ async function failureReason(response: Response): Promise<string> {
   return routing ? "routing" : `status ${response.status}`;
 }
 
+/** Body the API sends. The script uses the same object. */
+export function assistantRequestBody(messages: ChatMessage[], maxTokens: number) {
+  assertSafeRouting();
+  return {
+    model: ASSISTANT_PRIMARY_MODEL,
+    models: [...ASSISTANT_MODELS],
+    messages,
+    max_tokens: maxTokens,
+    reasoning: { ...ASSISTANT_REASONING },
+    provider: { ...ASSISTANT_PROVIDER, only: [...ASSISTANT_PROVIDER.only] },
+  };
+}
+
 /** One OpenAI-compatible chat completion through OpenRouter. */
 export async function chatCompletion(messages: ChatMessage[], opts: LlmOptions): Promise<ChatResult> {
-  assertSafeRouting();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
   let response: Response;
@@ -128,25 +141,18 @@ export async function chatCompletion(messages: ChatMessage[], opts: LlmOptions):
         "content-type": "application/json",
         "x-title": "LEVEX",
       },
-      body: JSON.stringify({
-        model: ASSISTANT_PRIMARY_MODEL,
-        models: [...ASSISTANT_MODELS],
-        messages,
-        max_tokens: opts.maxTokens,
-        reasoning: { ...ASSISTANT_REASONING },
-        provider: { ...ASSISTANT_PROVIDER, only: [...ASSISTANT_PROVIDER.only] },
-      }),
+      body: JSON.stringify(assistantRequestBody(messages, opts.maxTokens)),
       signal: controller.signal,
     });
     if (!response.ok) throw new LlmFailed(await failureReason(response));
     const data = (await response.json()) as CompletionPayload;
     const model = publicRoutingLabel(data.model, opts.apiKey);
-    const provider = publicRoutingLabel(data.provider, opts.apiKey);
+    const rawProvider = providerFromBody(data);
+    const provider = publicRoutingLabel(rawProvider, opts.apiKey);
     const rawModel = typeof data.model === "string" ? data.model : "";
-    const rawProvider = typeof data.provider === "string" ? data.provider : "";
-    if (!isAllowedResponseProvider(rawProvider) || !isAllowedResponseModel(rawModel)) {
+    if (!rawProvider || !isAllowedResponseProvider(rawProvider) || !isAllowedResponseModel(rawModel)) {
       throw new LlmFailed(
-        isAllowedResponseProvider(rawProvider) ? "disallowed model" : "disallowed provider",
+        rawProvider && isAllowedResponseProvider(rawProvider) ? "disallowed model" : "disallowed provider",
         { model, provider },
       );
     }

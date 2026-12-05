@@ -7,6 +7,7 @@ import {
   ASSISTANT_REASONING,
   isAllowedResponseModel,
   isAllowedResponseProvider,
+  providerFromBody,
   isGoogleModelId,
   isGoogleProviderSlug,
 } from "./modelConfig.js";
@@ -169,7 +170,21 @@ describe("chatCompletion", () => {
     }
     expect(isAllowedResponseProvider("Amazon Bedrock")).toBe(true);
     expect(isAllowedResponseProvider("azure")).toBe(true);
-    expect(isAllowedResponseModel("openai/gpt-6-luna:nitro")).toBe(true);
+    expect(isAllowedResponseModel("openai/gpt-6-luna-2026-09-22")).toBe(true);
+    expect(isAllowedResponseModel("anthropic/claude-haiku-5.5-2026-10-07")).toBe(true);
+  });
+
+  it("accepts a dated model id and rejects any other suffix", () => {
+    expect(isAllowedResponseModel("openai/gpt-6-luna")).toBe(true);
+    expect(isAllowedResponseModel("openai/gpt-6-luna-20260922")).toBe(true);
+    expect(isAllowedResponseModel("openai/gpt-6-luna-2026-09-22")).toBe(true);
+    expect(isAllowedResponseModel("anthropic/claude-haiku-5.5")).toBe(true);
+    expect(isAllowedResponseModel("anthropic/claude-haiku-5.5-20261007")).toBe(true);
+    expect(isAllowedResponseModel("anthropic/claude-haiku-5.5-2026-10-07")).toBe(true);
+    expect(isAllowedResponseModel("openai/gpt-6-luna-pro")).toBe(false);
+    expect(isAllowedResponseModel("openai/gpt-6-luna:batch")).toBe(false);
+    expect(isAllowedResponseModel("anthropic/claude-haiku-5.5-something-else")).toBe(false);
+    expect(isAllowedResponseModel("openai/gpt-6-luna:nitro")).toBe(false);
     expect(isAllowedResponseModel("openai/gpt-6-lunax")).toBe(false);
   });
 
@@ -192,7 +207,7 @@ describe("chatCompletion", () => {
 
   it("rejects an unknown model and does not return the answer", async () => {
     const reply = "SECRET_REPLY_DO_NOT_USE_77";
-    for (const model of ["openai/gpt-4o", "google/gemini-2.5-flash-lite", "openai/gpt-6-lunax"]) {
+    for (const model of ["openai/gpt-4o", "google/gemini-2.5-flash-lite", "openai/gpt-6-luna-pro", "openai/gpt-6-luna:batch", "anthropic/claude-haiku-5.5-something-else"]) {
       const err = await completionError({
         model,
         provider: "Azure",
@@ -214,6 +229,10 @@ describe("chatCompletion", () => {
     expect(err.reason).toBe("disallowed provider");
     expect(err.served).toEqual({ model: "anthropic/claude-haiku-5.5", provider: "unknown" });
     expect(String(err)).not.toContain(reply);
+    expect(providerFromBody({ provider: "Azure" })).toBe("Azure");
+    expect(providerFromBody({ model: "openai/gpt-6-luna" })).toBeUndefined();
+    expect(providerFromBody({ provider: "  " })).toBeUndefined();
+    expect(providerFromBody({ provider: ["Azure"] })).toBeUndefined();
   });
 
   it("joins text parts when content is an array", async () => {

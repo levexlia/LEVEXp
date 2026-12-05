@@ -60,17 +60,23 @@ export function isAllowedResponseProvider(value: string): boolean {
 }
 
 /**
- * Exact configured id, or a version OpenRouter appends after it.
+ * Exact configured id, or that id plus a date only.
  * Catalogue endpoint names on 2026-12-05: `openai/gpt-6-luna-20260922`,
- * `anthropic/claude-haiku-5.5-20261007`. A `:nitro` or `@provider` suffix is the same id.
- * `openai/gpt-6-lunax` does not qualify: the next character is not a version mark.
+ * `anthropic/claude-haiku-5.5-20261007`. Also `-YYYY-MM-DD`.
+ * `openai/gpt-6-luna-pro` and `openai/gpt-6-luna:batch` are different models.
  */
+const DATE_SUFFIX = /^-(?:\d{4}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/;
+
 export function isAllowedResponseModel(value: string): boolean {
   const id = value.trim().toLowerCase();
-  return ASSISTANT_MODELS.some((allowed) => {
-    if (id === allowed) return true;
-    if (!id.startsWith(allowed)) return false;
-    const next = id.charAt(allowed.length);
-    return next === "-" || next === ":" || next === "@";
-  });
+  return ASSISTANT_MODELS.some((allowed) => id === allowed || (id.startsWith(allowed) && DATE_SUFFIX.test(id.slice(allowed.length))));
+}
+
+/** Provider string from a chat-completion JSON body. A header is not a substitute. */
+export function providerFromBody(data: unknown): string | undefined {
+  if (!data || typeof data !== "object" || !("provider" in data)) return undefined;
+  const provider = (data as { provider: unknown }).provider;
+  if (typeof provider !== "string") return undefined;
+  const trimmed = provider.trim();
+  return trimmed.length > 0 ? provider : undefined;
 }
