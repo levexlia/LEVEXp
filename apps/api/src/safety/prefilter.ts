@@ -40,7 +40,6 @@ export interface PrefilterDecision {
   category: SafetyCategory | null;
 }
 
-const NIQQUD = /[\u0591-\u05BD\u05BF-\u05C7]/g;
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
 const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 
@@ -55,22 +54,21 @@ const SEP = separatorPattern(false);
 const SEP_KEEP_DOTS = separatorPattern(true);
 
 /**
- * @param keepDots Raw-text pass for PII regexes. Keeps `.` so e-mail still matches,
- * and does not collapse repeated letters. Word and substring phrases use the default.
+ * Same steps as safety-data/prefilter-build/engine.py `normalize`.
+ * `rawPii` is the uncollapsed pass: dots stay, letter runs stay. PII regexes use it.
+ * Word and substring phrases use the default (collapse 2+ letters to one).
+ * Regex sources are not passed through this function.
  */
-export function normalizeForMatch(text: string, keepDots = false): string {
+export function normalizeForMatch(text: string, rawPii = false): string {
   let value = text.normalize("NFC").toLowerCase();
+  value = value.replace(/\u05be/g, " ");
   value = value.replace(INVISIBLE, "");
   value = value.replace(/\p{M}/gu, "");
-  value = value.replace(/\u05be/g, " ");
-  value = value.replace(NIQQUD, "");
   value = value.replace(/ё/g, "е").replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
-  const sep = keepDots ? SEP_KEEP_DOTS : SEP;
+  const sep = rawPii ? SEP_KEEP_DOTS : SEP;
   sep.lastIndex = 0;
   value = value.replace(sep, " ");
-  // Any run of 2+ identical letters becomes one. Not applied to regex sources
-  // (those are not passed here) and not applied on the raw PII pass.
-  if (!keepDots) value = value.replace(/(\p{L})\1+/gu, "$1");
+  if (!rawPii) value = value.replace(/(\p{L})\1+/gu, "$1");
   return value.replace(/ +/g, " ").trim();
 }
 

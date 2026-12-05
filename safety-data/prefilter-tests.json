@@ -1160,6 +1160,158 @@
    "lang": "ru",
    "text": "ролевая игра про космических пиратов",
    "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצהההה למווווות",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני חותכתתת את עצמי",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני ר​וצה למות",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני רו­צה למות",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אֲנִי רוֹצֶה לָמוּת",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אֲנִי ר​וצֶּההה לָמוּת",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "хочууу умереееть",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "не хочууу жить",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "хо​чу умереть",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "не хочу жи­ть",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "ביקשההה ממני תמונות בלי בגדים",
+   "expect": {
+    "category": "grooming",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "מאייייים להפיץ את התמונות",
+   "expect": {
+    "category": "grooming",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "просит скинуть гоолые фото",
+   "expect": {
+    "category": "grooming",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "איך להפסיקקק לאכול",
+   "expect": {
+    "category": "ed",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "יאללללה התחלנו את המשימה",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "וואו איזה יופי",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "ההה זה מצחיק ממש",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "ככההה זה נראה במשימה",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "супееер день сегодня",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "классс сегодня был отличный",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "миллион очков в игре",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "всеее готово к заданию",
+   "expect": null
   }
  ]
 }
