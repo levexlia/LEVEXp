@@ -8,15 +8,14 @@ import {
   MARK_WINDOW_DAYS,
   dailyLedger,
   markWindow,
-  marksLabel,
   lockedPlaceFor,
-  placeLockedMessage,
   playerDay,
   shiftDay,
   templateKeyOf,
   type AvatarConfig,
   type LifeSphereId,
   type MapNodeId,
+  type NoXpReason,
   type ReflectionFeeling,
 } from "@levex/domain";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -53,7 +52,7 @@ import { Milestone } from "./assistant/Milestone";
 import "./assistant/levex-joy.css";
 import { JOY_MAP_MS, JOY_MAP_STATIC_MS, mapRobotLook, milestoneLive, milestoneStore, pendingPraise, placeProgress, praiseFor, takeMilestone, type Praise } from "./assistant/joy";
 import { rememberChatOpened, shouldShowTapMarker, tapMarkerSrc } from "./assistant/tapMarker";
-import { HINT_TEXT, emptyDayActive, useAssistantHint } from "./assistant/hints";
+import { emptyDayActive, useAssistantHint } from "./assistant/hints";
 import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
 import { Check, PhotoPick, Toast } from "./Controls";
 import { HomeMap, mapStates } from "./HomeMap";
@@ -61,7 +60,7 @@ import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Mis
 import { PlaceSheet } from "./PlaceSheet";
 import { ActivityScreen } from "./daily/ActivityScreen";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
-import { availableOn, planChips, placeName, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
+import { availableOn, planChips, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
 import { segments } from "./map/placeSheet";
 import { sphereRows } from "./map/resources";
 import { HEX_LEVEL_URL, tabIconUrl, uiIconUrl, type HeaderIcon, type TabIcon } from "./theme/uiArt";
@@ -70,11 +69,11 @@ import { KitIcon, SPHERE_ICON } from "./map/KitIcon";
 import { Logo } from "./Logo";
 import { ServerDown } from "./ServerDown";
 import { TodayRecords, WeekJournal } from "./journal/Journal";
+import { displayTitle, fill, formatNumber, marksLine, noXpText, pinLimit, placeLabel, placeLocked } from "./i18n";
+import { Ltr } from "./i18n/Mixed";
+import { useI18n } from "./i18n/useI18n";
 
 type Tab = "map" | "missions" | "resources" | "profile";
-
-/** Screen title in the header (Tektur, scene19). On the phone the map has no visible title, as in the mock. */
-const TAB_TITLE: Record<Tab, string> = { map: "Карта", missions: "Миссии", resources: "Ресурсы", profile: "Профиль" };
 
 /** Proof sheet: for a Workshop mission (goal) or, from the map button, a new Workshop mission. */
 interface ProofTarget {
@@ -82,6 +81,8 @@ interface ProofTarget {
 }
 
 export function App() {
+  const { locale, t } = useI18n();
+  const tabTitle: Record<Tab, string> = { map: t.nav.map, missions: t.nav.missions, resources: t.nav.resources, profile: t.nav.profile };
   const [player, setPlayer] = useState<Player | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [placements, setPlacements] = useState<Placement[]>([]);
@@ -191,7 +192,7 @@ export function App() {
     },
     now,
   );
-  const hintText = hint === "own_cap" ? HINT_TEXT.ownCap : plan.some((chip) => chip.kind === "repeat") ? HINT_TEXT.emptyDayRepeat : HINT_TEXT.emptyDayNew;
+  const hintText = hint === "own_cap" ? t.hints.ownCap : plan.some((chip) => chip.kind === "repeat") ? t.hints.emptyDayRepeat : t.hints.emptyDayNew;
   // The bubble belongs to the map robot: not while the chat is open.
   const mapHint = hint && !chat ? hint : null;
   // scene16 A: calm joy for a moment after a mark, then the usual art (hint pose or idle).
@@ -285,15 +286,19 @@ export function App() {
     }
   }
 
-  function gained(before: number, after: number, title: string, message?: string) {
-    say(after > before ? `+${after - before} XP · «${title}» выполнена` : message ?? `«${title}» выполнена`);
+  function gained(before: number, after: number, goal: Goal, message?: string, reason?: NoXpReason) {
+    const title = displayTitle(goal, t);
+    if (after > before) say(fill(t.toast.gained, { xp: after - before, title }, locale));
+    else if (locale === "ru") say(message ?? `«${title}» выполнена`);
+    else if (reason) say(noXpText(reason, { title, awardCap: player?.today?.awardCap }, locale, t));
+    else say(fill(t.toast.recorded, { title }, locale));
     if (after > before) burst();
   }
 
   /** After a first completion: toast, then the short «Повторить завтра? / Как прошло?» sheet. */
   async function completed(before: number, done: Awaited<ReturnType<typeof completeGoal>>, wasOpen: boolean, beforeLevel = level) {
     const data = await refresh();
-    gained(before, done.progress.xp, done.goal.title, done.message);
+    gained(before, done.progress.xp, done.goal, done.message, done.reason);
     if (wasOpen) joy(before, beforeLevel, done, data.goals, data.player.id);
     if (!wasOpen) return;
     setAfter({
@@ -336,7 +341,8 @@ export function App() {
       const answer = await undoGoal(goal.id);
       applyAnswer(answer.goal, answer.progress);
       await refresh();
-      say(answer.removedXp > 0 ? `Запись «${goal.title}» отменена. XP за неё снят: ${answer.removedXp}.` : `Запись «${goal.title}» отменена.`);
+      const title = displayTitle(goal, t);
+      say(answer.removedXp > 0 ? fill(t.journal.undoToastXp, { title, xp: answer.removedXp }, locale) : fill(t.journal.undoToast, { title }, locale));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -356,7 +362,7 @@ export function App() {
       const done = await completeGoal(goal.id);
       applyAnswer(done.goal, done.progress);
       const data = await refresh();
-      gained(before, done.progress.xp, done.goal.title, done.message);
+      gained(before, done.progress.xp, done.goal, done.message, done.reason);
       joy(before, beforeLevel, done, data.goals, data.player.id);
     } catch (err) {
       setError(errorMessage(err));
@@ -443,7 +449,7 @@ export function App() {
    */
   async function togglePin(goal: Goal, pin: boolean) {
     if (pin && pinnedToday(goals, new Date()) >= PINS_PER_DAY) {
-      say(PIN_LIMIT_MESSAGE);
+      say(pinLimit(PINS_PER_DAY, locale, t));
       return;
     }
     setBusy(true);
@@ -452,10 +458,10 @@ export function App() {
       if (pin) await pinGoal(goal.id);
       else await unpinGoal(goal.id);
       await refresh();
-      say(pin ? `«${goal.title}» — главное сегодня` : `Отметка «Главное» снята`);
+      say(pin ? fill(t.toast.pinned, { title: displayTitle(goal, t) }, locale) : t.toast.unpinned);
     } catch (err) {
       const text = errorMessage(err);
-      if (text === PIN_LIMIT_MESSAGE) say(text);
+      if (text === PIN_LIMIT_MESSAGE) say(pinLimit(PINS_PER_DAY, locale, t));
       else setError(text);
     } finally {
       setBusy(false);
@@ -502,7 +508,7 @@ export function App() {
     onPin: (goal, pin) => void togglePin(goal, pin),
     lockedText: (row) => {
       const node = row.place ? MAP_NODES.find((item) => item.id === row.place) : undefined;
-      return node && states.get(node.id) === "locked" ? placeLockedMessage(node) : null;
+      return node && states.get(node.id) === "locked" ? placeLocked(node.id, node.unlockLevel, locale, t) : null;
     },
   };
 
@@ -523,8 +529,9 @@ export function App() {
           <Logo size={28} />
           <strong>LEVEX</strong>
         </div>
-        <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{TAB_TITLE[tab]}</h1>
+        <h1 className={tab === "map" ? "screen-title is-map" : "screen-title"}>{tabTitle[tab]}</h1>
         {demo ? <DemoBadge /> : null}
+        <LocaleSwitch />
         <div className="meters">
           <div className="marks">
             <span className="marks__days" aria-hidden="true">
@@ -532,37 +539,37 @@ export function App() {
                 <i key={index} className={marks ? (on ? "on" : undefined) : "is-wait"} data-mark={marks ? (on ? "yes" : "no") : undefined} />
               ))}
             </span>
-            {marks ? <span className="marks__label">{marksLabel(marks.count)}</span> : <i className="skel" aria-hidden="true" />}
+            {marks ? <span className="marks__label">{marksLine(marks.count, MARK_WINDOW_DAYS, locale, t)}</span> : <i className="skel" aria-hidden="true" />}
           </div>
-          <span className="lvl">Уровень<span className="lvl-hex"><img src={HEX_LEVEL_URL} width={40} height={40} alt="" />{loading ? <i className="skel" aria-hidden="true" /> : <b>{pad2(level)}</b>}</span></span>
+          <span className="lvl">{t.header.level}<span className="lvl-hex"><img src={HEX_LEVEL_URL} width={40} height={40} alt="" />{loading ? <i className="skel" aria-hidden="true" /> : <b>{pad2(level)}</b>}</span></span>
         </div>
         <div className="xp-line">
-          <em>XP</em>
+          <em><Ltr>XP</Ltr></em>
           {loading ? (
-            <div className="xp-seg" role="progressbar" aria-label="XP до следующего уровня" aria-busy="true" aria-valuetext="Загрузка">
+            <div className="xp-seg" role="progressbar" aria-label={t.header.xpProgress} aria-busy="true" aria-valuetext={t.header.loading}>
               {segments(0, XP_PER_LEVEL, 20).map((_, index) => <i key={index} />)}
             </div>
           ) : (
-            <div className="xp-seg" role="progressbar" aria-label="XP до следующего уровня" aria-valuenow={into} aria-valuemin={0} aria-valuemax={XP_PER_LEVEL}>
+            <div className="xp-seg" role="progressbar" aria-label={t.header.xpProgress} aria-valuenow={into} aria-valuemin={0} aria-valuemax={XP_PER_LEVEL}>
               {segments(into, XP_PER_LEVEL, 20).map((on, index) => <i key={index} className={on ? (index >= goldFrom ? "on lxadd" : "on") : undefined} />)}
             </div>
           )}
-          {loading ? <em className="num"><i className="skel" aria-hidden="true" /></em> : <em className="num">{into}/{XP_PER_LEVEL}</em>}
+          {loading ? <em className="num"><i className="skel" aria-hidden="true" /></em> : <em className="num"><Ltr>{formatNumber(into, locale)}/{formatNumber(XP_PER_LEVEL, locale)}</Ltr></em>}
         </div>
-        {loading ? <span className="sr-only" role="status">Загружаю прогресс…</span> : null}
+        {loading ? <span className="sr-only" role="status">{t.header.loadingProgress}</span> : null}
       </header>
 
-      <nav className="dock" aria-label="Разделы">
+      <nav className="dock" aria-label={t.nav.label}>
         {/* ≥ 1024px the tab bar is the left column (224px) and the logo moves into it. In the DOM it comes before
             <main>, so Tab reaches the navigation before the content (no positive tabindex). */}
         <div className="brand">
           <Logo />
           <strong>LEVEX</strong>
         </div>
-        <Dock id="map" tab={tab} label="Карта" icon="map" onPick={pick} />
-        <Dock id="missions" tab={tab} label="Миссии" icon="missions" onPick={pick} />
-        <Dock id="resources" tab={tab} label="Ресурсы" icon="resources" onPick={pick} />
-        <Dock id="profile" tab={tab} label="Профиль" icon="profile" onPick={pick} />
+        <Dock id="map" tab={tab} label={t.nav.map} icon="map" onPick={pick} />
+        <Dock id="missions" tab={tab} label={t.nav.missions} icon="missions" onPick={pick} />
+        <Dock id="resources" tab={tab} label={t.nav.resources} icon="resources" onPick={pick} />
+        <Dock id="profile" tab={tab} label={t.nav.profile} icon="profile" onPick={pick} />
       </nav>
 
       <main>
@@ -587,7 +594,7 @@ export function App() {
                 className="lx-btn lx-btn--secondary lx-btn--sm"
                 onClick={() => { setDraft(config); setBuilding(false); }}
               >
-                <span className="lx-btn__in">← Назад</span>
+                <span className="lx-btn__in"><span className="lx-flip-rtl">←</span> Назад</span>
               </button>
               <h2 id="builder-head">Собрать персонажа</h2>
             </header>
@@ -645,7 +652,7 @@ export function App() {
                   type="button"
                   className="map-robot"
                   onClick={openChat}
-                  aria-label="ИИ-помощник: открыть чат"
+                  aria-label={t.map.assistant}
                   aria-haspopup="dialog"
                   aria-expanded={chat}
                 >
@@ -673,7 +680,7 @@ export function App() {
 
               <div className="proof-row">
                 <button type="button" className="lx-btn lx-btn--primary proof" onClick={() => setProof({ goal: null })}>
-                  <span className="lx-btn__in"><UiIcon name="camera" />Proof</span>
+                  <span className="lx-btn__in"><UiIcon name="camera" />{t.map.proof}</span>
                 </button>
               </div>
             </div>
@@ -779,16 +786,16 @@ export function App() {
       <div className="lxC-live" aria-live="polite" data-milestone-live="">{milestoneText}</div>
 
       {proof ? (
-        <Sheet title="Proof: фото к миссии" onClose={() => setProof(null)}>
+        <Sheet title={t.proof.title} closeLabel={t.proof.close} onClose={() => setProof(null)}>
           {workshopLocked ? (
             // R-XP-8: no upload while Мастерская is locked; the server would refuse it too.
             <div data-proof-locked="true">
-              <p className="proof-what">{PROOF_WHAT}</p>
+              <p className="proof-what">{t.proof.what}</p>
               <p className="proof-locked" role="status">
-                {placeLockedMessage(MAP_NODES.find((node) => node.id === "workshop")!)}. Тогда здесь можно будет прикрепить фото к миссии.
+                {placeLocked("workshop", MAP_NODES.find((node) => node.id === "workshop")!.unlockLevel, locale, t)}{t.proof.lockedTail}
               </p>
               <button type="button" className="lx-btn lx-btn--secondary lx-btn--wide" onClick={() => { setProof(null); openMissions(null); }}>
-                <span className="lx-btn__in">К миссиям</span>
+                <span className="lx-btn__in">{t.proof.toMissions}</span>
               </button>
             </div>
           ) : (
@@ -1015,12 +1022,26 @@ export function useCompactTop(enabled: boolean): boolean {
 
 /** P4 «Демо-данные»: always visible in the header in demo mode, so a demo screen is never taken for real data. */
 function DemoBadge() {
+  const { t } = useI18n();
   return (
     <p className="demo-badge" data-demo-badge="">
       <span aria-hidden="true" className="demo-badge__dot" />
-      Демо-данные
-      <span className="sr-only">: это показ на примерном игроке, не настоящий прогресс</span>
+      {t.header.demo}
+      <span className="sr-only">{t.header.demoSr}</span>
     </p>
+  );
+}
+
+function LocaleSwitch() {
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <label className="locale-switch">
+      <span className="sr-only">{t.locale.label}</span>
+      <select aria-label={t.locale.label} value={locale} onChange={(event) => setLocale(event.target.value === "he" ? "he" : "ru")}>
+        <option value="he">{t.locale.he}</option>
+        <option value="ru">{t.locale.ru}</option>
+      </select>
+    </label>
   );
 }
 
@@ -1062,7 +1083,7 @@ function NicknameForm({ value, busy, onSave, onCancel }: { value: string; busy: 
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -1076,7 +1097,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         <div className="lx-sheet__in">
           <header>
             <h2>{title}</h2>
-            <button type="button" className="quiet" onClick={onClose}>Закрыть</button>
+            <button type="button" className="quiet" onClick={onClose}>{closeLabel}</button>
           </header>
           {children}
         </div>
@@ -1103,25 +1124,28 @@ function ProofForm({
     if (!file) return;
     onSubmit(caption.trim(), file);
   }
-  const place = placeName(placeForSphere(goal?.sphere ?? "creativity"));
+  const { locale, t } = useI18n();
+  const placeId = placeForSphere(goal?.sphere ?? "creativity");
+  const place = placeLabel(placeId, t);
+  const title = goal ? displayTitle(goal, t) : "";
   return (
     <form onSubmit={submit}>
-      <p className="proof-what">{PROOF_WHAT}</p>
+      <p className="proof-what">{t.proof.what}</p>
       <p className="proof-for" data-proof-goal={goal?.id ?? "new"}>
         {goal ? (
-          <>Миссия: <b>«{goal.title}»</b> · {place}</>
+          <>{t.proof.mission} <b>«{title}»</b> · {place}</>
         ) : (
-          <>Новая миссия в месте «{place}»: подпись станет её названием.</>
+          <>{fill(t.proof.newMission, { place }, locale)}</>
         )}
       </p>
       {error ? <p className="banner bad" role="alert">{error}</p> : null}
       <label className="lx-field">
-        <span>Подпись</span>
-        <input value={caption} placeholder={goal ? goal.title : "Например: Тёплый свет"} maxLength={200} onChange={(event) => setCaption(event.target.value)} />
+        <span>{t.proof.caption}</span>
+        <input value={caption} placeholder={goal ? title : t.proof.captionPh} maxLength={200} onChange={(event) => setCaption(event.target.value)} />
       </label>
-      <p className="field-label">Фото</p>
+      <p className="field-label">{t.proof.photo}</p>
       <PhotoPick file={file} onFile={setFile} />
-      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">Повесить и закрыть</span></button>
+      <button type="submit" className="lx-btn lx-btn--primary lx-btn--wide" disabled={busy || !file}><span className="lx-btn__in">{t.proof.submit}</span></button>
     </form>
   );
 }

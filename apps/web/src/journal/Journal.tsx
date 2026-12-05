@@ -1,6 +1,8 @@
 import { playerDay, shiftDay } from "@levex/domain";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Goal } from "../api";
+import { displayTitle, fill, journalDayNumber, journalWeekday, sphereName, whereLine } from "../i18n";
+import { useI18n } from "../i18n/useI18n";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
 import { COPY_DONE, COPY_FAILED, copyText } from "./copyText";
 import { weekSummary } from "./weekSummary";
@@ -19,6 +21,10 @@ function SphereHex({ sphere, name, size }: { sphere: string | null; name?: strin
 }
 
 function Entry({ item, past, pending, busy, onUndo, onRedo }: { item: JournalEntry; past?: boolean; pending?: boolean; busy?: boolean; onUndo?: () => void; onRedo?: () => void }) {
+  const { locale, t } = useI18n();
+  const title = displayTitle({ title: item.title, sphere: item.sphere ?? undefined }, t);
+  const where = whereLine(item, t);
+  const sphere = sphereName(item.sphere, t);
   const classes = ["lx-entry"];
   if (item.undone) classes.push("is-undone");
   if (past) classes.push("is-past");
@@ -26,18 +32,18 @@ function Entry({ item, past, pending, busy, onUndo, onRedo }: { item: JournalEnt
     <li className={classes.join(" ")} data-entry={item.id} style={{ ["--place" as string]: item.place ? `var(--lx-place-${item.place})` : "var(--lx-cyan)" }}>
       <SphereHex sphere={item.sphere} />
       <div>
-        <div className="lx-entry__ttl">{item.title}</div>
+        <div className="lx-entry__ttl">{title}</div>
         <div className="lx-entry__meta">
-          {item.undone ? `${item.sphereName || item.where} · запись отменена` : pending ? `${item.where} · сохраняется…` : item.where}
+          {item.undone ? `${sphere || where} · ${t.journal.undone}` : pending ? `${where} · ${t.journal.saving}` : where}
         </div>
       </div>
       {past ? null : item.undone ? (
-        <button type="button" className="lx-undo-hit" disabled={busy} onClick={onRedo} aria-label={`Вернуть запись: ${item.title}`}>
-          <span className="lx-undo"><span className="lx-undo__in"><img src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />Вернуть</span></span>
+        <button type="button" className="lx-undo-hit" disabled={busy} onClick={onRedo} aria-label={fill(t.journal.redoAria, { title }, locale)}>
+          <span className="lx-undo"><span className="lx-undo__in"><img className="lx-flip-rtl" src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />{t.journal.redo}</span></span>
         </button>
       ) : item.undoable ? (
-        <button type="button" className="lx-undo-hit" disabled={busy} onClick={onUndo} aria-label={`Отменить запись: ${item.title}`}>
-          <span className="lx-undo"><span className="lx-undo__in"><img src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />Отменить</span></span>
+        <button type="button" className="lx-undo-hit" disabled={busy} onClick={onUndo} aria-label={fill(t.journal.undoAria, { title }, locale)}>
+          <span className="lx-undo"><span className="lx-undo__in"><img className="lx-flip-rtl" src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />{t.journal.undo}</span></span>
         </button>
       ) : null}
     </li>
@@ -68,6 +74,7 @@ export function TodayRecords({
   onUndo: (goal: Goal) => void;
   onRedo: (goal: Goal) => void;
 }) {
+  const { locale, t } = useI18n();
   const today = playerDay(now);
   const yesterday = shiftDay(today, -1);
   const entries = todayEntries(goals, now);
@@ -75,9 +82,9 @@ export function TodayRecords({
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
   return (
     <section className="journal-today" aria-labelledby="journal-today-title">
-      <h3 id="journal-today-title">Сегодня · {weekdayLabel(today)} {Number(today.slice(8, 10))}</h3>
-      <p className="journal-note">Если запись сделана по ошибке, её можно отменить. Это можно сделать до конца дня.</p>
-      <p className="journal-label">Записи за сегодня</p>
+      <h3 id="journal-today-title">{fill(t.journal.heading, { weekday: journalWeekday(today, locale, weekdayLabel(today)), day: journalDayNumber(today, locale) }, locale)}</h3>
+      <p className="journal-note">{t.journal.note}</p>
+      <p className="journal-label">{t.journal.records}</p>
       {entries.length > 0 ? (
         <ul className="journal-list">
           {entries.map((item) => (
@@ -92,15 +99,15 @@ export function TodayRecords({
           ))}
         </ul>
       ) : (
-        <p className="empty" data-empty="journal-today">Сегодня записей пока нет.</p>
+        <p className="empty" data-empty="journal-today">{t.journal.empty}</p>
       )}
       {past.length > 0 ? (
         <>
-          <p className="journal-label">Вчера · {weekdayLabel(yesterday)} {Number(yesterday.slice(8, 10))}</p>
+          <p className="journal-label">{fill(t.journal.yesterday, { weekday: journalWeekday(yesterday, locale, weekdayLabel(yesterday)), day: journalDayNumber(yesterday, locale) }, locale)}</p>
           <ul className="journal-list">
             {past.map((item) => <Entry key={item.id} item={item} past />)}
           </ul>
-          <p className="journal-note">Прошлые дни остаются в журнале как есть.</p>
+          <p className="journal-note">{t.journal.past}</p>
         </>
       ) : null}
     </section>
@@ -169,9 +176,9 @@ export function WeekJournal({ goals, now, onNotice }: { goals: readonly Goal[]; 
     <section className="lx-week" aria-labelledby="week-title">
       <h3 id="week-title">Журнал недели</h3>
       <nav className="lx-week__nav" aria-label="Недели">
-        <button type="button" aria-label="Прошлая неделя" disabled={!week.canPrev} onClick={() => setOffset((value) => value - 1)}>‹</button>
+        <button type="button" aria-label="Прошлая неделя" disabled={!week.canPrev} onClick={() => setOffset((value) => value - 1)}><i className="lx-flip-rtl">‹</i></button>
         <span data-week={week.start}>{week.label}</span>
-        <button type="button" aria-label="Следующая неделя" disabled={!week.canNext} onClick={() => setOffset((value) => Math.min(0, value + 1))}>›</button>
+        <button type="button" aria-label="Следующая неделя" disabled={!week.canNext} onClick={() => setOffset((value) => Math.min(0, value + 1))}><i className="lx-flip-rtl">›</i></button>
       </nav>
       <ul className="lx-week__days">
         {week.days.map((day) => (

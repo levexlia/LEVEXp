@@ -252,7 +252,7 @@ h1, h2, h3 { letter-spacing: 0; }
 /* ---------- «Сегодня» и строки миссий */
 .today-sum, .missions-sum { font: 500 var(--lx-fs-meta)/1.4 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-2); }
 .today-sum b, .missions-sum b { font-weight: 600; color: var(--lx-text); }
-.mission { background: var(--lx-surface-row); border: 1px solid var(--lx-line); border-left: 2px solid var(--place); gap: 12px; padding: 10px 12px; }
+.mission { background: var(--lx-surface-row); border: 1px solid var(--lx-line); border-inline-start: 2px solid var(--place); gap: 12px; padding: 10px 12px; }
 .mission__ttl { font: 600 var(--lx-fs-body)/1.3 var(--lx-font-text); color: var(--lx-text); }
 .mission__meta, .mission__refl, .mission__also { font: 400 var(--lx-fs-meta)/1.35 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
 .mission__st, .mission.is-own .mission__st { font-weight: 500; letter-spacing: 0; color: var(--lx-text-2); }
@@ -342,10 +342,10 @@ h1, h2, h3 { letter-spacing: 0; }
 
 /* ---------- 390: фильтры мест — одна прокручиваемая строка */
 @media (max-width: 1023px) {
-  .place-filter { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * var(--lx-page-pad-m)); padding-right: var(--lx-page-pad-m); scrollbar-width: none;
+  .place-filter { flex-wrap: nowrap; overflow-x: auto; margin-inline-end: calc(-1 * var(--lx-page-pad-m)); padding-inline-end: var(--lx-page-pad-m); scrollbar-width: none;
     /* focus PR: room for the 2px ring + 2px offset inside the scroll box (it clips both axes); the negative margins
        keep the chips exactly where they were */
-    padding-block: var(--lx-ring-room); margin-block: calc(-1 * var(--lx-ring-room)); padding-left: var(--lx-ring-room); margin-left: calc(-1 * var(--lx-ring-room)); }
+    padding-block: var(--lx-ring-room); margin-block: calc(-1 * var(--lx-ring-room)); padding-inline-start: var(--lx-ring-room); margin-inline-start: calc(-1 * var(--lx-ring-room)); }
   .place-filter > * { flex: none; }
   /* карта на телефоне — 284px в ширину, как на макете (робот 64px не наезжает на «Учебный центр») */
   .map-frame { width: 284px; max-width: 100%; margin: 4px auto 0; }
@@ -365,11 +365,11 @@ h1, h2, h3 { letter-spacing: 0; }
   .top-brand { display: flex; align-items: center; gap: 8px; order: 0; flex: none; }
   .top-brand .logo { width: 28px; height: 28px; }
   .top-brand strong { font: 700 18px var(--lx-font-display); letter-spacing: .04em; color: var(--lx-text); }
-  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 8px; white-space: nowrap; }
+  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin-block: 0; margin-inline: 8px auto; white-space: nowrap; }
   .top .meters { display: contents; }
   .top .marks { order: 1; flex: none; }
   .top .xp-line { order: 3; width: 200px; flex: none; }
-  .top .lvl { order: 4; margin-left: 8px; }
+  .top .lvl { order: 4; margin-inline-start: 8px; }
 }
 
 /* ---------- ≥ 1024px: левая навигация 224px + шапка-строка + контент до 1056px в две колонки */
@@ -378,17 +378,17 @@ h1, h2, h3 { letter-spacing: 0; }
   .app > main { max-width: calc(var(--lx-content-max) + 2 * var(--lx-page-pad-d)); }
   .top { flex-wrap: nowrap; gap: 14px; height: 76px; padding: 0 var(--lx-page-pad-d); border-bottom: 1px solid var(--lx-line); }
   .top .meters { display: contents; }
-  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin: 0 auto 0 0; }
+  .top .screen-title, .top .screen-title.is-map { position: static; width: auto; height: auto; overflow: visible; clip: auto; order: 0; margin-block: 0; margin-inline: 0 auto; }
   .top .marks { order: 1; flex: none; }
   .top .xp-line { order: 3; width: 280px; flex: none; }
-  .top .lvl { order: 4; margin-left: 24px; }
+  .top .lvl { order: 4; margin-inline-start: 24px; }
   .app > main { padding: 24px var(--lx-page-pad-d) 0; }
   /* Экран ошибки первой загрузки: без левой навигации, значит и без отступа под неё */
-  .app.server-down-app { padding-left: 0; }
+  .app.server-down-app { padding-inline-start: 0; }
   .app.server-down-app > main { max-width: none; }
 
   .dock { left: 0; top: 0; bottom: 0; transform: none; width: var(--lx-nav-w); height: auto; display: flex; flex-direction: column; gap: 4px;
-    padding: 22px 14px; background: #050819; border-top: 0; border-right: 1px solid var(--lx-line); }
+    padding: 22px 14px; background: #050819; border-top: 0; border-inline-end: 1px solid var(--lx-line); }
   .dock .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; }
   .dock .brand strong { font: 700 20px var(--lx-font-display); letter-spacing: .04em; }
   .dock .brand .logo { width: 30px; height: 30px; }
@@ -431,7 +431,7 @@ h1, h2, h3 { letter-spacing: 0; }
   .profile-hero { margin-bottom: 0; }
 
   /* «Начать» и другие шторки на 1280 — диалог по центру */
-  .sheet-back { align-items: center; padding-left: var(--lx-nav-w); }
+  .sheet-back { align-items: center; padding-inline-start: var(--lx-nav-w); }
   .lx-sheet.sheet, .place-sheet { width: min(560px, 100%); }
   .lx-sheet { clip-path: polygon(var(--lx-chamfer-sheet) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet)), calc(100% - var(--lx-chamfer-sheet)) 100%, 0 100%, 0 var(--lx-chamfer-sheet)); padding: 1px; }
   .lx-sheet > .lx-sheet__in { clip-path: polygon(calc(var(--lx-chamfer-sheet) - 1px) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet) + 1px), calc(100% - var(--lx-chamfer-sheet) + 1px) 100%, 0 100%, 0 calc(var(--lx-chamfer-sheet) - 1px)); }
@@ -549,8 +549,8 @@ h1, h2, h3 { letter-spacing: 0; }
   color: var(--lx-gold); font: 700 var(--lx-fs-caption)/1 var(--lx-font-text); letter-spacing: .02em; white-space: nowrap; }
 .demo-badge__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lx-gold); flex: none; }
 @media (min-width: 960px) {
-  .top:has(.demo-badge) .screen-title { margin-right: 0; }
-  .top .demo-badge { margin-right: auto; }
+  .top:has(.demo-badge) .screen-title { margin-inline-end: 0; }
+  .top .demo-badge { margin-inline-end: auto; }
 }
 
 /* P4 fix: at phone width the summary lines wrap, so `rows` (one per line + 1) falls short; one more row of height

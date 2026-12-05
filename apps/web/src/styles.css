@@ -47,9 +47,9 @@ button { cursor: pointer; }
   font: 600 15px var(--lx-font-mono);
   letter-spacing: 0.04em;
 }
-.cnt small { font: 500 9px var(--lx-font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lx-text-muted); margin-left: 2px; }
+.cnt small { font: 500 9px var(--lx-font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lx-text-muted); margin-inline-start: 2px; }
 
-.lvl { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: 600 10px var(--lx-font-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lx-text-2); }
+.lvl { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font: 600 10px var(--lx-font-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lx-text-2); }
 .lvl-hex { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
 .lvl-hex img { position: absolute; inset: 0; }
 .lvl-hex b { position: relative; font: 700 15px var(--lx-font-mono); color: #fff; text-shadow: var(--lx-text-glow); }
@@ -246,7 +246,7 @@ button { cursor: pointer; }
 .sheet header { display: flex; justify-content: space-between; align-items: center; }
 .sheet form { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
 .sheet .lx-btn--wide { margin-top: 0.6rem; }
-.proof-for { margin: 0 0 0.3rem; padding: 0.5rem 0.7rem; border-left: 2px solid var(--lx-place-workshop); background: rgba(255, 194, 61, 0.07); font-size: 0.85rem; color: #dfe5ff; }
+.proof-for { margin: 0 0 0.3rem; padding: 0.5rem 0.7rem; border-inline-start: 2px solid var(--lx-place-workshop); background: rgba(255, 194, 61, 0.07); font-size: 0.85rem; color: #dfe5ff; }
 .proof-for b { color: #fff; }
 
 /* place sheet, after docs/art/scene14/mock_sheet_*_390x844 */
@@ -286,7 +286,7 @@ button { cursor: pointer; }
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
 .ps-status i { width: 6px; height: 6px; background: var(--sc); box-shadow: 0 0 8px var(--sc); transform: rotate(45deg); }
-.ps-date { margin-left: 10px; font: 600 10px var(--lx-font-mono); color: #7fdcff; letter-spacing: 0.1em; }
+.ps-date { margin-inline-start: 10px; font: 600 10px var(--lx-font-mono); color: #7fdcff; letter-spacing: 0.1em; }
 .ps-label { margin: 0; font: 600 9.5px var(--lx-font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: #b9a3ff; }
 .ps-row { display: flex; justify-content: space-between; margin: 0; font: 600 10px var(--lx-font-mono); color: var(--lx-text-2); letter-spacing: 0.1em; text-transform: uppercase; }
 .ps-row.ps-gap { margin-top: 18px; }
@@ -315,7 +315,7 @@ button { cursor: pointer; }
 }
 .ps-reward .ps-label { color: #7fdcff; }
 .ps-reward__v { margin: 3px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.ps-reward__v b { color: var(--lx-gold); font: 700 14px var(--lx-font-mono); margin-right: 4px; }
+.ps-reward__v b { color: var(--lx-gold); font: 700 14px var(--lx-font-mono); margin-inline-end: 4px; }
 .ps-missions { list-style: none; margin: 0; padding: 0; }
 .ps-missions li {
   margin-top: 8px;
@@ -333,14 +333,14 @@ button { cursor: pointer; }
 }
 .ps-missions li > img { flex: none; }
 .ps-missions .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ps-missions .xpv { margin-left: auto; font: 600 11px var(--lx-font-mono); color: var(--lx-gold); white-space: nowrap; }
+.ps-missions .xpv { margin-inline-start: auto; font: 600 11px var(--lx-font-mono); color: var(--lx-gold); white-space: nowrap; }
 .ps-missions li.is-done { color: #bfe9ff; border-color: #1c3f66; }
 .ps-missions li.is-done .xpv { color: #7fdcff; }
 .ps-missions li.is-hidden { color: var(--lx-text-disabled); border-style: dashed; border-color: #2a3360; background: rgba(8, 12, 34, 0.6); }
 .ps-missions li.is-hidden img { opacity: 0.5; filter: grayscale(1); }
 .ps-missions li.is-hidden .xpv { color: var(--lx-text-disabled); }
 .ps-missions .mask { height: 8px; width: 120px; background: repeating-linear-gradient(90deg, #1d2550 0 10px, transparent 10px 13px); }
-.ps-missions .xpv:last-child { margin-right: 6px; }
+.ps-missions .xpv:last-child { margin-inline-end: 6px; }
 .ps-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 12px 0 0; font-size: 13px; color: #c7d0f5; }
 .ps-hint .quiet { padding: 0; color: var(--lx-cyan-soft); }
 .ps-note { margin: 8px 0 0; font: 500 11px var(--lx-font-mono); color: var(--lx-text-muted); letter-spacing: 0.04em; }
@@ -499,9 +499,10 @@ button { cursor: pointer; }
   gap: 0.6rem;
   align-items: center;
   min-height: 56px;
-  padding: 0.45rem 0.6rem 0.45rem 0.8rem;
+  padding-block: 0.45rem;
+  padding-inline: 0.8rem 0.6rem;
   border: 1px solid #1f2a5c;
-  border-left: 2px solid var(--place);
+  border-inline-start: 2px solid var(--place);
   background: rgba(10, 16, 48, 0.75);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
@@ -513,15 +514,14 @@ button { cursor: pointer; }
 .mission__act { display: grid; justify-items: end; gap: 4px; }
 .mission__xp { font: 600 11px var(--lx-font-mono); color: var(--lx-gold); white-space: nowrap; }
 .mission__act .lx-btn--sm { height: 30px; }
-.mission__act .lx-btn--sm img { margin-right: -4px; }
-.mission.is-done { border-left-color: var(--lx-state-done); background: rgba(6, 22, 40, 0.6); }
+.mission__act .lx-btn--sm img { margin-inline-end: -4px; }
+.mission.is-done { border-inline-start-color: var(--lx-state-done); background: rgba(6, 22, 40, 0.6); }
 .mission.is-done .mission__st { color: var(--lx-cyan-soft); }
 .mission.is-done .mission__xp { color: #7fdcff; }
 .mission.is-done .mission__ttl { color: #bfe9ff; }
 
 .stage-side .missions { margin-bottom: 0.4rem; }
-.today-all { display: block; margin: 0.5rem 0 0 auto; padding: 0.2rem 0; }
-.today-all::after { content: " →"; }
+.today-all { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; margin-block: 0.5rem 0; margin-inline-start: auto; padding: 0.2rem 0; }
 
 /* ---------- form fields (neon, Russian) */
 .new-mission { display: grid; gap: 0.55rem; margin-top: 1.4rem; padding: 0.8rem 0.9rem 0.9rem; border: 1px solid #1f2a5c; background: rgba(10, 16, 48, 0.55);
@@ -657,7 +657,7 @@ button { cursor: pointer; }
 .after__ok { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
 .after__ok p { margin: 0; }
 .ps-pace { margin: 8px 0 0; font-size: 12.5px; color: #c7d0f5; }
-.ps-why { margin: 8px 0 0; text-align: right; font: 500 11px var(--lx-font-mono); color: var(--lx-text-muted); }
+.ps-why { margin: 8px 0 0; text-align: end; font: 500 11px var(--lx-font-mono); color: var(--lx-text-muted); }
 .proof-what { margin: 0 0 0.6rem; font-size: 0.85rem; color: var(--lx-text-2); }
 .empty-state { display: grid; gap: 0.3rem; padding: 0.8rem 0.9rem; border: 1px dashed #2c3770; }
 .empty-state p { margin: 0; }
@@ -677,7 +677,7 @@ button { cursor: pointer; }
 .placeless__name { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0 0; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lx-text-2); }
 .placeless__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .placeless__add {
-  width: 100%; min-height: 48px; display: grid; gap: 2px; justify-items: start; text-align: left;
+  width: 100%; min-height: 48px; display: grid; gap: 2px; justify-items: start; text-align: start;
   padding: 0.45rem 0.8rem; border: 1px solid #2c3770; background: rgba(10, 16, 48, 0.75); color: var(--lx-text);
   font: 500 14px var(--lx-font-text); cursor: pointer;
 }
@@ -696,7 +696,7 @@ button { cursor: pointer; }
 .today-plan__block { display: grid; gap: 0.35rem; }
 .today-plan__label { margin: 0; font-size: 13px; color: var(--lx-text-2); }
 .plan-chip { max-width: 100%; }
-.plan-chip .lx-chip__in { white-space: normal; text-align: left; }
+.plan-chip .lx-chip__in { white-space: normal; text-align: start; }
 
 /* Desktop (playtest 1280×800): the three placeless spheres side by side instead of 800px-wide rows. */
 .placeless__groups { display: grid; gap: 0.6rem; }
@@ -725,7 +725,7 @@ button { cursor: pointer; }
 .stage-side .mission.is-b2 > .mission__act { grid-column: 2 / 4; grid-row: 3; display: flex; justify-content: flex-end; }
 /* «Где угодно» filter chip: violet→cyan frame, the globe 13 px (the only place with the globe). */
 .filter-chip.is-anywhere-chip { --place: linear-gradient(90deg, #b47bff, #22e1ff); }
-.filter-chip.is-anywhere-chip > .lx-chip__in img { width: 13px; height: 13px; margin-left: 1px; }
+.filter-chip.is-anywhere-chip > .lx-chip__in img { width: 13px; height: 13px; margin-inline-start: 1px; }
 .filter-chip.is-anywhere-chip[aria-pressed="true"] { filter: drop-shadow(0 0 6px rgba(120, 140, 255, 0.6)); }
 .filter-chip.is-anywhere-chip[aria-pressed="true"] > .lx-chip__in { background: linear-gradient(90deg, rgba(110, 70, 200, 0.45), rgba(4, 7, 22, 0.97)); }
 
@@ -833,7 +833,7 @@ button { cursor: pointer; }
   border: 1px dashed var(--lx-line-2, rgba(160, 175, 230, 0.35)); color: var(--lx-text-2);
   font: 600 11px var(--lx-font-mono); white-space: nowrap; letter-spacing: 0.04em;
 }
-.ps-missions .ps-from { min-height: 28px; margin-left: auto; }
+.ps-missions .ps-from { min-height: 28px; margin-inline-start: auto; }
 /* P-C1: «Ещё N — во вкладке «Миссии»»: neutral, no warning colour. */
 .today-more, .ps-more { margin: 0.4rem 0 0; font: 500 11px var(--lx-font-mono); color: var(--lx-text-2); }
 .ps-more .quiet { padding: 0 0 0 4px; }
@@ -854,5 +854,5 @@ button { cursor: pointer; }
 .server-down__note { min-height: 1.2em; font-size: 0.9rem; }
 
 /* P1 (S-3/S-4): own missions counter note and «также в «Доступны»» */
-.own-missions__note { margin: -0.2rem 0 0.5rem; font-size: 12px; color: var(--lx-text-2, #9aa6d6); text-align: right; }
+.own-missions__note { margin: -0.2rem 0 0.5rem; font-size: 12px; color: var(--lx-text-2, #9aa6d6); text-align: end; }
 .mission__also { display: block; margin-top: 2px; font-size: 12px; color: var(--lx-text-2, #9aa6d6); }

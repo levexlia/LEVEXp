@@ -223,8 +223,8 @@ describe("the shared ring", () => {
     expect(row.get("overflow-x")).toBe("auto");
     expect(row.get("padding-block")).toBe("var(--lx-ring-room)");
     expect(row.get("margin-block")).toBe("calc(-1 * var(--lx-ring-room))");
-    expect(row.get("padding-left")).toBe("var(--lx-ring-room)");
-    expect(row.get("margin-left")).toBe("calc(-1 * var(--lx-ring-room))");
+    expect(row.get("padding-inline-start")).toBe("var(--lx-ring-room)");
+    expect(row.get("margin-inline-start")).toBe("calc(-1 * var(--lx-ring-room))");
     // the room fits the ring: width + offset
     expect(resolve([":root"]).get("--lx-ring-room")).toBe("4px");
   });

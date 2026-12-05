@@ -1,5 +1,7 @@
 import { MAP_NODES, mapNodeStates, type MapNodeId, type MapNodeState } from "@levex/domain";
+import type { ReactNode } from "react";
 import type { Goal } from "./api";
+import { useI18n } from "./i18n/useI18n";
 import { placeIconUrl } from "./map/placeIcons";
 import scene14Domes from "./map/scene14_domes.json";
 import { BADGE_ART_RADIUS, BADGE_FILE, BADGE_RADIUS, MAP_SVG, MAP_VIEW, SCENE_SIZE, SPOTS, toViewPercent, type Spot } from "./map/spots";
@@ -8,12 +10,15 @@ import { artSrc } from "./theme/motion";
 /** scene14 badges are drawn in a 48 box centred on 24,24; the hex fills about 0.833 of it. */
 const BADGE_FILL = 0.833;
 
-const STATE_WORD: Record<MapNodeState, string> = {
-  done: "пройдено",
-  current: "сейчас здесь",
-  available: "открыто",
-  locked: "закрыто",
-};
+/** «Центр LEVEX» / «מרכז LEVEX»: the Latin word stays left-to-right. */
+export function PlaceWords({ id }: { id: MapNodeId }): ReactNode {
+  const { t } = useI18n();
+  const text = t.places[id];
+  const split = text.split("LEVEX");
+  if (split.length === 1) return text;
+  return <>{split[0]}<bdi dir="ltr">LEVEX</bdi>{split[1]}</>;
+}
+
 
 export function mapStates(level: number, goals: readonly Goal[]): Map<MapNodeId, MapNodeState> {
   const doneSpheres = goals.filter((goal) => goal.status === "done" && goal.sphere).map((goal) => goal.sphere as string);
@@ -29,14 +34,16 @@ export function HomeMap({
   reducedMotion: boolean;
   onOpen: (id: MapNodeId) => void;
 }) {
+  const { t } = useI18n();
   const state = (id: MapNodeId): MapNodeState => states.get(id) ?? "locked";
+  const placeName = (id: MapNodeId) => t.places[id];
   return (
     <div className="map-stage">
       <svg
         className="district"
         viewBox={`${MAP_VIEW.x} ${MAP_VIEW.y} ${MAP_VIEW.w} ${MAP_VIEW.h}`}
         role="group"
-        aria-label={`Карта: ${MAP_NODES.map((node) => node.name).join(", ")}`}
+        aria-label={t.map.group.replace("{names}", MAP_NODES.map((node) => placeName(node.id)).join(", "))}
       >
         <image href={MAP_SVG} x="0" y="0" width={SCENE_SIZE.w} height={SCENE_SIZE.h} pointerEvents="none" aria-hidden="true" />
         {SPOTS.map((spot) => (
@@ -71,6 +78,7 @@ function Dome({ spot, state, reducedMotion }: { spot: Spot; state: MapNodeState;
 }
 
 function SpotBadge({ spot, state, reducedMotion, onTap }: { spot: Spot; state: MapNodeState; reducedMotion: boolean; onTap: () => void }) {
+  const { t } = useI18n();
   const [x, y] = spot.badge;
   const size = (BADGE_ART_RADIUS * 2) / BADGE_FILL;
   return (
@@ -80,7 +88,7 @@ function SpotBadge({ spot, state, reducedMotion, onTap }: { spot: Spot; state: M
       data-state={state}
       role="button"
       tabIndex={0}
-      aria-label={`${spot.label}: ${STATE_WORD[state]}`}
+      aria-label={`${t.places[spot.id]}: ${t.map.states[state]}`}
       onClick={onTap}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -116,7 +124,7 @@ function SpotChip({ spot, state, reducedMotion, onTap }: { spot: Spot; state: Ma
     >
       <span className="lx-chip__in">
         <img src={artSrc(placeIconUrl(spot.id, locked), reducedMotion)} width={22} height={22} alt="" />
-        {spot.label}
+        <PlaceWords id={spot.id} />
       </span>
     </button>
   );
