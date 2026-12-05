@@ -115,7 +115,10 @@ async function failureReason(response: Response): Promise<string> {
   return routing ? "routing" : `status ${response.status}`;
 }
 
-/** Body the API sends. The script uses the same object. */
+/**
+ * Body the API sends. No `user`, metadata, or other player identity.
+ * The script uses the same object. Messages are the caller's; this function adds none.
+ */
 export function assistantRequestBody(messages: ChatMessage[], maxTokens: number) {
   assertSafeRouting();
   return {
@@ -139,6 +142,7 @@ export async function chatCompletion(messages: ChatMessage[], opts: LlmOptions):
       headers: {
         authorization: `Bearer ${opts.apiKey}`,
         "content-type": "application/json",
+        // App name only. Not the player.
         "x-title": "LEVEX",
       },
       body: JSON.stringify(assistantRequestBody(messages, opts.maxTokens)),

@@ -7,6 +7,7 @@ const STATE_WORD = {
   locked: "закрыто",
 } as const;
 
+/** Progress the model may see. No nickname, avatar URL, title, or player id. */
 export function contextBlock(ctx: PlayerContext): string {
   const missions = ctx.openMissions.length
     ? ctx.openMissions.map((m) => `- "${m.title}"${m.sphere ? ` (${m.sphere})` : ""}`).join("\n")
@@ -15,7 +16,6 @@ export function contextBlock(ctx: PlayerContext): string {
     .map((p) => `- ${p.name}: ${STATE_WORD[p.state]}${p.state === "locked" ? `, откроется на уровне ${p.unlockLevel}` : ""}`)
     .join("\n");
   return [
-    `Ник: ${ctx.nickname}`,
     `Уровень: ${ctx.level} (${ctx.xpIntoLevel} из ${ctx.xpPerLevel} XP до следующего)`,
     `Дней с отметками из 7: ${ctx.markedDays}`,
     `Сделано миссий сегодня: ${ctx.doneToday}`,

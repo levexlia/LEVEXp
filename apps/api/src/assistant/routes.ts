@@ -86,6 +86,7 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
     const apiKey = env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) return { reply: OFFLINE_REPLY, source: "offline" } satisfies AssistantReply;
 
+    // Progress only. readPlayerContext omits nickname, avatar URL, title and player id.
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt(readPlayerContext()) },
       ...(req.body.history ?? []).map((turn) => ({ role: turn.role, content: turn.content })),

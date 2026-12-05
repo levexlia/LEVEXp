@@ -44,7 +44,7 @@ describe("gender-neutral Russian texts", () => {
 
   it("the assistant is told to address the player gender-neutrally", () => {
     const prompt = systemPrompt({
-      nickname: "Игрок", level: 1, xpIntoLevel: 0, xpPerLevel: 100, markedDays: 0, openMissions: [], doneToday: 0, places: [],
+      level: 1, xpIntoLevel: 0, xpPerLevel: 100, markedDays: 0, openMissions: [], doneToday: 0, places: [],
     });
     expect(prompt).toMatch(/гендерно-нейтрально/);
     expect(prompt).toMatch(/не угадывай/);
