@@ -21,6 +21,9 @@ button { cursor: pointer; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
+/* A screen that loads on demand (конструктор, журнал, чат, место, «Начать»). Text only, no animation. */
+.screen-fallback { margin: 0.8rem 0; color: var(--lx-text-2); }
+
 .app {
   max-width: 480px;
   margin: 0 auto;
