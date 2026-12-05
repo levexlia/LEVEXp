@@ -432,12 +432,21 @@ button { cursor: pointer; }
   font-size: 0.88rem;
 }
 
-/* Chat sheet: scene 15 levex-chat.css (assistant/levex-chat.css, unchanged) placed in the app. */
+/* Chat sheet art is scene 15 (assistant/levex-chat.css), imported before this
+   file. This rule owns the sheet's horizontal position for both directions:
+   centred on the viewport, `right: auto` so a set width cannot pin the other
+   edge. An RTL element drops `left` when left, right and width are all set,
+   and translateX(-50%) then slides the sheet halfway off screen.
+   levex-chat.css must not set left/right: a copy injected with the lazy chat
+   would otherwise land after this rule. Desktop moves the same centre into
+   the column beside the nav (theme/levex-pro.css, and theme/rtl.css for the
+   mirrored nav). */
 .lx-chat-root { position: fixed; inset: 0; z-index: 5; }
 .lx-chat-dim { position: absolute; inset: 0; }
 .lx-chat {
   position: absolute;
   left: 50%;
+  right: auto;
   bottom: 0;
   width: min(480px, 100%);
   /* Hugs the conversation (no empty band), grows up to the old height, then the log scrolls. */

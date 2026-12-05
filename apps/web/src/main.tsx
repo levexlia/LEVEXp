@@ -5,6 +5,11 @@ import "./theme/levex-x.css";
 import "./theme/levex-scene18.css";
 import "./theme/levex-empty.css";
 import "./theme/levex-hint.css";
+// Scene 15 chat art. AssistantChat is lazy, so a CSS import that lives only in
+// that chunk is injected after this sheet and overrides placement. Importing it
+// here, before styles.css, keeps one copy in the main sheet: art first, then
+// the rules that centre the sheet. The component does not import this file.
+import "./assistant/levex-chat.css";
 import "./styles.css";
 import "./theme/rtl.css";
 // scene19 «Строгий вид» (P3): токены и правила поверх всего остального, поэтому последним.

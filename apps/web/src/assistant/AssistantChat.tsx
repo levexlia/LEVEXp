@@ -20,7 +20,8 @@ import { RU_BLOCK } from "../i18n";
 import { REWARD_ICON_URL } from "../theme/uiArt";
 import { CHAT_ART, avatarFrameSrc, happyFrameSrc, happyRobotSrc, robotSrc, robotStateFor, typingSrc, type RobotState } from "./art";
 import { JOY_CHAT_MS, type Praise } from "./joy";
-import "./levex-chat.css";
+// Sheet art is loaded from main.tsx, before styles.css. Importing it in this
+// lazy chunk would inject it afterwards and override the centred sheet.
 
 export const GREETING = "Привет! Я помощник LEVEX. Помогу выбрать миссию или разбить её на маленькие шаги. О чём поговорим?";
 

@@ -1,6 +1,9 @@
-/* LEVEX scene15 · chat sheet · X «Неон-кибер». Needs levex-x.css variables or the fallbacks below. */
+/* LEVEX scene15 · chat sheet · X «Неон-кибер». Needs levex-x.css variables or the fallbacks below.
+   Imported from main.tsx before styles.css. Do not set left, right, or bottom
+   on `.lx-chat`: styles.css owns that placement, levex-pro.css from 1024px.
+   A left/right here used to load with the lazy chat and slide the sheet off screen. */
 .lx-chat-dim{position:absolute;inset:0;background:rgba(2,4,14,.74)}
-.lx-chat{position:absolute;left:0;right:0;bottom:0;padding:1.5px 0 0;background:linear-gradient(90deg,#b47bff,#22e1ff);
+.lx-chat{position:absolute;padding:1.5px 0 0;background:linear-gradient(90deg,#b47bff,#22e1ff);
   clip-path:polygon(26px 0,calc(100% - 26px) 0,100% 26px,100% 100%,0 100%,0 26px)}
 .lx-chat__in{position:relative;height:100%;display:flex;flex-direction:column;padding:14px 16px 18px;
   background:linear-gradient(#0b1236,#04060f 60%);clip-path:polygon(25px 0,calc(100% - 25px) 0,100% 25px,100% 100%,0 100%,0 25px)}

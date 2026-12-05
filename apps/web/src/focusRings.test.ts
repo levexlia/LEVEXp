@@ -11,8 +11,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
-/** The order the browser gets them: App's imports (chat, joy) first, then main.tsx's list. */
-const FILES = ["assistant/levex-chat.css", "assistant/levex-joy.css", "theme/levex-x.css", "theme/levex-scene18.css", "theme/levex-empty.css", "theme/levex-hint.css", "styles.css", "theme/levex-pro.css"];
+/** The order the browser gets them. App.tsx is imported first and pulls levex-joy.css.
+ *  main.tsx then loads the theme files, the chat art (before styles.css — the chat
+ *  chunk must not inject it later), styles.css, and levex-pro.css. rtl.css adds no focus ring. */
+const FILES = ["assistant/levex-joy.css", "theme/levex-x.css", "theme/levex-scene18.css", "theme/levex-empty.css", "theme/levex-hint.css", "assistant/levex-chat.css", "styles.css", "theme/levex-pro.css"];
 const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const sources = FILES.map((file) => ({ file, css: strip(readFileSync(join(here, file), "utf8")) }));
 
