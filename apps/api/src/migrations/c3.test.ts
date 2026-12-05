@@ -22,11 +22,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { API_DIR, REAL_DEFAULT_DATA_FILE } from "../demo/guard.js";
-import { DENIED, STAGING_DIR, runC3 } from "./c3.js";
+import { DENIED, STAGING_DIR, migrationAllowRoots, runC3 } from "./c3.js";
 import { getPlayer, getRoom, listArtifacts, listGoals, openStore, resetStore } from "../store.js";
 
 const repo = path.resolve(API_DIR, "../..");
@@ -36,6 +36,8 @@ const tsx = require.resolve("tsx/cli");
 
 const UP_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png";
 const UP_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.png";
+/** Fixed temp root. Fixtures must not follow `os.tmpdir()` / `TMPDIR`. */
+const FIXED_TMP = realpathSync("/tmp");
 
 const forbidden = [...new Set([
   path.resolve(path.dirname(REAL_DEFAULT_DATA_FILE)),
@@ -105,7 +107,7 @@ let traceRoot = "";
 let traceFile = "";
 
 beforeAll(() => {
-  traceRoot = mkdtempSync(path.join(tmpdir(), "levex-c3-trace-"));
+  traceRoot = mkdtempSync(path.join(FIXED_TMP, "levex-c3-trace-"));
   traceFile = path.join(traceRoot, "trace.mjs");
   writeFileSync(traceFile, TRACE_SOURCE);
 });
@@ -121,7 +123,7 @@ afterAll(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "levex-c3-"));
+  const dir = mkdtempSync(path.join(FIXED_TMP, "levex-c3-"));
   temps.push(dir);
   return dir;
 }
@@ -533,6 +535,63 @@ describe("migrate:c3", () => {
     const before = treeHash(dir);
     expect(() => runC3(dir, true, { allowRoots: [STAGING_DIR], denyInodes: [] })).toThrow(/каталог не в tmp\/staging/);
     expect(treeHash(dir)).toBe(before);
+  });
+
+  it.each([
+    { name: "TMPDIR", env: (root: string): Record<string, string | undefined> => ({ TMPDIR: root, TMP: undefined, TEMP: undefined }) },
+    { name: "TMP", env: (root: string): Record<string, string | undefined> => ({ TMPDIR: undefined, TMP: root, TEMP: undefined }) },
+    { name: "TEMP", env: (root: string): Record<string, string | undefined> => ({ TMPDIR: undefined, TMP: undefined, TEMP: root }) },
+    { name: "relative TMPDIR", env: (): Record<string, string | undefined> => ({ TMPDIR: ".", TMP: undefined, TEMP: undefined }) },
+  ])("dry-run refuses a directory outside /tmp when the temp env is $name", ({ env }) => {
+    const saved = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
+    const parent = mkdtempSync(path.join(homedir(), "levex-c3-outside-"));
+    temps.push(parent);
+    const dir = path.join(parent, "player");
+    mkdirSync(path.join(dir, "uploads"), { recursive: true });
+    writeFileSync(path.join(dir, "levexp.json"), `${JSON.stringify(buildStore(), null, 2)}\n`);
+    writeFileSync(path.join(dir, "uploads", UP_A), "photo-a");
+    const before = treeHash(dir);
+    const next = env(parent);
+    try {
+      for (const key of ["TMPDIR", "TMP", "TEMP"] as const) {
+        if (next[key] === undefined) delete process.env[key];
+        else process.env[key] = next[key];
+      }
+      const res = run(["--dir", dir], next, parent);
+      expect(res.status).not.toBe(0);
+      expect(res.stderr).toContain("каталог не в tmp/staging");
+      expect(treeHash(dir)).toBe(before);
+      expect(migrationAllowRoots().includes("/")).toBe(false);
+      expect(migrationAllowRoots().some((root) => root === parent || root.startsWith(`${parent}/`))).toBe(false);
+    } finally {
+      for (const key of ["TMPDIR", "TMP", "TEMP"] as const) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
+  });
+
+  it("TMPDIR=/ does not make the filesystem root an allow root", () => {
+    const saved = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
+    const parent = mkdtempSync(path.join(homedir(), "levex-c3-outside-"));
+    temps.push(parent);
+    const dir = path.join(parent, "player");
+    mkdirSync(path.join(dir, "uploads"), { recursive: true });
+    writeFileSync(path.join(dir, "levexp.json"), `${JSON.stringify(buildStore(), null, 2)}\n`);
+    const before = treeHash(dir);
+    try {
+      delete process.env.TMP;
+      delete process.env.TEMP;
+      process.env.TMPDIR = "/";
+      expect(migrationAllowRoots().includes("/")).toBe(false);
+      expect(() => runC3(dir, false)).toThrow(/каталог не в tmp\/staging/);
+      expect(treeHash(dir)).toBe(before);
+    } finally {
+      for (const key of ["TMPDIR", "TMP", "TEMP"] as const) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
   });
 
   it("refuses JSON without version 1 or player.id and does not accept package.json", () => {

@@ -4,9 +4,10 @@
  * Not part of API startup. This module must not import store.ts (that module opens the
  * player file on load), must not read DATA_FILE, and never writes a `.bak`.
  *
- * A run is allowed only when the canonical `--dir` is strictly inside `os.tmpdir()` or
- * {@link STAGING_DIR}. A second check refuses Lia's live data, any `apps/api/data`, and
- * `LEVEX_REAL_DATA_FILE`. Migrating anywhere else needs a separate decision.
+ * A run is allowed only when the canonical `--dir` is strictly inside `/tmp`, `/var/tmp`
+ * (when that directory exists), or {@link STAGING_DIR}. Those temp roots are fixed paths,
+ * not `TMPDIR` / `TMP` / `TEMP`. A second check refuses Lia's live data, any `apps/api/data`,
+ * and `LEVEX_REAL_DATA_FILE`. Migrating anywhere else needs a separate decision.
  */
 import {
   chmodSync,
@@ -22,7 +23,6 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { API_DIR, realDataFiles } from "../demo/guard.js";
 import { photosEnabled } from "../photos.js";
@@ -30,10 +30,13 @@ import { photosEnabled } from "../photos.js";
 const MAX_LINKS = 40;
 
 /**
- * The only staging root besides the system temp directory.
+ * The only staging root besides the fixed temp directories `/tmp` and `/var/tmp`.
  * Not read from the environment. There is no override flag.
  */
 export const STAGING_DIR = "/srv/levex-staging";
+
+/** Fixed temp allow roots. Never `os.tmpdir()` and never `TMPDIR` / `TMP` / `TEMP`. */
+const FIXED_TMP_ROOTS = ["/tmp", "/var/tmp"] as const;
 
 /**
  * Denied paths, in one place.
@@ -62,6 +65,7 @@ export class C3Refusal extends Error {
 
 const LIYA = "Отказ: путь совпадает с данными Лии. Ничего не изменено.";
 const OUTSIDE = "Отказ: каталог не в tmp/staging. Ничего не изменено.";
+const ROOT_ALLOW = "Отказ: список разрешённых каталогов содержит /. Ничего не изменено.";
 const FOREIGN = "Отказ: в uploads есть чужой файл. Ничего не изменено.";
 const MOVED = "Отказ: каталог uploads изменился. Файл снаружи не удалён.";
 
@@ -83,7 +87,7 @@ export interface C3Report {
 
 export interface C3Options {
   env?: NodeJS.ProcessEnv;
-  /** Canonical allow roots. Default: realpath of `os.tmpdir()` and {@link STAGING_DIR}. */
+  /** Canonical allow roots. Default: realpath of `/tmp`, `/var/tmp` when it exists, and {@link STAGING_DIR}. */
   allowRoots?: readonly string[];
   /**
    * Directories whose inode is compared with `--dir`. Default: {@link DENIED.liaDir} and this
@@ -142,16 +146,38 @@ export function isDeniedPath(filePath: string): boolean {
   return false;
 }
 
-function existingReal(filePath: string): string {
+function isFilesystemRoot(dir: string): boolean {
+  const resolved = path.resolve(dir);
+  return resolved === path.parse(resolved).root;
+}
+
+/** Real directory, or undefined when the path is missing. Does not invent a root. */
+function realDirectory(filePath: string): string | undefined {
   try {
-    return realpathSync(filePath);
-  } catch {
-    return path.resolve(filePath);
+    const real = realpathSync(filePath);
+    if (!statSync(real).isDirectory()) return undefined;
+    return real;
+  } catch (err) {
+    if (isEnoent(err)) return undefined;
+    throw err;
   }
 }
 
-function defaultAllowRoots(): string[] {
-  return [existingReal(tmpdir()), existingReal(STAGING_DIR)];
+/**
+ * Allow roots for a real run. `/tmp` and `/var/tmp` are fixed paths (skipped when absent).
+ * `os.tmpdir()` is not used: `TMPDIR`, `TMP` and `TEMP` must not widen this list.
+ * A root of `/` is refused rather than treated as an allow-all.
+ */
+export function migrationAllowRoots(): string[] {
+  const roots: string[] = [];
+  for (const candidate of [...FIXED_TMP_ROOTS, STAGING_DIR]) {
+    const real = realDirectory(candidate);
+    if (!real) continue;
+    if (isFilesystemRoot(real)) throw new C3Refusal(ROOT_ALLOW);
+    roots.push(real);
+  }
+  if (roots.some((root) => isFilesystemRoot(root))) throw new C3Refusal(ROOT_ALLOW);
+  return roots;
 }
 
 function defaultDenyInodes(): string[] {
@@ -212,7 +238,15 @@ function canonicalize(input: string): string {
 }
 
 function assertAllowed(canonical: string, allowRoots: readonly string[]): void {
-  const ok = allowRoots.some((root) => isStrictlyInside(canonical, existingReal(root)));
+  const roots: string[] = [];
+  for (const root of allowRoots) {
+    if (isFilesystemRoot(root)) throw new C3Refusal(ROOT_ALLOW);
+    const real = realDirectory(root);
+    if (!real) continue;
+    if (isFilesystemRoot(real)) throw new C3Refusal(ROOT_ALLOW);
+    roots.push(real);
+  }
+  const ok = roots.some((root) => isStrictlyInside(canonical, root));
   if (!ok) throw new C3Refusal(OUTSIDE);
 }
 
@@ -522,7 +556,7 @@ export function runC3(dirArg: string, apply: boolean, options: C3Options = {}): 
     throw new C3Refusal("Отказ: LEVEX_PHOTOS включён. Миграция не выполняется.");
   }
   const canonical = canonicalize(dirArg);
-  assertAllowed(canonical, options.allowRoots ?? defaultAllowRoots());
+  assertAllowed(canonical, options.allowRoots ?? migrationAllowRoots());
   assertNotDenied(canonical, env, options.denyInodes ?? defaultDenyInodes());
 
   const player = findPlayerFile(canonical);
