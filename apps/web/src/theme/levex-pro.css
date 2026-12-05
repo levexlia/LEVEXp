@@ -436,7 +436,7 @@ h1, h2, h3 { letter-spacing: 0; }
   .lx-sheet { clip-path: polygon(var(--lx-chamfer-sheet) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet)), calc(100% - var(--lx-chamfer-sheet)) 100%, 0 100%, 0 var(--lx-chamfer-sheet)); padding: 1px; }
   .lx-sheet > .lx-sheet__in { clip-path: polygon(calc(var(--lx-chamfer-sheet) - 1px) 0, 100% 0, 100% calc(100% - var(--lx-chamfer-sheet) + 1px), calc(100% - var(--lx-chamfer-sheet) + 1px) 100%, 0 100%, 0 calc(var(--lx-chamfer-sheet) - 1px)); }
   /* Чат — диалог по центру (не шторка снизу), с отступом под полем ввода */
-  .lx-chat { left: calc(50% + var(--lx-nav-w) / 2); top: 50%; bottom: auto; width: min(560px, calc(100vw - var(--lx-nav-w) - 48px));
+  .lx-chat { left: calc(50% + var(--lx-nav-w) / 2); right: auto; top: 50%; bottom: auto; width: min(560px, calc(100vw - var(--lx-nav-w) - 48px));
     padding: 1.5px; transform: translate(-50%, -50%); animation: lx-chat-in .2s ease-out;
     clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); }
   .lx-chat > .lx-chat__in { padding: 18px 22px 24px;

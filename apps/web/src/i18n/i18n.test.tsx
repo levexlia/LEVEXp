@@ -232,11 +232,13 @@ describe("Hebrew type and RTL css", () => {
     expect(pro).toMatch(/--lx-fs-caption: 12px;/);
   });
 
-  it("clears the chat's physical right edge in RTL below the desktop breakpoint", () => {
+  it("keeps the desktop chat in the column beside the nav, with no phone-only patch", () => {
     const desktop = rtl.indexOf("@media (min-width: 1024px)");
-    const rule = rtl.slice(0, desktop);
-    expect(rule).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*right:\s*auto/);
-    expect(rule).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*left:\s*50%/);
+    const phone = rtl.slice(0, desktop);
+    expect(phone).not.toMatch(/\.lx-chat/);
+    const desk = rtl.slice(desktop);
+    expect(desk).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*left:\s*calc\(50% - var\(--lx-nav-w\) \/ 2\)/);
+    expect(desk).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*right:\s*auto/);
   });
 });
 

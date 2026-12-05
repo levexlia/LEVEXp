@@ -117,14 +117,6 @@ i.lx-flip-rtl { font-style: normal; }
 /* A player's own words follow the first strong letter, not the page direction. */
 .lx-plain { unicode-bidi: plaintext; }
 
-/* Phone chat: levex-chat.css sets left:0 and right:0. With a width set, RTL
-   drops `left`, so right:0 plus translateX(-50%) slides the sheet off screen.
-   Keep the centred left and clear right at every width, not only from 1024px. */
-[dir="rtl"] .lx-chat {
-  left: 50%;
-  right: auto;
-}
-
 /* The limit line is already above the tab bar on a phone. In Hebrew it aligns
    to the start (the right edge). */
 [dir="rtl"] .toast { text-align: start; }
@@ -137,6 +129,9 @@ i.lx-flip-rtl { font-style: normal; }
   [dir="rtl"] .dock { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--lx-line); }
   [dir="rtl"] .dock-btn.on::before { left: auto; right: 0; }
   [dir="rtl"] .sheet-back { padding-left: 0; padding-right: var(--lx-nav-w); }
+  /* The sheet's own dir is ltr (Russian copy), so inset-inline on .lx-chat
+     would not follow the page. Shift the physical centre into the column
+     beside the nav. Phone centering stays the left:50% / right:auto rule. */
   [dir="rtl"] .lx-chat { left: calc(50% - var(--lx-nav-w) / 2); right: auto; }
   [dir="rtl"] .toast-live { left: calc(50% - var(--lx-nav-w) / 2); }
 }
