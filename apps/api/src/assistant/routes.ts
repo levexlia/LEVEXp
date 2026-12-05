@@ -9,9 +9,9 @@ import {
 import type { FastifyInstance } from "fastify";
 import { readPlayerContext } from "./context.js";
 import {
-  DEFAULT_ASSISTANT_MODEL,
   DEFAULT_MAX_TOKENS,
   DEFAULT_TIMEOUT_MS,
+  LlmFailed,
   LlmTimeout,
   chatCompletion,
   type ChatMessage,
@@ -92,18 +92,25 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
       { role: "user", content: req.body.message.trim() },
     ];
     try {
-      const text = await chatCompletion(messages, {
+      // Model and provider come from modelConfig.ts. ASSISTANT_MODEL is not read:
+      // an environment value must not be able to point this request at Google.
+      const served = await chatCompletion(messages, {
         apiKey,
-        model: env.ASSISTANT_MODEL?.trim() || DEFAULT_ASSISTANT_MODEL,
         maxTokens: positiveInt(env.ASSISTANT_MAX_TOKENS, DEFAULT_MAX_TOKENS),
         timeoutMs: positiveInt(env.ASSISTANT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
         fetchImpl: opts.fetchImpl,
       });
-      return { reply: text, source: "ok" } satisfies AssistantReply;
+      // Model id and provider slug only. Not the prompt, the reply, or the key.
+      req.log.info({ model: served.model, provider: served.provider }, "assistant reply served");
+      return { reply: served.text, source: "ok" } satisfies AssistantReply;
     } catch (err) {
       const timeout = err instanceof LlmTimeout;
-      // Only the error class/reason. The key and the upstream body are never logged.
-      req.log.warn({ assistant: timeout ? "timeout" : (err as Error).message }, "assistant reply failed");
+      const served = err instanceof LlmFailed ? err.served : undefined;
+      // Reason, model, and provider only. Never the reply, the prompt, or the key.
+      req.log.warn({
+        assistant: timeout ? "timeout" : err instanceof Error ? err.message : "error",
+        ...(served ? { model: served.model, provider: served.provider } : {}),
+      }, "assistant reply failed");
       return reply.code(timeout ? 504 : 502).send({ error: timeout ? TIMEOUT_ERROR : UPSTREAM_ERROR });
     }
   });

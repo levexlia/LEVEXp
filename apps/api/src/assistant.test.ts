@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_MESSAGE_MAX_LENGTH } from "@levex/domain";
 import { buildApp } from "./app.js";
-import { DEFAULT_ASSISTANT_MODEL, OPENROUTER_URL } from "./assistant/llm.js";
+import { OPENROUTER_URL } from "./assistant/llm.js";
 import { OFFLINE_REPLY, TIMEOUT_ERROR, UPSTREAM_ERROR, type AssistantOptions } from "./assistant/routes.js";
 import { completeGoal, createGoal, getPlayer, listGoals, openStore, resetStore, setClockForTests, setStoreWriterForTests } from "./store.js";
 
@@ -12,7 +12,11 @@ const KEY = "sk-or-v1-test-secret-key-0000";
 
 function okFetch(content = "Привет! Давай выберем одну маленькую миссию.") {
   return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
-    new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), {
+    new Response(JSON.stringify({
+      model: "openai/gpt-6-luna",
+      provider: "Azure",
+      choices: [{ message: { role: "assistant", content } }],
+    }), {
       status: 200,
       headers: { "content-type": "application/json" },
     }),
@@ -27,7 +31,11 @@ function sentBody(fetchMock: ReturnType<typeof okFetch>) {
   const init = fetchMock.mock.calls[0]![1]!;
   return JSON.parse(String(init.body)) as {
     model: string;
+    models: string[];
     max_tokens: number;
+    temperature?: number;
+    reasoning?: { effort?: string };
+    provider?: { only?: string[]; zdr?: boolean; data_collection?: string; allow_fallbacks?: boolean };
     messages: Array<{ role: string; content: string }>;
   };
 }
@@ -60,7 +68,7 @@ describe("POST /assistant/chat", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns the model's answer and sends model, max_tokens and the key only upstream", async () => {
+  it("returns the model's answer and sends the fixed routing, max_tokens and the key only upstream", async () => {
     const fetchMock = okFetch();
     const res = await app({
       env: { OPENROUTER_API_KEY: KEY, ASSISTANT_MODEL: "test/cheap-model", ASSISTANT_MAX_TOKENS: "123" },
@@ -75,20 +83,39 @@ describe("POST /assistant/chat", () => {
     expect(new Headers(init!.headers).get("authorization")).toBe(`Bearer ${KEY}`);
     expect(init!.signal).toBeInstanceOf(AbortSignal);
     const body = sentBody(fetchMock);
-    expect(body.model).toBe("test/cheap-model");
+    expect(body.model).toBe("openai/gpt-6-luna");
+    expect(body.models).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
     expect(body.max_tokens).toBe(123);
     expect(body.messages.at(-1)).toEqual({ role: "user", content: "С чего начать?" });
     expect(res.body).not.toContain(KEY);
     expect(JSON.stringify(res.headers)).not.toContain(KEY);
+    expect(JSON.stringify(body)).not.toContain("test/cheap-model");
   });
 
-  it("uses the cheap default model and max_tokens when env does not set them", async () => {
-    const fetchMock = okFetch();
-    await app({ env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock })
-      .inject({ method: "POST", url: "/assistant/chat", payload: { message: "Привет" } });
-    const body = sentBody(fetchMock);
-    expect(body.model).toBe(DEFAULT_ASSISTANT_MODEL);
-    expect(body.max_tokens).toBe(400);
+  it("sends the fixed ZDR models and ignores ASSISTANT_MODEL, including a Google id", async () => {
+    for (const model of [undefined, "google/gemini-2.5-flash-lite", "google-vertex", "test/cheap-model"]) {
+      const fetchMock = okFetch();
+      const env: NodeJS.ProcessEnv = { OPENROUTER_API_KEY: KEY };
+      if (model) env.ASSISTANT_MODEL = model;
+      await app({ env, fetchImpl: fetchMock })
+        .inject({ method: "POST", url: "/assistant/chat", payload: { message: "Привет" } });
+      const body = sentBody(fetchMock);
+      expect(body.model).toBe("openai/gpt-6-luna");
+      expect(body.models).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
+      expect(body.reasoning).toEqual({ effort: "none" });
+      expect(body.provider).toEqual({
+        only: ["azure", "amazon-bedrock"],
+        zdr: true,
+        data_collection: "deny",
+        allow_fallbacks: true,
+      });
+      expect(body.max_tokens).toBe(400);
+      expect(body.temperature).toBeUndefined();
+      const serialized = JSON.stringify(body).toLowerCase();
+      expect(serialized).not.toContain("google");
+      expect(serialized).not.toContain("gemini");
+      expect(serialized).not.toContain("temperature");
+    }
   });
 
   it("puts the server's player context and the safety rules in the system prompt", async () => {
@@ -232,6 +259,106 @@ describe("POST /assistant/chat", () => {
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain(KEY);
     warn.mockRestore();
+  });
+
+  it("returns the friendly upstream error when the model content is empty or missing", async () => {
+    const trusted = { model: "openai/gpt-6-luna", provider: "Azure" };
+    for (const payload of [
+      { ...trusted },
+      { ...trusted, choices: [{ message: {} }] },
+      { ...trusted, choices: [{ message: { content: "" } }] },
+      { ...trusted, choices: [{ message: { content: "   " } }] },
+      { ...trusted, choices: [{ message: { content: [{ type: "text", text: "" }] } }] },
+    ]) {
+      const fetchMock = vi.fn(async () => new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }));
+      const res = await app({ env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock as unknown as typeof fetch })
+        .inject({ method: "POST", url: "/assistant/chat", payload: { message: "Привет" } });
+      expect(res.statusCode).toBe(502);
+      expect(res.json()).toEqual({ error: UPSTREAM_ERROR });
+    }
+  });
+
+  it("returns the friendly upstream error when OpenRouter has no allowed provider", async () => {
+    const userText = "Уникальный текст игрока для маршрута 9f3c1a";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      error: { message: `No allowed providers are available. key=${KEY} user said ${userText}`, code: 404 },
+    }), { status: 404, headers: { "content-type": "application/json" } }));
+    const lines: string[] = [];
+    const logged = buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock as unknown as typeof fetch },
+    });
+    const warn = vi.spyOn(logged.log, "warn").mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)); }) as never);
+    const res = await logged.inject({ method: "POST", url: "/assistant/chat", payload: { message: userText } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toEqual({ error: UPSTREAM_ERROR });
+    const dumped = `${res.body}\n${lines.join("\n")}`;
+    expect(dumped).not.toContain(KEY);
+    expect(dumped).not.toContain(userText);
+    expect(dumped).not.toContain("No allowed providers");
+    expect(lines.join("\n")).toContain("routing");
+    warn.mockRestore();
+  });
+
+  it("returns 502 and logs only model and provider when the served provider is not allowed", async () => {
+    const userText = "UNIQUE_USER_TEXT_DO_NOT_LOG_77";
+    const reply = "SECRET_REPLY_DO_NOT_USE_77";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      model: "openai/gpt-6-luna",
+      provider: "google-vertex",
+      choices: [{ message: { content: reply } }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const lines: string[] = [];
+    const logged = buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock as unknown as typeof fetch },
+    });
+    const warn = vi.spyOn(logged.log, "warn").mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)); }) as never);
+    const res = await logged.inject({ method: "POST", url: "/assistant/chat", payload: { message: userText } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toEqual({ error: UPSTREAM_ERROR });
+    const served = lines.find((line) => line.includes("assistant reply failed"));
+    expect(served).toBeDefined();
+    expect(served).toContain("google-vertex");
+    expect(served).toContain("openai/gpt-6-luna");
+    expect(served).not.toContain(reply);
+    expect(served).not.toContain(userText);
+    expect(served).not.toContain(KEY);
+    expect(res.body).not.toContain(reply);
+    warn.mockRestore();
+  });
+
+  it("logs the served model and provider and not the message or the key", async () => {
+    const userText = "Уникальный текст игрока 9f3c1a";
+    const reply = "Уникальный ответ модели 9f3c1a";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      model: "openai/gpt-6-luna",
+      provider: "Azure",
+      choices: [{ message: { role: "assistant", content: reply } }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const lines: string[] = [];
+    const logged = buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock as unknown as typeof fetch },
+    });
+    const info = vi.spyOn(logged.log, "info").mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)); }) as never);
+    const res = await logged.inject({ method: "POST", url: "/assistant/chat", payload: { message: userText } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ reply, source: "ok" });
+    // Fastify also logs the request object at info. The assistant line is the one we write.
+    const served = lines.find((line) => line.includes("assistant reply served"));
+    expect(served).toBeDefined();
+    const args = JSON.parse(served!) as [Record<string, unknown>, string];
+    expect(args[0]).toEqual({ model: "openai/gpt-6-luna", provider: "Azure" });
+    expect(args[1]).toBe("assistant reply served");
+    expect(served).not.toContain(userText);
+    expect(served).not.toContain(reply);
+    expect(served).not.toContain(KEY);
+    expect(lines.join("\n")).not.toContain(KEY);
+    info.mockRestore();
   });
 
   it("does not change progress, goals or the saved file, even when asked to award XP", async () => {
