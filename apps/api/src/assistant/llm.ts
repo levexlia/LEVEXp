@@ -3,6 +3,8 @@ import {
   ASSISTANT_PRIMARY_MODEL,
   ASSISTANT_PROVIDER,
   ASSISTANT_REASONING,
+  isAllowedResponseModel,
+  isAllowedResponseProvider,
   isGoogleModelId,
   isGoogleProviderSlug,
 } from "./modelConfig.js";
@@ -32,9 +34,14 @@ export class LlmTimeout extends Error {
   }
 }
 
+export interface ServedRoute {
+  model: string;
+  provider: string;
+}
+
 export class LlmFailed extends Error {
   /** Only a status code or a short reason. Never the key, never the upstream body. */
-  constructor(readonly reason: string) {
+  constructor(readonly reason: string, readonly served?: ServedRoute) {
     super(`llm failed: ${reason}`);
     this.name = "LlmFailed";
   }
@@ -72,9 +79,26 @@ function assertSafeRouting(): void {
   }
 }
 
+function partText(part: unknown): string {
+  if (typeof part === "string") return part;
+  if (part && typeof part === "object" && "text" in part && typeof part.text === "string") return part.text;
+  return "";
+}
+
 function messageText(content: unknown): string {
-  if (typeof content !== "string") return "";
-  return content.trim();
+  if (typeof content === "string") return content.trim();
+  if (!Array.isArray(content)) return "";
+  return content.map(partText).join("").trim();
+}
+
+/**
+ * Probe success is only the expected routing refusal: HTTP 404, or another
+ * 4xx whose message says no provider or endpoint matched. Any 5xx is a failure.
+ */
+export function isExpectedRoutingRefusal(status: number, errorMessage: string): boolean {
+  if (status >= 500 || status < 400) return false;
+  if (status === 404) return true;
+  return /no allowed providers|no endpoints/i.test(errorMessage);
 }
 
 /** Classify a non-OK response without keeping the upstream body. */
@@ -116,15 +140,20 @@ export async function chatCompletion(messages: ChatMessage[], opts: LlmOptions):
     });
     if (!response.ok) throw new LlmFailed(await failureReason(response));
     const data = (await response.json()) as CompletionPayload;
+    const model = publicRoutingLabel(data.model, opts.apiKey);
+    const provider = publicRoutingLabel(data.provider, opts.apiKey);
+    const rawModel = typeof data.model === "string" ? data.model : "";
+    const rawProvider = typeof data.provider === "string" ? data.provider : "";
+    if (!isAllowedResponseProvider(rawProvider) || !isAllowedResponseModel(rawModel)) {
+      throw new LlmFailed(
+        isAllowedResponseProvider(rawProvider) ? "disallowed model" : "disallowed provider",
+        { model, provider },
+      );
+    }
     const text = messageText(data.choices?.[0]?.message?.content);
-    if (!text) throw new LlmFailed("empty reply");
+    if (!text) throw new LlmFailed("empty reply", { model, provider });
     const visible = text.length > MAX_REPLY_CHARS ? `${text.slice(0, MAX_REPLY_CHARS - 1)}…` : text;
-    const headerProvider = response.headers.get("x-openrouter-provider");
-    return {
-      text: visible,
-      model: publicRoutingLabel(data.model, opts.apiKey),
-      provider: publicRoutingLabel(data.provider ?? headerProvider, opts.apiKey),
-    };
+    return { text: visible, model, provider };
   } catch (err) {
     if (controller.signal.aborted) throw new LlmTimeout();
     if (err instanceof LlmFailed) throw err;

@@ -3,17 +3,20 @@
  *
  * Reads OPENROUTER_API_KEY from the environment. Sends five short requests
  * through chatCompletion (the same body the API sends) and one probe that
- * asks OpenRouter for google-vertex only. Prints model and provider, or a
- * status and at most 50 characters of an error. Never prints the key.
+ * asks OpenRouter for google-vertex only. Prints PASS or FAIL per check,
+ * then SUMMARY PASS or SUMMARY FAIL. Model and provider only: never the key,
+ * and at most 50 characters of an error.
  *
  *   OPENROUTER_API_KEY=… npx tsx apps/api/scripts/check-assistant-routing.ts
  *
- * Exit 0: five replies, and the google-vertex probe was rejected.
- * Exit 1: a live request failed, or the probe was served.
+ * Exit 0: five replies whose model and provider are both allowed, and the
+ * google-vertex probe was the expected routing refusal (HTTP 404, or another
+ * 4xx that says no provider or endpoint matched). A 5xx is not a pass.
+ * Exit 1: any check failed.
  * Exit 2: no key was set, so nothing was sent.
  */
-import { chatCompletion, OPENROUTER_URL } from "../src/assistant/llm.js";
-import { ASSISTANT_PRIMARY_MODEL } from "../src/assistant/modelConfig.js";
+import { LlmFailed, chatCompletion, isExpectedRoutingRefusal, OPENROUTER_URL } from "../src/assistant/llm.js";
+import { ASSISTANT_PRIMARY_MODEL, isAllowedResponseModel, isAllowedResponseProvider } from "../src/assistant/modelConfig.js";
 
 const PROMPTS = [
   "Say hi in Hebrew in 5 words",
@@ -24,6 +27,7 @@ const PROMPTS = [
 ];
 
 const key = process.env.OPENROUTER_API_KEY?.trim() ?? "";
+const results: boolean[] = [];
 
 function clip(text: string): string {
   const hidden = key ? text.split(key).join("[redacted]") : text;
@@ -33,13 +37,19 @@ function clip(text: string): string {
 function emit(record: Record<string, unknown>): void {
   const line = JSON.stringify(record);
   if (key && line.includes(key)) {
-    console.log(JSON.stringify({ error: "suppressed output that contained the key" }));
+    console.log(JSON.stringify({ result: "FAIL", error: "suppressed output that contained the key" }));
+    results.push(false);
     return;
   }
   console.log(line);
 }
 
-async function probeGoogleVertex(): Promise<boolean> {
+function record(pass: boolean, detail: Record<string, unknown>): void {
+  results.push(pass);
+  emit({ result: pass ? "PASS" : "FAIL", ...detail });
+}
+
+async function probeGoogleVertex(): Promise<void> {
   const response = await fetch(OPENROUTER_URL, {
     method: "POST",
     headers: {
@@ -71,15 +81,13 @@ async function probeGoogleVertex(): Promise<boolean> {
   } catch {
     error = "unreadable body";
   }
-  const rejected = !response.ok && !/google/i.test(provider);
-  emit({
+  const pass = isExpectedRoutingRefusal(response.status, error);
+  record(pass, {
     probe: "google-vertex",
     status: response.status,
-    rejected,
     provider: provider || undefined,
     error: error || undefined,
   });
-  return rejected;
 }
 
 async function main(): Promise<number> {
@@ -87,7 +95,6 @@ async function main(): Promise<number> {
     console.error("OPENROUTER_API_KEY is not set. Staging check was not sent.");
     return 2;
   }
-  let failed = false;
   for (let i = 0; i < PROMPTS.length; i++) {
     const prompt = PROMPTS[i]!;
     try {
@@ -96,18 +103,24 @@ async function main(): Promise<number> {
         maxTokens: 32,
         timeoutMs: 30_000,
       });
-      emit({ n: i + 1, model: served.model, provider: served.provider });
-      const allowed = served.provider === "Azure" || served.provider === "Amazon Bedrock"
-        || served.provider === "azure" || served.provider === "amazon-bedrock";
-      if (!allowed) failed = true;
+      const pass = isAllowedResponseModel(served.model) && isAllowedResponseProvider(served.provider);
+      record(pass, { n: i + 1, model: served.model, provider: served.provider });
     } catch (err) {
-      failed = true;
+      const served = err instanceof LlmFailed ? err.served : undefined;
       const reason = err instanceof Error ? err.message : "error";
-      emit({ n: i + 1, error: clip(reason) });
+      record(false, {
+        n: i + 1,
+        error: clip(reason),
+        model: served?.model,
+        provider: served?.provider,
+      });
     }
   }
-  const rejected = await probeGoogleVertex();
-  if (!rejected) failed = true;
+  await probeGoogleVertex();
+  const failed = results.some((pass) => !pass);
+  const passed = results.filter(Boolean).length;
+  emit({ summary: failed ? "FAIL" : "PASS", passed, failed: results.length - passed });
+  console.log(failed ? "SUMMARY FAIL" : "SUMMARY PASS");
   return failed ? 1 : 0;
 }
 
@@ -115,6 +128,7 @@ main()
   .then((code) => process.exit(code))
   .catch((err: unknown) => {
     const reason = err instanceof Error ? err.message : "failed";
-    emit({ error: clip(reason) });
+    emit({ result: "FAIL", error: clip(reason) });
+    console.log("SUMMARY FAIL");
     process.exit(1);
   });

@@ -41,3 +41,36 @@ export function isGoogleModelId(id: string): boolean {
 export function isGoogleProviderSlug(id: string): boolean {
   return id.trim().toLowerCase().includes("google");
 }
+
+/**
+ * Chat-completion `provider` values OpenRouter returns (catalogue `provider_name`,
+ * 2026-12-05): "Azure" and "Amazon Bedrock". Request slugs are "azure" and
+ * "amazon-bedrock". Spaces and underscores compare equal to hyphens.
+ * A regional tag such as "amazon-bedrock/global" is the same provider.
+ */
+const RESPONSE_PROVIDERS = ["azure", "amazon-bedrock"] as const;
+
+export function normalizeResponseProvider(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s_]+/g, "-").replace(/-+/g, "-");
+}
+
+export function isAllowedResponseProvider(value: string): boolean {
+  const name = normalizeResponseProvider(value);
+  return RESPONSE_PROVIDERS.some((allowed) => name === allowed || name.startsWith(`${allowed}/`));
+}
+
+/**
+ * Exact configured id, or a version OpenRouter appends after it.
+ * Catalogue endpoint names on 2026-12-05: `openai/gpt-6-luna-20260922`,
+ * `anthropic/claude-haiku-5.5-20261007`. A `:nitro` or `@provider` suffix is the same id.
+ * `openai/gpt-6-lunax` does not qualify: the next character is not a version mark.
+ */
+export function isAllowedResponseModel(value: string): boolean {
+  const id = value.trim().toLowerCase();
+  return ASSISTANT_MODELS.some((allowed) => {
+    if (id === allowed) return true;
+    if (!id.startsWith(allowed)) return false;
+    const next = id.charAt(allowed.length);
+    return next === "-" || next === ":" || next === "@";
+  });
+}

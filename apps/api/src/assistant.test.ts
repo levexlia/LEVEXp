@@ -12,7 +12,11 @@ const KEY = "sk-or-v1-test-secret-key-0000";
 
 function okFetch(content = "Привет! Давай выберем одну маленькую миссию.") {
   return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
-    new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), {
+    new Response(JSON.stringify({
+      model: "openai/gpt-6-luna",
+      provider: "Azure",
+      choices: [{ message: { role: "assistant", content } }],
+    }), {
       status: 200,
       headers: { "content-type": "application/json" },
     }),
@@ -258,12 +262,13 @@ describe("POST /assistant/chat", () => {
   });
 
   it("returns the friendly upstream error when the model content is empty or missing", async () => {
+    const trusted = { model: "openai/gpt-6-luna", provider: "Azure" };
     for (const payload of [
-      {},
-      { choices: [{ message: {} }] },
-      { choices: [{ message: { content: "" } }] },
-      { choices: [{ message: { content: "   " } }] },
-      { choices: [{ message: { content: [{ type: "text", text: "" }] } }] },
+      { ...trusted },
+      { ...trusted, choices: [{ message: {} }] },
+      { ...trusted, choices: [{ message: { content: "" } }] },
+      { ...trusted, choices: [{ message: { content: "   " } }] },
+      { ...trusted, choices: [{ message: { content: [{ type: "text", text: "" }] } }] },
     ]) {
       const fetchMock = vi.fn(async () => new Response(JSON.stringify(payload), {
         status: 200,
@@ -295,6 +300,34 @@ describe("POST /assistant/chat", () => {
     expect(dumped).not.toContain(userText);
     expect(dumped).not.toContain("No allowed providers");
     expect(lines.join("\n")).toContain("routing");
+    warn.mockRestore();
+  });
+
+  it("returns 502 and logs only model and provider when the served provider is not allowed", async () => {
+    const userText = "UNIQUE_USER_TEXT_DO_NOT_LOG_77";
+    const reply = "SECRET_REPLY_DO_NOT_USE_77";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      model: "openai/gpt-6-luna",
+      provider: "google-vertex",
+      choices: [{ message: { content: reply } }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const lines: string[] = [];
+    const logged = buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock as unknown as typeof fetch },
+    });
+    const warn = vi.spyOn(logged.log, "warn").mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)); }) as never);
+    const res = await logged.inject({ method: "POST", url: "/assistant/chat", payload: { message: userText } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toEqual({ error: UPSTREAM_ERROR });
+    const served = lines.find((line) => line.includes("assistant reply failed"));
+    expect(served).toBeDefined();
+    expect(served).toContain("google-vertex");
+    expect(served).toContain("openai/gpt-6-luna");
+    expect(served).not.toContain(reply);
+    expect(served).not.toContain(userText);
+    expect(served).not.toContain(KEY);
+    expect(res.body).not.toContain(reply);
     warn.mockRestore();
   });
 
