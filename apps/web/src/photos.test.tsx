@@ -98,10 +98,14 @@ describe("photo controls follow player.photos", () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     fireEvent.click(screen.getByRole("button", { name: "Proof: Нарисовать закат" }));
-    const sheet = screen.getByRole("dialog", { name: "Proof: фото к миссии" });
+    const sheet = screen.getByRole("dialog", { name: "Proof: текст к миссии" });
     expect(sheet.querySelector('input[type="file"]')).toBeNull();
     expect(within(sheet).queryByText("Выбрать фото")).toBeNull();
     expect(within(sheet).queryByText("Фото")).toBeNull();
+    const mark = sheet.querySelector("h2 bdi");
+    expect(mark?.getAttribute("dir")).toBe("ltr");
+    expect(mark?.textContent).toBe("Proof");
+    expect(sheet.querySelector("h2")?.textContent).toBe("Proof: текст к миссии");
     fireEvent.change(within(sheet).getByLabelText("Подпись"), { target: { value: "Тёплый свет" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Повесить и закрыть" }));
     await waitFor(() => expect(api.calls.some((call) => call.url === "/goals/w1/complete")).toBe(true));
@@ -121,5 +125,18 @@ describe("photo controls follow player.photos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Собрать персонажа" }));
     expect(await screen.findByRole("button", { name: "Создать по фото" })).toBeTruthy();
     expect(screen.getByText(/На фото реальный человек/)).toBeTruthy();
+  });
+
+  it("uses a text-only Proof heading in Hebrew and keeps the word Proof left to right", async () => {
+    server([], { level: 2 });
+    await renderApp();
+    fireEvent.change(screen.getByRole("combobox", { name: "Язык" }), { target: { value: "he" } });
+    fireEvent.click(screen.getByRole("button", { name: "Proof" }));
+    const sheet = screen.getByRole("dialog", { name: "Proof: טקסט למשימה" });
+    const mark = sheet.querySelector("h2 bdi");
+    expect(mark?.getAttribute("dir")).toBe("ltr");
+    expect(mark?.textContent).toBe("Proof");
+    expect(sheet.querySelector("h2")?.textContent).toBe("Proof: טקסט למשימה");
+    expect(sheet.textContent).not.toContain("תמונה למשימה");
   });
 });

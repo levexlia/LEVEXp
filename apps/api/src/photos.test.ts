@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,7 +148,9 @@ describe("photos off (teen default)", () => {
     expect(existsSync(path.join(defaultUploadsDir(), saved.filename))).toBe(true);
   });
 
-  it("does not grant the creativity photo bonus from an artifact or a linked completion", async () => {
+  it("does not store a photo artifact or grant the photo bonus", async () => {
+    const file = tempFile();
+    openStore(file);
     const app = buildApp({ logger: false });
     const goal = (await app.inject({
       method: "POST",
@@ -157,59 +159,110 @@ describe("photos off (teen default)", () => {
     })).json();
     expect(goal.xpReward).toBe(10);
 
-    const created = await app.inject({
-      method: "POST",
-      url: "/artifacts",
-      payload: { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: goal.id },
-    });
-    expect(created.statusCode).toBe(201);
-    const linked = (await app.inject({ method: "GET", url: "/goals" })).json()
-      .find((item: { id: string }) => item.id === goal.id);
-    expect(linked.xpReward).toBe(10);
+    const payloads = [
+      { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: goal.id },
+      { title: "Холст", kind: "photo" },
+      { title: "Файл", kind: "photo", imageUrl: "/uploads/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png" },
+    ];
+    for (const payload of payloads) {
+      const created = await app.inject({ method: "POST", url: "/artifacts", payload });
+      expect(created.statusCode).toBe(400);
+      expect(created.json()).toEqual({ error: "photos are disabled" });
+    }
+    expect((await app.inject({ method: "GET", url: "/artifacts" })).json()).toEqual([]);
+    expect((await app.inject({ method: "GET", url: "/room" })).json().placements).toEqual([]);
+    const onDisk = readFileSync(file, "utf8");
+    expect(onDisk).not.toContain("example.com");
+    expect(onDisk).not.toContain("/uploads/");
+    expect(onDisk).not.toContain("Свет");
 
     const done = await app.inject({ method: "POST", url: `/goals/${goal.id}/complete` });
-    expect(done.statusCode).toBe(200);
     expect(done.json().goal.xpGranted).toBe(10);
     expect(done.json().progress).toEqual({ xp: 10, level: 1, xpBySphere: { creativity: 10 } });
-
-    const other = (await app.inject({
-      method: "POST",
-      url: "/goals",
-      payload: { title: "Ещё скетч", sphere: "creativity" },
-    })).json();
-    const photo = (await app.inject({
-      method: "POST",
-      url: "/artifacts",
-      payload: { title: "Холст", kind: "photo" },
-    })).json();
-    const withId = await app.inject({
-      method: "POST",
-      url: `/goals/${other.id}/complete`,
-      payload: { artifactId: photo.id },
-    });
-    expect(withId.json().goal.xpGranted).toBe(10);
-    expect(withId.json().progress.xp).toBe(20);
-
-    const walk = (await app.inject({
-      method: "POST",
-      url: "/goals",
-      payload: { title: "Прогулка", sphere: "health" },
-    })).json();
-    const health = await app.inject({ method: "POST", url: `/goals/${walk.id}/complete` });
-    expect(health.json().goal.xpGranted).toBe(10);
-    expect(health.json().progress.xp).toBe(30);
   });
 
-  it("still saves a manual avatarConfig", async () => {
+  it("rejects avatarUrl and does not store it; a manual avatarConfig still saves", async () => {
+    const file = tempFile();
+    openStore(file);
     const app = buildApp({ logger: false });
-    const res = await app.inject({
+    const before = (await app.inject({ method: "GET", url: "/player" })).json();
+
+    const external = await app.inject({
+      method: "PATCH",
+      url: "/player",
+      payload: { nickname: "Ася", avatarUrl: "https://example.com/a.png" },
+    });
+    expect(external.statusCode).toBe(400);
+    expect(external.json()).toEqual({ error: "avatarUrl is not accepted" });
+
+    const uploaded = await app.inject({
+      method: "PATCH",
+      url: "/player",
+      payload: { avatarUrl: "/uploads/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png" },
+    });
+    expect(uploaded.statusCode).toBe(400);
+
+    const cleared = await app.inject({
+      method: "PATCH",
+      url: "/player",
+      payload: { avatarUrl: null },
+    });
+    expect(cleared.statusCode).toBe(400);
+
+    const player = (await app.inject({ method: "GET", url: "/player" })).json();
+    expect(player.nickname).toBe(before.nickname);
+    expect(player.avatarUrl).toBeUndefined();
+    expect(readFileSync(file, "utf8")).not.toContain("example.com");
+
+    const nick = await app.inject({
+      method: "PATCH",
+      url: "/player",
+      payload: { nickname: "Ася" },
+    });
+    expect(nick.statusCode).toBe(200);
+    expect(nick.json().nickname).toBe("Ася");
+    expect(nick.json().avatarUrl).toBeUndefined();
+
+    const look = await app.inject({
       method: "PUT",
       url: "/player/avatar",
-      payload: { ...DEFAULT_AVATAR_CONFIG, hairStyle: "hair_bob", expression: "proud" },
+      payload: { ...DEFAULT_AVATAR_CONFIG, hairStyle: "hair_bob" },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().avatarConfig).toMatchObject({ hairStyle: "hair_bob", expression: "proud" });
-    expect(res.json().photos).toBe(false);
+    expect(look.statusCode).toBe(200);
+    expect(look.json().avatarConfig.hairStyle).toBe("hair_bob");
+    expect(look.json().avatarUrl).toBeUndefined();
+  });
+
+  it("does not select a generated candidate into avatarUrl", async () => {
+    openStore(tempFile());
+    process.env.LEVEX_PHOTOS = "1";
+    const app = buildApp({ logger: false, avatarGenerator: new MockAvatarGenerator(), avatarCandidateCount: 2 });
+    const generated = await app.inject({
+      method: "POST",
+      url: "/avatar/generate",
+      ...multipart({ consent: "true" }, { name: "selfie.png", type: "image/png", content: PNG_1X1 }),
+    });
+    expect(generated.statusCode).toBe(201);
+    const candidateId = generated.json().candidates[0].id as string;
+
+    delete process.env.LEVEX_PHOTOS;
+    const denied = await app.inject({
+      method: "POST",
+      url: "/avatar/select",
+      payload: { candidateId },
+    });
+    expect(denied.statusCode).toBe(404);
+    expect(denied.json()).toEqual({ error: "not found" });
+    expect((await app.inject({ method: "GET", url: "/player" })).json().avatarUrl).toBeUndefined();
+
+    process.env.LEVEX_PHOTOS = "1";
+    const selected = await app.inject({
+      method: "POST",
+      url: "/avatar/select",
+      payload: { candidateId },
+    });
+    expect(selected.statusCode).toBe(200);
+    expect(selected.json().avatarUrl).toBe(generated.json().candidates[0].url);
   });
 });
 

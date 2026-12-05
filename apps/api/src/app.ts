@@ -291,6 +291,13 @@ export function buildApp(opts: {
       },
     },
   }, async (req, reply) => {
+    if (!photosEnabled()) {
+      const body = req.body as { kind?: unknown; imageUrl?: unknown };
+      // A photo record, with or without an address, would land in the room JSON.
+      if (body?.kind === "photo" || body?.imageUrl !== undefined) {
+        return reply.code(400).send({ error: "photos are disabled" });
+      }
+    }
     try {
       const artifact = createArtifact(req.body as ArtifactInput);
       return reply.code(201).send(artifact);
@@ -355,6 +362,11 @@ export function buildApp(opts: {
       },
     },
   }, async (req, reply) => {
+    const body = req.body as { avatarUrl?: unknown };
+    // Manual looks go through PUT /player/avatar. avatarUrl is a picture address.
+    if (!photosEnabled() && body && Object.prototype.hasOwnProperty.call(body, "avatarUrl")) {
+      return reply.code(400).send({ error: "avatarUrl is not accepted" });
+    }
     try {
       return playerView(updatePlayer(req.body as Parameters<typeof updatePlayer>[0]));
     } catch (err) {

@@ -120,7 +120,7 @@ describe("playtest fixes", () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     fireEvent.click(screen.getByRole("button", { name: "Proof: Нарисовать закат" }));
-    const sheet = screen.getByRole("dialog", { name: "Proof: фото к миссии" });
+    const sheet = screen.getByRole("dialog", { name: "Proof: текст к миссии" });
     expect(sheet.querySelector("[data-proof-goal]")?.getAttribute("data-proof-goal")).toBe("w1");
     expect(within(sheet).getByText(/«Нарисовать закат»/)).toBeTruthy();
   });

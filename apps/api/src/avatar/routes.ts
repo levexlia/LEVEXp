@@ -73,6 +73,7 @@ export function registerAvatarRoutes(
   });
 
   app.post("/avatar/select", {
+    onRequest: refusePhotosWhenOff,
     schema: {
       body: {
         type: "object",

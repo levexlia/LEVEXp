@@ -802,7 +802,12 @@ export function App() {
       <div className="lxC-live" aria-live="polite" data-milestone-live="">{milestoneText}</div>
 
       {proof ? (
-        <Sheet title={t.proof.title} closeLabel={t.proof.close} onClose={() => setProof(null)}>
+        <Sheet
+          title={photosOn ? t.proof.title : `Proof: ${t.proof.titleText}`}
+          heading={photosOn ? t.proof.title : <><Ltr>Proof</Ltr>{`: ${t.proof.titleText}`}</>}
+          closeLabel={t.proof.close}
+          onClose={() => setProof(null)}
+        >
           {workshopLocked ? (
             // R-XP-8: no upload while Мастерская is locked; the server would refuse it too.
             <div data-proof-locked="true">
@@ -1088,7 +1093,21 @@ function NicknameForm({ value, busy, onSave, onCancel }: { value: string; busy: 
   );
 }
 
-function Sheet({ title, closeLabel, onClose, children }: { title: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+function Sheet({
+  title,
+  heading,
+  closeLabel,
+  onClose,
+  children,
+}: {
+  /** Accessible name. A flat string, so «Proof» in it is the same word the heading isolates. */
+  title: string;
+  /** Visible heading. Defaults to `title`. When photos are off, «Proof» is an LTR island. */
+  heading?: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -1101,7 +1120,7 @@ function Sheet({ title, closeLabel, onClose, children }: { title: string; closeL
       <section className="lx-sheet sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <div className="lx-sheet__in">
           <header>
-            <h2>{title}</h2>
+            <h2>{heading ?? title}</h2>
             <button type="button" className="quiet" onClick={onClose}>{closeLabel}</button>
           </header>
           {children}

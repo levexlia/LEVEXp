@@ -22,8 +22,12 @@ if (currentDataFile() !== null) {
 
 describe("player profile", () => {
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     openStore(null);
     resetStore(false);
+  });
+  afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
   });
   const app = () => buildApp({ logger: false });
 
@@ -138,11 +142,13 @@ describe("JSON persistence", () => {
   const temps: string[] = [];
 
   beforeEach(() => {
+    process.env.LEVEX_PHOTOS = "1";
     openStore(null);
     resetStore(false);
   });
 
   afterEach(() => {
+    delete process.env.LEVEX_PHOTOS;
     openStore(null);
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
