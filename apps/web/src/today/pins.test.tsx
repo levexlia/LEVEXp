@@ -239,7 +239,7 @@ describe("P6 add-on: «Записать N мин?» after a stopwatch over 2 h",
     const api = server([own]);
     await renderApp();
     fireEvent.click(within(todayPanel()).getByRole("button", { name: "Начать: Написать отчёт" }));
-    const sheet = screen.getByRole("dialog", { name: "Написать отчёт" });
+    const sheet = await screen.findByRole("dialog", { name: "Написать отчёт" });
     const set = clockAt(1_800_000_000_000);
     fireEvent.click(within(sheet).getByRole("button", { name: "Запустить секундомер" }));
     set(seconds);

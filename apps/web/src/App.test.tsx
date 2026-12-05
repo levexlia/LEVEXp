@@ -78,7 +78,7 @@ describe("App: avatar in Профиль, assistant on the map", () => {
     const robot = screen.getByRole("button", { name: /ИИ-помощник/ });
     expect(robot.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(robot);
-    const dialog = screen.getByRole("dialog", { name: "ИИ-помощник" });
+    const dialog = await screen.findByRole("dialog", { name: "ИИ-помощник" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(robot.getAttribute("aria-expanded")).toBe("true");
     const box = within(dialog).getByLabelText("Сообщение помощнику");

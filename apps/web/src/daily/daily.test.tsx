@@ -219,7 +219,7 @@ describe("App: usefulness v1", () => {
     await renderApp();
     const today = screen.getByRole("complementary", { name: "Сегодня" });
     fireEvent.click(within(today).getByRole("button", { name: "Начать: Утренняя прогулка 20 мин" }));
-    let screenSheet = screen.getByRole("dialog", { name: "Утренняя прогулка 20 мин" });
+    let screenSheet = await screen.findByRole("dialog", { name: "Утренняя прогулка 20 мин" });
     expect(screenSheet.getAttribute("data-activity")).toBe("timer");
     expect(within(screenSheet).getByText("20:00")).toBeTruthy();
     expect(within(screenSheet).getByText("Таймер необязателен: отметить можно в любой момент.")).toBeTruthy();

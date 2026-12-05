@@ -2,8 +2,8 @@
    Подключение: import "./theme/levex-x.css";  ассеты лежат в apps/web/public/art/scene14.
    Шрифты: Tektur, JetBrains Mono — SIL OFL 1.1 (см. public/art/scene14/fonts/OFL-*.txt). */
 
-@font-face { font-family: "Tektur"; src: url("/art/scene14/fonts/Tektur-Variable.ttf") format("truetype"); font-weight: 400 900; font-stretch: 75% 100%; font-display: swap; }
-@font-face { font-family: "JetBrains Mono"; src: url("/art/scene14/fonts/JetBrainsMono-Variable.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "Tektur"; src: url("/art/scene14/fonts/Tektur-Variable.woff2") format("woff2"); font-weight: 400 900; font-stretch: 75% 100%; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/art/scene14/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
 :root {
   /* фон и контур */

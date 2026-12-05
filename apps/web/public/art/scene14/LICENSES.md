@@ -11,7 +11,9 @@
 | Файл | Шрифт | Копирайт | Лицензия |
 |---|---|---|---|
 | `fonts/Tektur-Variable.ttf` | Tektur | Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur) | `fonts/OFL-Tektur.txt` |
+| `fonts/Tektur-Variable.woff2` | Tektur (подмножество того же файла, его отдаёт страница) | тот же копирайт | `fonts/OFL-Tektur.txt` |
 | `fonts/JetBrainsMono-Variable.ttf` | JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | `fonts/OFL-JetBrainsMono.txt` |
+| `fonts/JetBrainsMono-Variable.woff2` | JetBrains Mono (подмножество того же файла, его отдаёт страница) | тот же копирайт | `fonts/OFL-JetBrainsMono.txt` |
 
 - Тексты OFL взяты из google/fonts: `ofl/tektur/OFL.txt`, `ofl/jetbrainsmono/OFL.txt`.
 - Совпадают с метаданными самих TTF (name ID 13/14: «licensed under the SIL Open Font License, Version 1.1»).

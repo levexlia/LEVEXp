@@ -1,27 +1,90 @@
 import type { Accessory, AvatarConfig, Expression, HairStyle, Outfit } from "@levex/domain";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { recolorMarkup, scopeMarkup, svgInner } from "./paint";
-import accClip from "./kit/svg/acc_clip.svg?raw";
-import accGlasses from "./kit/svg/acc_glasses.svg?raw";
-import accHeadphones from "./kit/svg/acc_headphones.svg?raw";
-import bodyCyan from "./kit/svg/body_cyan_jacket.svg?raw";
-import bodyHoodie from "./kit/svg/body_hoodie.svg?raw";
-import bodyTrack from "./kit/svg/body_tracksuit.svg?raw";
-import bodyTee from "./kit/svg/body_tshirt_shorts.svg?raw";
-import faceHappy from "./kit/svg/face_happy.svg?raw";
-import faceProud from "./kit/svg/face_proud.svg?raw";
-import faceSleepy from "./kit/svg/face_sleepy.svg?raw";
-import faceSurprised from "./kit/svg/face_surprised.svg?raw";
-import hairBackBob from "./kit/svg/hairB_bob.svg?raw";
-import hairBackCurly from "./kit/svg/hairB_curly.svg?raw";
-import hairBackLong from "./kit/svg/hairB_long.svg?raw";
-import hairBob from "./kit/svg/hairF_bob.svg?raw";
-import hairBuns from "./kit/svg/hairF_buns.svg?raw";
-import hairCurly from "./kit/svg/hairF_curly.svg?raw";
-import hairLong from "./kit/svg/hairF_long.svg?raw";
-import hairPonytail from "./kit/svg/hairF_ponytail.svg?raw";
-import hairShort from "./kit/svg/hairF_short.svg?raw";
-import headSvg from "./kit/svg/head.svg?raw";
+
+/**
+ * The kit SVGs are large. They load the first time a portrait or the builder is shown,
+ * not with the map. One shared promise: opening the builder after the profile does not fetch them again.
+ */
+interface AvatarKit {
+  head: string;
+  hairFront: Record<HairStyle, string>;
+  hairBack: Partial<Record<HairStyle, string>>;
+  outfit: Record<Outfit, string>;
+  face: Record<Expression, string>;
+  accessory: Record<Exclude<Accessory, "none">, string>;
+}
+
+let kitPromise: Promise<AvatarKit> | null = null;
+
+function svgText(mod: { default: string }): string {
+  return mod.default;
+}
+
+export function loadAvatarKit(): Promise<AvatarKit> {
+  kitPromise ??= Promise.all([
+    import("./kit/svg/head.svg?raw"),
+    import("./kit/svg/hairF_long.svg?raw"),
+    import("./kit/svg/hairF_bob.svg?raw"),
+    import("./kit/svg/hairF_curly.svg?raw"),
+    import("./kit/svg/hairF_ponytail.svg?raw"),
+    import("./kit/svg/hairF_buns.svg?raw"),
+    import("./kit/svg/hairF_short.svg?raw"),
+    import("./kit/svg/hairB_long.svg?raw"),
+    import("./kit/svg/hairB_bob.svg?raw"),
+    import("./kit/svg/hairB_curly.svg?raw"),
+    import("./kit/svg/body_hoodie.svg?raw"),
+    import("./kit/svg/body_cyan_jacket.svg?raw"),
+    import("./kit/svg/body_tshirt_shorts.svg?raw"),
+    import("./kit/svg/body_tracksuit.svg?raw"),
+    import("./kit/svg/face_happy.svg?raw"),
+    import("./kit/svg/face_proud.svg?raw"),
+    import("./kit/svg/face_sleepy.svg?raw"),
+    import("./kit/svg/face_surprised.svg?raw"),
+    import("./kit/svg/acc_glasses.svg?raw"),
+    import("./kit/svg/acc_headphones.svg?raw"),
+    import("./kit/svg/acc_clip.svg?raw"),
+  ]).then(([
+    head, hairLong, hairBob, hairCurly, hairPonytail, hairBuns, hairShort,
+    hairBackLong, hairBackBob, hairBackCurly,
+    bodyHoodie, bodyCyan, bodyTee, bodyTrack,
+    faceHappy, faceProud, faceSleepy, faceSurprised,
+    accGlasses, accHeadphones, accClip,
+  ]) => ({
+    head: svgText(head),
+    hairFront: {
+      hair_long: svgText(hairLong),
+      hair_bob: svgText(hairBob),
+      hair_curly: svgText(hairCurly),
+      hair_ponytail: svgText(hairPonytail),
+      hair_buns: svgText(hairBuns),
+      hair_short: svgText(hairShort),
+    },
+    hairBack: {
+      hair_long: svgText(hairBackLong),
+      hair_bob: svgText(hairBackBob),
+      hair_curly: svgText(hairBackCurly),
+    },
+    outfit: {
+      outfit_hoodie: svgText(bodyHoodie),
+      outfit_cyan_jacket: svgText(bodyCyan),
+      outfit_tshirt_shorts: svgText(bodyTee),
+      outfit_tracksuit: svgText(bodyTrack),
+    },
+    face: {
+      happy: svgText(faceHappy),
+      proud: svgText(faceProud),
+      sleepy: svgText(faceSleepy),
+      surprised: svgText(faceSurprised),
+    },
+    accessory: {
+      acc_glasses: svgText(accGlasses),
+      acc_headphones: svgText(accHeadphones),
+      acc_clip: svgText(accClip),
+    },
+  }));
+  return kitPromise;
+}
 
 /** Head, hair, and the top of the outfit. Full figure is `0 0 864 1152`. */
 export const HEAD_VIEWBOX = "168 8 528 560";
@@ -35,57 +98,22 @@ const DUO_R = ".04 .30 .62 .80 .93";
 const DUO_G = ".09 .20 .45 .80 .97";
 const DUO_B = ".25 .55 .95 1 1";
 
-const HAIR_FRONT: Record<HairStyle, string> = {
-  hair_long: hairLong,
-  hair_bob: hairBob,
-  hair_curly: hairCurly,
-  hair_ponytail: hairPonytail,
-  hair_buns: hairBuns,
-  hair_short: hairShort,
-};
-
-const HAIR_BACK: Partial<Record<HairStyle, string>> = {
-  hair_long: hairBackLong,
-  hair_bob: hairBackBob,
-  hair_curly: hairBackCurly,
-};
-
-const OUTFIT_SVG: Record<Outfit, string> = {
-  outfit_hoodie: bodyHoodie,
-  outfit_cyan_jacket: bodyCyan,
-  outfit_tshirt_shorts: bodyTee,
-  outfit_tracksuit: bodyTrack,
-};
-
-const FACE_SVG: Record<Expression, string> = {
-  happy: faceHappy,
-  proud: faceProud,
-  sleepy: faceSleepy,
-  surprised: faceSurprised,
-};
-
-const ACCESSORY_SVG: Record<Exclude<Accessory, "none">, string> = {
-  acc_glasses: accGlasses,
-  acc_headphones: accHeadphones,
-  acc_clip: accClip,
-};
-
 interface Layer {
   id: string;
   z: number;
   svg: string;
 }
 
-function layersFor(config: AvatarConfig, expression: Expression): Layer[] {
+function layersFor(kit: AvatarKit, config: AvatarConfig, expression: Expression): Layer[] {
   const layers: Layer[] = [];
-  const back = HAIR_BACK[config.hairStyle];
+  const back = kit.hairBack[config.hairStyle];
   if (back) layers.push({ id: "hair_back", z: 10, svg: back });
-  layers.push({ id: "body", z: 20, svg: OUTFIT_SVG[config.outfit] });
-  layers.push({ id: "head", z: 30, svg: headSvg });
-  layers.push({ id: "face", z: 40, svg: FACE_SVG[expression] });
-  layers.push({ id: "hair_front", z: 50, svg: HAIR_FRONT[config.hairStyle] });
+  layers.push({ id: "body", z: 20, svg: kit.outfit[config.outfit] });
+  layers.push({ id: "head", z: 30, svg: kit.head });
+  layers.push({ id: "face", z: 40, svg: kit.face[expression] });
+  layers.push({ id: "hair_front", z: 50, svg: kit.hairFront[config.hairStyle] });
   if (config.accessory !== "none") {
-    layers.push({ id: "accessory", z: 60, svg: ACCESSORY_SVG[config.accessory] });
+    layers.push({ id: "accessory", z: 60, svg: kit.accessory[config.accessory] });
   }
   return layers.sort((a, b) => a.z - b.z);
 }
@@ -109,8 +137,18 @@ export function Avatar({
   decorative?: boolean;
 }) {
   const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [kit, setKit] = useState<AvatarKit | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadAvatarKit().then((loaded) => {
+      if (live) setKit(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const expression: Expression = cheer ? "happy" : config.expression;
-  const layers = layersFor(config, expression);
+  const layers = kit ? layersFor(kit, config, expression) : [];
   const className = ["hero", idle ? "idle" : "", cheer ? "cheer" : ""].filter(Boolean).join(" ");
   return (
     <svg
@@ -122,6 +160,7 @@ export function Avatar({
       role={decorative ? "presentation" : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : title ?? "Персонаж"}
+      aria-busy={decorative || kit ? undefined : true}
     >
       {tone === "duo" ? (
         <defs>

@@ -98,7 +98,7 @@ describe("accessible names", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Карта" }));
     fireEvent.click(screen.getByRole("button", { name: "Начать: Утренняя прогулка 20 мин" }));
-    const sheet = screen.getByRole("dialog", { name: "Утренняя прогулка 20 мин" });
+    const sheet = await screen.findByRole("dialog", { name: "Утренняя прогулка 20 мин" });
     const done = within(sheet).getByRole("button", { name: "Готово — отметить" });
     expect(done.className).toContain("lx-btn--primary");
     expect(within(sheet).getByRole("button", { name: "Не сейчас" })).toBeTruthy();
@@ -109,7 +109,7 @@ describe("accessible names", () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     const profile = screen.getByRole("region", { name: "Профиль" });
-    expect(within(profile).getByRole("button", { name: "Прошлая неделя" })).toBeTruthy();
+    expect(await within(profile).findByRole("button", { name: "Прошлая неделя" })).toBeTruthy();
     expect(within(profile).getByRole("button", { name: "Следующая неделя" })).toBeTruthy();
     fireEvent.click(within(profile).getByRole("button", { name: "Итог недели" }));
     const notes = within(profile).getByRole("checkbox", { name: "Включить заметки" });
@@ -125,6 +125,7 @@ describe("accessible names", () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
     fireEvent.click(screen.getByRole("button", { name: "Собрать персонажа" }));
+    expect(await screen.findByRole("button", { name: "Каштановый" })).toBeTruthy();
     for (const name of ["Каштановый", "Чёрный", "Блонд", "Рыжий", "Розовый", "Бирюзовый"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
