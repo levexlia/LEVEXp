@@ -1,7 +1,7 @@
 import { playerDay, shiftDay } from "@levex/domain";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Goal } from "../api";
-import { displayTitle, fill, journalDayNumber, journalWeekday, sphereName, whereLine } from "../i18n";
+import { RU_BLOCK, displayTitle, fill, journalDayNumber, journalWeekday, sphereName, whereLine } from "../i18n";
 import { useI18n } from "../i18n/useI18n";
 import { SPHERE_ICON, kitIconUrl } from "../map/KitIcon";
 import { COPY_DONE, COPY_FAILED, copyText } from "./copyText";
@@ -32,7 +32,7 @@ function Entry({ item, past, pending, busy, onUndo, onRedo }: { item: JournalEnt
     <li className={classes.join(" ")} data-entry={item.id} style={{ ["--place" as string]: item.place ? `var(--lx-place-${item.place})` : "var(--lx-cyan)" }}>
       <SphereHex sphere={item.sphere} />
       <div>
-        <div className="lx-entry__ttl">{title}</div>
+        <div className="lx-entry__ttl lx-plain" dir="auto">{title}</div>
         <div className="lx-entry__meta">
           {item.undone ? `${sphere || where} · ${t.journal.undone}` : pending ? `${where} · ${t.journal.saving}` : where}
         </div>
@@ -173,7 +173,7 @@ export function WeekJournal({ goals, now, onNotice }: { goals: readonly Goal[]; 
   const [offset, setOffset] = useState(0);
   const week = journalWeek(goals, offset, now);
   return (
-    <section className="lx-week" aria-labelledby="week-title">
+    <section className="lx-week" aria-labelledby="week-title" {...RU_BLOCK}>
       <h3 id="week-title">Журнал недели</h3>
       <nav className="lx-week__nav" aria-label="Недели">
         <button type="button" aria-label="Прошлая неделя" disabled={!week.canPrev} onClick={() => setOffset((value) => value - 1)}><i className="lx-flip-rtl">‹</i></button>
@@ -199,7 +199,7 @@ export function WeekJournal({ goals, now, onNotice }: { goals: readonly Goal[]; 
             ) : (
               <div className="lx-day__rest"><img src="/art/scene18/day_empty.svg" width={18} height={18} alt="" />Без отметок</div>
             )}
-            {day.focusMinutes > 0 ? <span className="lx-day__focus" data-focus={day.focusMinutes}>Фокус: {focusLabel(day.focusMinutes)}</span> : null}
+            {day.focusMinutes > 0 ? <span className="lx-day__focus" data-focus={day.focusMinutes}>Фокус: <bdi dir="ltr">{focusLabel(day.focusMinutes)}</bdi></span> : null}
           </li>
         ))}
       </ul>
@@ -218,7 +218,7 @@ export function WeekJournal({ goals, now, onNotice }: { goals: readonly Goal[]; 
         <p className="empty" data-empty="week">За эту неделю отметок нет.</p>
       )}
       {/* P6: only when there is something; no line, goal or comparison for a week without focus minutes. */}
-      {week.focusMinutes > 0 ? <p className="lx-week__focus" data-focus-week={week.focusMinutes}>Фокус за неделю: {focusLabel(week.focusMinutes)}</p> : null}
+      {week.focusMinutes > 0 ? <p className="lx-week__focus" data-focus-week={week.focusMinutes}>Фокус за неделю: <bdi dir="ltr">{focusLabel(week.focusMinutes)}</bdi></p> : null}
       <WeekSummary goals={goals} offset={offset} now={now} onNotice={onNotice} />
     </section>
   );

@@ -59,12 +59,12 @@ export function JoyMap({ joy, reducedMotion, robotRef }: { joy: MapJoy; reducedM
       ) : null}
       {joy.place && foot ? (
         <span className="lx-tag lx-joy-tag" style={{ left: foot.left, top: foot.top }}>
-          {joy.place.done} / {joy.place.total}
+          <bdi dir="ltr">{joy.place.done} / {joy.place.total}</bdi>
         </span>
       ) : null}
       {joy.gainedXp > 0 ? (
         <span className="lx-float lx-joy-float" style={top ? { left: top.left, top: top.top } : undefined} data-near={top ? "dome" : "robot"}>
-          <img src={REWARD_ICON_URL} width={16} height={16} alt="" />+{joy.gainedXp} XP
+          <img src={REWARD_ICON_URL} width={16} height={16} alt="" /><bdi dir="ltr">+{joy.gainedXp} XP</bdi>
         </span>
       ) : null}
     </div>

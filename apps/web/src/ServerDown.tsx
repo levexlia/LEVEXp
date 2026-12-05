@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { RU_BLOCK } from "./i18n";
+import { LocaleSwitch } from "./i18n/LocaleSwitch";
 import { Logo } from "./Logo";
 
 export const SERVER_DOWN_TITLE = "Сервер игры не отвечает";
@@ -25,7 +27,8 @@ export function ServerDown({ busy, failedAgain, onRetry, kind = "down" }: { busy
         </div>
       </header>
       <main>
-        <section className="panel server-down" aria-labelledby="server-down-title" data-server-down={kind}>
+        <section className="panel server-down" aria-labelledby="server-down-title" data-server-down={kind} {...RU_BLOCK}>
+          <LocaleSwitch />
           <h1 id="server-down-title" ref={title} tabIndex={-1}>{kind === "down" ? SERVER_DOWN_TITLE : LOAD_FAILED_TITLE}</h1>
           <p>{kind === "down" ? SERVER_DOWN_TEXT : LOAD_FAILED_TEXT}</p>
           <button type="button" className="lx-btn lx-btn--primary server-down__retry" onClick={onRetry} disabled={busy} aria-busy={busy}>

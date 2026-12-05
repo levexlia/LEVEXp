@@ -17,6 +17,8 @@ import {
 import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { HINT_TEXT } from "../assistant/hints";
 import { App, PROOF_WHAT } from "../App";
+import { ServerDown } from "../ServerDown";
+import { AfterMission } from "../daily/AfterMission";
 import { REPEAT_NOTE } from "../map/missions";
 import { unlockPace } from "../map/placeSheet";
 import { he } from "./he";
@@ -161,6 +163,48 @@ describe("locale on the page", () => {
     expect(document.documentElement.dir).toBe("ltr");
     expect(screen.getByText("0 дней с отметками из 7")).toBeTruthy();
   });
+
+  it("keeps untranslated Russian blocks left-to-right while Hebrew is the page language", async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "he");
+    render(<App />);
+    await screen.findByText("0 ימים עם סימונים מתוך 7");
+    expect(document.documentElement.dir).toBe("rtl");
+    fireEvent.click(screen.getByRole("button", { name: "עוזר: לפתוח שיחה" }));
+    const chat = await screen.findByRole("dialog", { name: "ИИ-помощник" });
+    expect(chat.getAttribute("lang")).toBe("ru");
+    expect(chat.getAttribute("dir")).toBe("ltr");
+    expect(chat.querySelector(".lx-msg__b")?.getAttribute("dir")).toBe("auto");
+    fireEvent.click(screen.getByRole("button", { name: "משימות" }));
+    const missions = screen.getByRole("region", { name: "Миссии" });
+    expect(missions.getAttribute("lang")).toBe("ru");
+    expect(missions.getAttribute("dir")).toBe("ltr");
+    expect(missions.querySelector(".mission__ttl")?.getAttribute("dir")).toBe("auto");
+    fireEvent.click(screen.getByRole("button", { name: "פרופיל" }));
+    const week = await screen.findByRole("region", { name: "Журнал недели" });
+    expect(week.getAttribute("lang")).toBe("ru");
+    expect(week.getAttribute("dir")).toBe("ltr");
+  });
+});
+
+describe("«Как прошло?» XP stays left-to-right", () => {
+  it("isolates +N XP and marks the Russian sheet", () => {
+    document.documentElement.dir = "rtl";
+    render(
+      <AfterMission
+        info={{ goal: { id: "g", title: "Прогулка 20 мин", sphere: "health", xpReward: 10, status: "done" }, awarded: true, gained: 10, canRepeat: false }}
+        busy={false}
+        onRepeat={async () => null}
+        onUndoRepeat={async () => false}
+        onReflect={async () => false}
+        onClose={() => {}}
+      />,
+    );
+    const sheet = screen.getByRole("dialog", { name: "«Прогулка 20 мин» выполнена" });
+    expect(sheet.getAttribute("lang")).toBe("ru");
+    expect(sheet.getAttribute("dir")).toBe("ltr");
+    expect(sheet.querySelector(".after__result bdi")?.getAttribute("dir")).toBe("ltr");
+    expect(sheet.querySelector(".after__result")?.textContent).toBe("+10 XP");
+  });
 });
 
 describe("Hebrew type and RTL css", () => {
@@ -185,5 +229,29 @@ describe("Hebrew type and RTL css", () => {
     expect(rtl).toContain("font-size: 14px");
     expect(pro).toMatch(/--lx-fs-meta: 13px;/);
     expect(pro).toMatch(/--lx-fs-caption: 12px;/);
+  });
+
+  it("clears the chat's physical right edge in RTL below the desktop breakpoint", () => {
+    const desktop = rtl.indexOf("@media (min-width: 1024px)");
+    const rule = rtl.slice(0, desktop);
+    expect(rule).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*right:\s*auto/);
+    expect(rule).toMatch(/\[dir="rtl"\] \.lx-chat \{[^}]*left:\s*50%/);
+  });
+});
+
+describe("server-down screen", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    setLocale("ru");
+  });
+
+  it("stays Russian left-to-right and still offers the language switch", () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "he");
+    render(<ServerDown busy={false} failedAgain={false} onRetry={() => {}} />);
+    const panel = screen.getByRole("region", { name: "Сервер игры не отвечает" });
+    expect(panel.getAttribute("lang")).toBe("ru");
+    expect(panel.getAttribute("dir")).toBe("ltr");
+    expect(screen.getByRole("combobox", { name: "שפה" })).toBeTruthy();
   });
 });

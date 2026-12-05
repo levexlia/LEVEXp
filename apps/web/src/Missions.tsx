@@ -1,7 +1,7 @@
 import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
-import { chipTitle, dailyCap, displayTitle, fill, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
+import { RU_BLOCK, chipTitle, dailyCap, displayTitle, fill, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
 import { useI18n } from "./i18n/useI18n";
 import { PlaceWords } from "./HomeMap";
 import { ANYWHERE, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
@@ -177,7 +177,7 @@ export function MissionItem({
         </span>
       )}
       <div className="mission__body">
-        <span className="mission__ttl">{title}</span>
+        <span className="mission__ttl lx-plain" dir="auto">{title}</span>
         <span className="mission__meta">
           {own ? (row.place ? <PlaceWords id={row.place} /> : (sphereName(row.sphere, t) || t.places.none)) : whereLine(row, t)}{own && row.repeat ? t.mission.repeat : null} · <b className="mission__st">{status}</b>
           {row.doneOn && !own ? ` · ${row.doneOn}` : null}
@@ -190,7 +190,7 @@ export function MissionItem({
           )}
         </span>
         {own && alsoIn ? <span className="mission__also" data-also={alsoIn}>также в «{alsoIn}»</span> : null}
-        {row.reflection && !own ? <span className="mission__refl">{row.reflection}</span> : null}
+        {row.reflection && !own ? <span className="mission__refl lx-plain" dir="auto">{row.reflection}</span> : null}
         {locked && !own ? <span className="mission__refl">{locked}</span> : null}
         {deletable && confirming ? <DeleteMission row={row} goal={goal} actions={actions} confirming setConfirming={setConfirming} /> : null}
       </div>
@@ -270,7 +270,7 @@ export function MissionsView({
   const placeLabel = place === ANYWHERE ? "Где угодно" : MAP_NODES.find((node) => node.id === place)?.name;
   const own = ownBoard(goals);
   return (
-    <section className="panel missions-view" aria-labelledby="missions-title">
+    <section className="panel missions-view" aria-labelledby="missions-title" {...RU_BLOCK}>
       <h2 id="missions-title" className="sr-only">Миссии</h2>
       {/* scene19: ≥ 1024px two columns — the board here, «Свои миссии / Новая миссия / Выполнены» on the right. */}
       <div className="missions-main">
@@ -401,7 +401,7 @@ function OwnMissions({ rows, count, repeats, alsoIn, goals, actions, reducedMoti
     <section className="own-missions" aria-labelledby="own-missions-title">
       <div className="own-missions__head">
         <h3 id="own-missions-title">Свои миссии</h3>
-        <span className="own-missions__count" data-own-count={count}>Новых: {count} из {ACTIVE_OWN_MISSIONS_MAX}</span>
+        <span className="own-missions__count" data-own-count={count}>Новых: <bdi dir="ltr">{count} из {ACTIVE_OWN_MISSIONS_MAX}</bdi></span>
       </div>
       {repeats > 0 ? <p className="own-missions__note" data-own-repeats={repeats}>Повторы на завтра в лимит не входят.</p> : null}
       {rows.length > 0 ? (
@@ -433,7 +433,7 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
       <p className="missions-note" data-capped={capped || undefined}>
         {capped
           ? "Короткие дела на 5–25 минут, доступны с первого уровня. Сегодня лимит XP уже набран: дела запишутся без XP."
-          : `Короткие дела на 5–25 минут, доступны с первого уровня. +${XP_REWARD_STANDARD} XP, один раз в день за каждое.`}
+          : <>Короткие дела на 5–25 минут, доступны с первого уровня. <bdi dir="ltr">+{XP_REWARD_STANDARD} XP</bdi>, один раз в день за каждое.</>}
       </p>
       <div className="placeless__groups">
       {groups.map((group) => (
@@ -455,7 +455,9 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
                 >
                   <span className="placeless__ttl">{state === "open" ? "✓" : "+"} {template.title}</span>
                   <span className="placeless__meta">
-                    ~{template.minutes} мин · {state === "open" ? "уже в списке" : xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t)}
+                    <bdi dir="ltr">~{template.minutes} мин</bdi>
+                    {" · "}
+                    {state === "open" ? "уже в списке" : <bdi dir="ltr">{xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t)}</bdi>}
                   </span>
                 </button>
               </li>
@@ -557,7 +559,7 @@ function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: b
                   onClick={() => onPlan(chip)}
                   data-plan={chip.key}
                 >
-                  <span className="lx-chip__in">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <bdi dir="ltr">{xpPromise(true, 0, locale, t)}</bdi></small> : null}</span>
+                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <bdi dir="ltr">{xpPromise(true, 0, locale, t)}</bdi></small> : null}</span></span>
                 </button>
               ))}
             </div>

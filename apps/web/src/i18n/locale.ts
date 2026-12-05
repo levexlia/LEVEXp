@@ -35,6 +35,12 @@ export function dirFor(locale: Locale): "rtl" | "ltr" {
   return locale === "he" ? "rtl" : "ltr";
 }
 
+/**
+ * A block whose copy is still Russian. Inside a Hebrew page this keeps the
+ * paragraph left-to-right, so «+10 XP» and «~5 мин» are not reordered.
+ */
+export const RU_BLOCK = { lang: "ru", dir: "ltr" } as const;
+
 export function applyDocumentLocale(locale: Locale, root: HTMLElement | null = typeof document !== "undefined" ? document.documentElement : null): void {
   if (!root) return;
   root.lang = locale;

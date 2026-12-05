@@ -1,6 +1,7 @@
 import { REFLECTION_FEELINGS, REFLECTION_LABEL, REFLECTION_NOTE_MAX, type ReflectionFeeling } from "@levex/domain";
 import { useEffect, useState } from "react";
 import type { Goal } from "../api";
+import { RU_BLOCK } from "../i18n";
 
 /** Notes are not filtered; for Финансы the hint just does not invite writing amounts. */
 export function notePlaceholder(sphere: string | undefined): string {
@@ -54,12 +55,16 @@ export function AfterMission({
 
   return (
     <div className="sheet-back" role="presentation" onClick={onClose}>
-      <section className="lx-sheet sheet after" role="dialog" aria-modal="true" aria-labelledby="after-title" onClick={(event) => event.stopPropagation()}>
+      <section className="lx-sheet sheet after" role="dialog" aria-modal="true" aria-labelledby="after-title" {...RU_BLOCK} onClick={(event) => event.stopPropagation()}>
         <div className="lx-sheet__in">
           <div className="grab" aria-hidden="true" />
-          <h2 id="after-title">«{info.goal.title}» выполнена</h2>
+          {/* The name is one text node. A child around only the title makes the accessible name insert spaces. */}
+          <h2 id="after-title">
+            <span className="sr-only">{`«${info.goal.title}» выполнена`}</span>
+            <span aria-hidden="true">«<span className="lx-plain" dir="auto">{info.goal.title}</span>» выполнена</span>
+          </h2>
           {info.awarded ? (
-            <p className="after__result">+{info.gained} XP</p>
+            <p className="after__result"><bdi dir="ltr">+{info.gained} XP</bdi></p>
           ) : info.message ? (
             <p className="after__result is-calm" role="status">{info.message}</p>
           ) : null}
@@ -131,7 +136,7 @@ export function AfterMission({
             </div>
             <label className="lx-field">
               <span>Заметка (необязательно)</span>
-              <textarea value={note} rows={2} maxLength={REFLECTION_NOTE_MAX} placeholder={notePlaceholder(info.goal.sphere)} onChange={(event) => setNote(event.target.value)} />
+              <textarea className="lx-plain" dir="auto" value={note} rows={2} maxLength={REFLECTION_NOTE_MAX} placeholder={notePlaceholder(info.goal.sphere)} onChange={(event) => setNote(event.target.value)} />
             </label>
             <p className="field-hint">{note.length}/{REFLECTION_NOTE_MAX} · на XP не влияет</p>
             <div className="ps-actions">

@@ -69,7 +69,7 @@ export function Toast({ toast, onDone }: { toast: { id: number; text: string } |
             <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
             <path d="M12 11v6M12 7.2v.1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <span className="toast__text">{toast.text}</span>
+          <span className="toast__text lx-plain" dir="auto">{toast.text}</span>
         </p>
       ) : null}
     </div>

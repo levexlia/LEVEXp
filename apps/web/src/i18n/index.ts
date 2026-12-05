@@ -2,6 +2,6 @@ export { he } from "./he";
 export { ru, type Catalog } from "./ru";
 export { CATALOGS, catalogFor, chipTitle, dailyCap, displayTitle, earnedMissions, isTemplateId, journalDayNumber, journalWeekday, lockedCondition, marksLine, noXpText, paceLine, pinLimit, placeLabel, placeLocked, sheetMore, sphereName, whereLine, xpDone, xpPromise } from "./catalog";
 export { fill, formatDate, formatNumber, plural, pluralCategory } from "./format";
-export { LOCALES, LOCALE_STORAGE_KEY, applyDocumentLocale, browserLocale, detectLocale, dirFor, isLocale, readStoredLocale, type Locale } from "./locale";
+export { LOCALES, LOCALE_STORAGE_KEY, RU_BLOCK, applyDocumentLocale, browserLocale, detectLocale, dirFor, isLocale, readStoredLocale, type Locale } from "./locale";
 export { Ltr } from "./Mixed";
 export { getLocale, setLocale, useI18n } from "./useI18n";

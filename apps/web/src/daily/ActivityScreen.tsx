@@ -3,6 +3,7 @@ import type { Goal } from "../api";
 import { placeForSphere, placeName } from "../map/missions";
 import { sphereLabel } from "../map/spheres";
 import { FOCUS_MINUTES_MAX, FOCUS_MINUTES_MIN, focusMinutesFromSeconds, isFocusMinutes } from "@levex/domain";
+import { RU_BLOCK } from "../i18n";
 import { activityAid, clock } from "./activity";
 
 /** P7 (P6 add-on): a stopwatch that ran longer than this is checked with the player before recording. */
@@ -133,12 +134,13 @@ export function ActivityScreen({
         aria-modal="true"
         aria-labelledby="activity-title"
         data-activity={aid.kind}
+        {...RU_BLOCK}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="lx-sheet__in">
           <div className="grab" aria-hidden="true" />
           <p className="ps-meta">Занятие · {place}</p>
-          <h2 id="activity-title" className="activity__title">{goal.title}</h2>
+          <h2 id="activity-title" className="activity__title lx-plain" dir="auto">{goal.title}</h2>
 
           {aid.kind === "steps" ? (
             <div className="activity__aid activity__aid--steps">
@@ -156,7 +158,7 @@ export function ActivityScreen({
             </div>
           ) : aid.kind === "pages" ? (
             <div className="activity__aid">
-              <p className="activity__big" aria-live="polite">{pages} / {aid.pages}<small> страниц</small></p>
+              <p className="activity__big" aria-live="polite"><bdi dir="ltr">{pages} / {aid.pages}</bdi><small> страниц</small></p>
               {pages >= aid.pages ? <p className="activity__goal" role="status">Цель достигнута</p> : null}
               <div className="activity__row">
                 <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" onClick={() => setPages((v) => Math.max(0, v - 1))} aria-label="Минус страница">
@@ -169,7 +171,7 @@ export function ActivityScreen({
             </div>
           ) : (
             <div className="activity__aid">
-              <p className="activity__big" role="timer" aria-live="off">{clock(aid.kind === "timer" ? left : elapsed)}</p>
+              <p className="activity__big" role="timer" aria-live="off"><bdi dir="ltr">{clock(aid.kind === "timer" ? left : elapsed)}</bdi></p>
               <div className="activity__row">
                 {elapsed === 0 && !running ? (
                   // Nothing starts by itself: the timer is a choice, marking never needs it.
@@ -186,7 +188,7 @@ export function ActivityScreen({
                 ) : null}
               </div>
               {finishedTimer ? <p className="activity__note" role="status">Время вышло. Можно отметить, когда будет удобно.</p> : null}
-              {shownMinutes !== undefined && !confirm ? <p className="activity__note activity__focus" data-focus-minutes={shownMinutes}>В журнал запишется: {shownMinutes} мин фокуса</p> : null}
+              {shownMinutes !== undefined && !confirm ? <p className="activity__note activity__focus" data-focus-minutes={shownMinutes}>В журнал запишется: <bdi dir="ltr">{shownMinutes} мин</bdi> фокуса</p> : null}
             </div>
           )}
           {goal.sphere === "finance" ? <p className="activity__note" data-no-amounts="true">Суммы в игре не нужны и нигде не сохраняются.</p> : null}

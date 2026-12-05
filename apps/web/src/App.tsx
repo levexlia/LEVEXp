@@ -65,8 +65,9 @@ import { useReducedMotion } from "./theme/useReducedMotion";
 import { KitIcon, SPHERE_ICON } from "./map/KitIcon";
 import { Logo } from "./Logo";
 import { ServerDown } from "./ServerDown";
-import { displayTitle, fill, formatNumber, marksLine, noXpText, pinLimit, placeLabel, placeLocked } from "./i18n";
+import { RU_BLOCK, displayTitle, fill, formatNumber, marksLine, noXpText, pinLimit, placeLabel, placeLocked } from "./i18n";
 import { Ltr } from "./i18n/Mixed";
+import { LocaleSwitch } from "./i18n/LocaleSwitch";
 import { useI18n } from "./i18n/useI18n";
 
 /** Heavy screens stay out of the first load. The map, «Сегодня» and the tab bar do not wait for them. */
@@ -579,7 +580,7 @@ export function App() {
       <main>
         {error ? (
           <p className="banner bad" role="alert">
-            {error}
+            <span className="lx-plain" dir="auto">{error}</span>
             <button type="button" className="quiet" onClick={() => setError(null)}>Скрыть</button>
           </p>
         ) : null}
@@ -591,7 +592,7 @@ export function App() {
           </div>
         ) : null}
         {!loading && building ? (
-          <section className="builder-page" aria-labelledby="builder-head">
+          <section className="builder-page" aria-labelledby="builder-head" {...RU_BLOCK}>
             <header className="page-head">
               <button
                 type="button"
@@ -861,7 +862,7 @@ function Resources({ player, reducedMotion }: { player: Player | null; reducedMo
   const rows = sphereRows(player?.progress.xpBySphere ?? {}, player?.progress.level ?? 1);
   const empty = rows.every((row) => row.zero);
   return (
-    <section className="panel" aria-labelledby="resources-title">
+    <section className="panel" aria-labelledby="resources-title" {...RU_BLOCK}>
       <h2 id="resources-title" className="sr-only">Ресурсы</h2>
       {empty ? <EmptyState kind="resources" art="empty_resources" line="Сферы заполнятся после первой миссии." reducedMotion={reducedMotion} /> : null}
       <p className="empty">XP по сферам: за каждую выполненную миссию с начислением.</p>
@@ -906,7 +907,7 @@ function Profile({
   return (
     <section className="panel profile" aria-labelledby="profile-title">
       <h2 id="profile-title" className="sr-only">Профиль</h2>
-      <div className="profile-hero">
+      <div className="profile-hero" {...RU_BLOCK}>
         {/* Always «Портрет» (Игрок, 01.12): shoulders up, hex frame, two tones. No view switcher. */}
         <Portrait config={config} cheer={cheer} title="Мой персонаж" />
         <div className="profile-id">
@@ -921,18 +922,18 @@ function Profile({
             />
           ) : (
             <>
-              <strong>{player?.nickname ?? "Игрок"}</strong>
+              <strong className="lx-plain" dir="auto">{player?.nickname ?? "Игрок"}</strong>
               <button type="button" className="quiet rename" onClick={() => setEditing(true)}>Сменить ник</button>
             </>
           )}
           {player?.title ? <span>{player.title}</span> : null}
-          {player ? <span className="profile-level"><span>Уровень {player.progress.level}</span> · <span className="num">{player.progress.xp % XP_PER_LEVEL}/{XP_PER_LEVEL}</span> XP</span> : null}
+          {player ? <span className="profile-level"><span>Уровень {player.progress.level}</span> · <bdi dir="ltr" className="num">{player.progress.xp % XP_PER_LEVEL}/{XP_PER_LEVEL} XP</bdi></span> : null}
           <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" onClick={onEdit}><span className="lx-btn__in">Собрать персонажа</span></button>
         </div>
       </div>
       {/* ≥ 1024px: hero and gallery on the left, the journal on the right (grid areas in theme/levex-pro.css). */}
       {journal ? <div className="journal">{journal}</div> : null}
-      <div className="gallery-block">
+      <div className="gallery-block" {...RU_BLOCK}>
       <h3>Галерея</h3>
       {placements.length === 0 ? (
         <div className="empty-state" data-empty="gallery">
@@ -947,7 +948,7 @@ function Profile({
         {placements.map((placement) => (
           <li key={placement.artifactId}>
             {placement.artifact.imageUrl ? <img src={placement.artifact.imageUrl} alt={placement.artifact.title} /> : <span className="gallery__none">Без фото</span>}
-            <em title={placement.artifact.title}>{placement.artifact.title}</em>
+            <em className="lx-plain" dir="auto" title={placement.artifact.title}>{placement.artifact.title}</em>
           </li>
         ))}
       </ul>
@@ -1041,19 +1042,6 @@ function DemoBadge() {
       {t.header.demo}
       <span className="sr-only">{t.header.demoSr}</span>
     </p>
-  );
-}
-
-function LocaleSwitch() {
-  const { locale, setLocale, t } = useI18n();
-  return (
-    <label className="locale-switch">
-      <span className="sr-only">{t.locale.label}</span>
-      <select aria-label={t.locale.label} value={locale} onChange={(event) => setLocale(event.target.value === "he" ? "he" : "ru")}>
-        <option value="he">{t.locale.he}</option>
-        <option value="ru">{t.locale.ru}</option>
-      </select>
-    </label>
   );
 }
 
