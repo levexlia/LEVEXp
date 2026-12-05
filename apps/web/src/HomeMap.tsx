@@ -35,10 +35,10 @@ export function HomeMap({
       <svg
         className="district"
         viewBox={`${MAP_VIEW.x} ${MAP_VIEW.y} ${MAP_VIEW.w} ${MAP_VIEW.h}`}
-        role="img"
+        role="group"
         aria-label={`Карта: ${MAP_NODES.map((node) => node.name).join(", ")}`}
       >
-        <image href={MAP_SVG} x="0" y="0" width={SCENE_SIZE.w} height={SCENE_SIZE.h} pointerEvents="none" />
+        <image href={MAP_SVG} x="0" y="0" width={SCENE_SIZE.w} height={SCENE_SIZE.h} pointerEvents="none" aria-hidden="true" />
         {SPOTS.map((spot) => (
           <Dome key={spot.id} spot={spot} state={state(spot.id)} reducedMotion={reducedMotion} />
         ))}

@@ -89,6 +89,8 @@ const RING_ON_PARENT: Record<string, string> = {
 };
 /** Text fields: the ring is an inset border/shadow already (never an outline). */
 const FIELDS = [".lx-field input", ".lx-field select", ".lx-chat__field"];
+/** The primary button's focus edge: clipped on purpose, sitting under an unclipped outline on the button. */
+const FOCUS_EDGE = [".lx-btn--primary:focus-visible::before"];
 /** Not focusable: containers, cards, badges, decoration (the place chips on the map are aria-hidden, tabindex -1;
  *  .lx-chip-q is not used by any component; filter chips switch the clip off). */
 const NOT_CONTROLS = [
@@ -108,7 +110,7 @@ describe("every clip-path rule is classified", () => {
       if (!clip || clip === "none" || rule.media.includes("forced-colors")) continue;
       for (const s of rule.selectors) clipped.add(norm(s));
     }
-    const known = new Set([...Object.keys(CLIPPED_CONTROLS), ...Object.keys(RING_ON_PARENT), ...FIELDS, ...NOT_CONTROLS].map(norm));
+    const known = new Set([...Object.keys(CLIPPED_CONTROLS), ...Object.keys(RING_ON_PARENT), ...FOCUS_EDGE, ...FIELDS, ...NOT_CONTROLS].map(norm));
     expect([...clipped].filter((s) => !known.has(s)).sort(), "unclassified clip-path selectors").toEqual([]);
   });
 });
@@ -132,17 +134,47 @@ describe("cut-corner controls: focused vs not focused", () => {
     });
   }
 
-  it("the primary button keeps exactly its glow token (focus adds or changes nothing in filter)", () => {
+  it("the primary button keeps its glow, and its focus ring sits outside the clip", () => {
     const off = resolve([".lx-btn", ".lx-btn--primary"]);
-    const on = resolve([".lx-btn", ".lx-btn--primary", ".lx-btn:focus-visible"]);
+    const on = resolve([".lx-btn", ".lx-btn--primary", ".lx-btn:focus-visible", ".lx-btn--primary:focus-visible"]);
     expect(off.get("filter")).toBe("var(--lx-glow-btn)");
     expect(on.get("filter")).toBe("var(--lx-glow-btn)");
+    expect(off.get("background")).toBe("var(--lx-grad-neon)");
+    expect(off.get("clip-path")).toMatch(/^polygon/);
+    // clip off, so the outline is not eaten; the chamfer moves to ::before
+    expect(on.get("clip-path")).toBe("none");
+    expect(on.get("background")).toBe("transparent");
+    expect(on.get("outline")).toBe("var(--lx-ring)");
+    expect(on.get("outline-offset")).toBe("var(--lx-ring-offset)");
+    expect(on.get("box-shadow")).toBe("0 0 0 var(--lx-ring-offset) var(--lx-bg-deep)");
+    expect(hasBlur(on.get("box-shadow") ?? "")).toBe(false);
+    const edge = resolve([".lx-btn--primary:focus-visible::before"]);
+    expect(edge.get("background")).toBe("var(--lx-grad-neon)");
+    expect(edge.get("clip-path")).toMatch(/^polygon\(var\(--c\)/);
+    const inner = resolve([".lx-btn > .lx-btn__in", ".lx-btn:focus-visible > .lx-btn__in", ".lx-btn--primary:focus-visible > .lx-btn__in"]);
+    expect(inner.get("box-shadow")).toBe("var(--lx-ring-inset)");
+    expect(inner.get("z-index")).toBe("1");
     for (const rule of RULES) {
       if (rule.selectors.some((s) => s.includes(":focus-visible"))) {
         expect(rule.decls.has("filter"), rule.selectors.join(", ")).toBe(false);
         expect(hasBlur(rule.decls.get("box-shadow") ?? ""), rule.selectors.join(", ")).toBe(false);
       }
     }
+  });
+
+  it("«Включить заметки» shares the checkbox inner ring (2px cyan token, not a separate outline)", () => {
+    const on = resolve([".lx-check__box", ".lx-check input:focus-visible + .lx-check__box"]);
+    expect(on.get("border-color")).toBe("var(--lx-ring-color)");
+    expect(on.get("box-shadow")).toBe("var(--lx-ring-inset)");
+    expect(on.get("outline") ?? "none").toMatch(/^(none|0)/);
+    const css = sources.map((source) => source.css).join("\n");
+    expect(css).not.toMatch(/\.lx-week__notes input:focus-visible/);
+  });
+
+  it("step checkboxes use the same outline ring", () => {
+    const ring = resolve([".activity__steps input:focus-visible"]);
+    expect(ring.get("outline")).toBe("var(--lx-ring)");
+    expect(ring.get("outline-offset")).toBe("var(--lx-ring-offset)");
   });
 
   it("the photo picker label and «Вернуть»/«Отменить» outside the hit wrapper get the same ring", () => {
@@ -202,9 +234,11 @@ describe("the shared ring", () => {
     for (const sel of [".lx-btn", ".lx-btn > .lx-btn__in", ".lx-undo", ".lx-undo > .lx-undo__in", ".lx-week__nav button", ".lx-check__box"]) {
       expect(resolve([sel], media).get("clip-path"), sel).toBe("none");
     }
-    for (const sel of [".lx-btn:focus-visible", ".lx-undo-hit:focus-visible > .lx-undo", ".lx-week__nav button:focus-visible", ".lx-check input:focus-visible + .lx-check__box", ".quiet:focus-visible", ".filter-chip:focus-visible"]) {
+    for (const sel of [".lx-btn:focus-visible", ".lx-btn--primary:focus-visible", ".lx-undo-hit:focus-visible > .lx-undo", ".lx-week__nav button:focus-visible", ".lx-check input:focus-visible + .lx-check__box", ".quiet:focus-visible", ".filter-chip:focus-visible", ".activity__steps input:focus-visible"]) {
       expect(resolve([sel], media).get("outline"), sel).toBe("2px solid Highlight");
     }
+    expect(resolve([".lx-btn--primary:focus-visible"], media).get("box-shadow")).toBe("none");
+    expect(resolve([".lx-btn--primary:focus-visible::before"], media).get("content")).toBe("none");
   });
 });
 
@@ -239,5 +273,15 @@ describe("contrast ≥ 3:1", () => {
     ];
     expect(fills.length).toBeGreaterThanOrEqual(10);
     for (const fill of fills) expect(contrast(ring, fill), fill).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the primary ring is ≥ 3:1 on the page and on its dark halo, and field borders are ≥ 3:1 on their fills", () => {
+    const deep = token("--lx-bg-deep");
+    expect(contrast(ring, token("--lx-bg"))).toBeGreaterThanOrEqual(3);
+    expect(contrast(ring, deep)).toBeGreaterThanOrEqual(3);
+    const line = token("--lx-line-control");
+    for (const fill of ["#060a22", "#070b22", token("--lx-bg"), token("--lx-panel"), token("--lx-bg-deep")]) {
+      expect(contrast(line, fill), fill).toBeGreaterThanOrEqual(3);
+    }
   });
 });

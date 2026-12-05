@@ -45,6 +45,24 @@ const ACCESSORY_LABEL: Record<Accessory, string> = {
 const skinPalettes = manifest.recolor.skin.palettes as Record<SkinTone, { main: string }>;
 const hairPalettes = manifest.recolor.hair.palettes as Record<HairColor, { main: string }>;
 
+/** Colour names for the icon-only swatches. They name the colour («цвет» / «тон»), not the player. */
+const HAIR_COLOR_LABEL: Record<HairColor, string> = {
+  chestnut: "Каштановый",
+  black: "Чёрный",
+  blonde: "Блонд",
+  ginger: "Рыжий",
+  pink: "Розовый",
+  cyan: "Бирюзовый",
+};
+const SKIN_TONE_LABEL: Record<SkinTone, string> = {
+  porcelain: "Фарфор",
+  fair: "Светлый",
+  default: "Средний",
+  tan: "Загар",
+  brown: "Коричневый",
+  deep: "Тёмный",
+};
+
 export function AvatarBuilder({
   value,
   busy,
@@ -87,6 +105,7 @@ export function AvatarBuilder({
             values={SKIN_TONES}
             selected={value.skinTone}
             color={(id) => skinPalettes[id].main}
+            name={(id) => SKIN_TONE_LABEL[id]}
             onPick={(skinTone) => onChange({ ...value, skinTone })}
           />
         ) : null}
@@ -105,6 +124,7 @@ export function AvatarBuilder({
               values={HAIR_COLORS}
               selected={value.hairColor}
               color={(id) => hairPalettes[id].main}
+              name={(id) => HAIR_COLOR_LABEL[id]}
               onPick={(hairColor) => onChange({ ...value, hairColor })}
             />
           </>
@@ -193,12 +213,14 @@ function Swatches<T extends string>({
   values,
   selected,
   color,
+  name,
   onPick,
 }: {
   label: string;
   values: readonly T[];
   selected: T;
   color: (value: T) => string;
+  name: (value: T) => string;
   onPick: (value: T) => void;
 }) {
   return (
@@ -211,7 +233,7 @@ function Swatches<T extends string>({
             type="button"
             className={value === selected ? "swatch on" : "swatch"}
             style={{ background: color(value) }}
-            aria-label={value}
+            aria-label={name(value)}
             aria-pressed={value === selected}
             onClick={() => onPick(value)}
           />
