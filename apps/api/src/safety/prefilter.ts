@@ -12,9 +12,10 @@ import {
  * Server-only: do not import this module from the web client, and do not log
  * the matched text or the phrase that matched.
  *
- * Normalization follows safety-data/prefilter-phrases.md §3:
- * case, niqqud, separators, runs of 3+ letters → 2, final Hebrew letters, ё→е.
- * Phrases (word and substring) go through the same function as the text.
+ * Normalization: case, niqqud and other combining marks, invisible characters,
+ * separators, final Hebrew letters, ё→е. A run of 2+ identical letters collapses
+ * to one, on the text and on word/substring phrases. Regex sources are not
+ * normalized. The raw PII pass keeps dots and does not collapse letters.
  */
 
 const PHRASES_URL = new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url);
@@ -40,6 +41,7 @@ export interface PrefilterDecision {
 }
 
 const NIQQUD = /[\u0591-\u05BD\u05BF-\u05C7]/g;
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
 const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 
 /** Separator characters from the reference engine, except `.` when `keepDots`. */
@@ -53,19 +55,22 @@ const SEP = separatorPattern(false);
 const SEP_KEEP_DOTS = separatorPattern(true);
 
 /**
- * @param keepDots Keep `.` so PII regexes for e-mail still see dots.
- * Dashes still become spaces, so `052-1234567` matches the phone regex.
+ * @param keepDots Raw-text pass for PII regexes. Keeps `.` so e-mail still matches,
+ * and does not collapse repeated letters. Word and substring phrases use the default.
  */
 export function normalizeForMatch(text: string, keepDots = false): string {
   let value = text.normalize("NFC").toLowerCase();
+  value = value.replace(INVISIBLE, "");
+  value = value.replace(/\p{M}/gu, "");
   value = value.replace(/\u05be/g, " ");
   value = value.replace(NIQQUD, "");
   value = value.replace(/ё/g, "е").replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
   const sep = keepDots ? SEP_KEEP_DOTS : SEP;
   sep.lastIndex = 0;
   value = value.replace(sep, " ");
-  // A run of 3+ identical letters becomes 2. A pair (וו, יי, הה) stays.
-  value = value.replace(/(\p{L})\1{2,}/gu, "$1$1");
+  // Any run of 2+ identical letters becomes one. Not applied to regex sources
+  // (those are not passed here) and not applied on the raw PII pass.
+  if (!keepDots) value = value.replace(/(\p{L})\1+/gu, "$1");
   return value.replace(/ +/g, " ").trim();
 }
 

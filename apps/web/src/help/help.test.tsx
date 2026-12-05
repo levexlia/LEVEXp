@@ -83,10 +83,28 @@ describe("עזרה screen", () => {
     expect(hotline.querySelector('a[href="https://wa.me/972521210105"]')).toBeTruthy();
     expect(hotline.querySelector('a[href^="tel:052"]')).toBeNull();
     expect(document.querySelector('[data-service="1201"] a[href="https://wa.me/972528451201"]')).toBeTruthy();
-    expect(document.querySelector('[data-service="118"] a[href="https://wa.me/972502270118"]')).toBeTruthy();
+    const sms = document.querySelector('[data-service="118"] a[href="sms:0502270118"]');
+    expect(sms?.textContent).toContain("הודעה");
+    expect(sms?.textContent).not.toContain("וואטסאפ");
+    expect(document.querySelector('[data-service="118"] a[href^="https://wa.me"]')).toBeNull();
     expect(document.querySelector('[data-service="100"] a[href^="https://wa.me"]')).toBeNull();
     expect(document.querySelector('[data-service="101"] a[href^="https://wa.me"]')).toBeNull();
     expect(document.querySelector('[data-service="sahar"] a[href^="https://wa.me"]')).toBeNull();
+    for (const link of document.querySelectorAll("a")) {
+      const href = link.getAttribute("href") ?? "";
+      const label = link.textContent ?? "";
+      if (href.startsWith("https://wa.me/")) {
+        expect(href).toMatch(/^https:\/\/wa\.me\/972\d{9}$/);
+        expect(link.getAttribute("rel")).toContain("noopener");
+        expect(link.getAttribute("rel")).toContain("noreferrer");
+      }
+      if (/^(tel:|sms:)/.test(href)) expect(label).not.toContain("וואטסאפ");
+      if (label.includes("וואטסאפ") && !href.startsWith("https://sahar.org.il/help")) {
+        expect(href).toMatch(/^https:\/\/wa\.me\/972\d{9}$/);
+      }
+    }
+    expect(document.body.textContent).not.toContain("ПРИМЕР");
+    expect(document.body.textContent).not.toContain("דוגמה");
     const sahar = document.querySelector('[data-service="sahar"]')!;
     expect(sahar.textContent).not.toContain("אנונימי");
     expect(sahar.textContent).not.toMatch(/05\d/);

@@ -17,7 +17,7 @@ import {
   type SafetySource,
 } from "@levex/domain";
 import type { FastifyInstance } from "fastify";
-import { readPlayerContext } from "./context.js";
+import { contextUserTexts, readPlayerContext } from "./context.js";
 import {
   DEFAULT_MAX_TOKENS,
   DEFAULT_TIMEOUT_MS,
@@ -109,7 +109,8 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
     // Every user turn, not only the last one. Each turn is classified on its own.
     // Client assistant turns are unsigned until HMAC in PR-8, so they are not a signal and are not forwarded.
     const userTexts = [...history.filter((turn) => turn.role === "user").map((turn) => turn.content), current];
-    const keyword = classifyUserTexts(userTexts, phrases);
+    // Open goal titles are the only other user-authored text in the prompt. L2/L3 there is a card, same as a user turn.
+    const keyword = classifyUserTexts([...userTexts, ...contextUserTexts()], phrases);
     const modHits = moderator.enabled ? await moderator.review(userTexts) : [];
     const decision = raised(mergeDecision(keyword, modHits));
 

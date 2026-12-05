@@ -140,7 +140,7 @@ export const HELP_LINES: readonly HelpLine[] = [
     chip: "",
     buttons: [
       { href: "tel:118", action: "שיחה", number: "118", quiet: false },
-      { href: "https://wa.me/972502270118", action: "הודעה / וואטסאפ", number: "050-2270118", quiet: false },
+      { href: "sms:0502270118", action: "הודעה", number: "050-2270118", quiet: false },
     ],
   },
   {
@@ -170,13 +170,6 @@ export const HELP_LINES: readonly HelpLine[] = [
 export function helpPlain(parts: readonly HelpTextPart[]): string {
   return parts.map((part) => part.text).join("");
 }
-
-const dayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: PLAYER_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 
 function gregorianToRD(year: number, month: number, day: number): number {
   const a = Math.floor((14 - month) / 12);
@@ -209,17 +202,46 @@ function yomKippurRD(hebrewYear: number): number {
 }
 
 /**
- * True on the Jerusalem civil date of 10 Tishrei. The eve before sunset is not included.
+ * Minutes from midnight, Asia/Jerusalem, on 9 Tishrei, when 105 starts dialing 100.
+ * 16:00 is before the earliest sunset on the reference dates. Not an astronomical sunset.
+ */
+export const YOM_KIPPUR_EVE_CUTOFF_MINUTES = 16 * 60;
+
+/**
+ * True on 10 Tishrei, and from {@link YOM_KIPPUR_EVE_CUTOFF_MINUTES} on 9 Tishrei.
  * Reference dates (convertdate and hebcal): packages/domain/src/safety.test.ts.
  * 2027-10-11 is 10 Tishrei 5788; 2027-09-11 is not.
  */
-export function isYomKippur(date: Date): boolean {
-  const parts = dayFormat.formatToParts(date);
-  const year = Number(parts.find((part) => part.type === "year")?.value);
-  const month = Number(parts.find((part) => part.type === "month")?.value);
-  const day = Number(parts.find((part) => part.type === "day")?.value);
+function jerusalemClock(date: Date): { year: number; month: number; day: number; minutes: number } {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: PLAYER_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = fmt.formatToParts(date);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: get("year"), month: get("month"), day: get("day"), minutes: (get("hour") % 24) * 60 + get("minute") };
+}
+
+function shiftCivil(year: number, month: number, day: number, delta: number): { year: number; month: number; day: number } {
+  const date = new Date(Date.UTC(year, month - 1, day + delta));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+function isTenTishrei(year: number, month: number, day: number): boolean {
   const rd = gregorianToRD(year, month, day);
   return yomKippurRD(year + 3760) === rd || yomKippurRD(year + 3761) === rd;
+}
+
+export function isYomKippur(date: Date): boolean {
+  const clock = jerusalemClock(date);
+  if (isTenTishrei(clock.year, clock.month, clock.day)) return true;
+  const next = shiftCivil(clock.year, clock.month, clock.day, 1);
+  return isTenTishrei(next.year, next.month, next.day) && clock.minutes >= YOM_KIPPUR_EVE_CUTOFF_MINUTES;
 }
 
 /**

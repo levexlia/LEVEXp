@@ -3,6 +3,30 @@ import { HELP_COPY, HELP_LINES, HELP_REMOTE_UPDATES_ENABLED, helpLinesFor, helpP
 import { CARD_L1_LINE, CARD_L3, cardFor } from "./safetyCards.js";
 import { hasDisallowedContact, redactMissionTitle } from "./safetyContacts.js";
 
+/** A clock time on a civil date in Asia/Jerusalem. */
+function atJerusalem(day: string, hour: number, minute: number): Date {
+  const [year, month, date] = day.split("-").map(Number);
+  const wanted = Date.UTC(year!, (month ?? 1) - 1, date!, hour, minute);
+  let guess = wanted;
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  for (let step = 0; step < 4; step += 1) {
+    const parts = fmt.formatToParts(new Date(guess));
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const got = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"));
+    if (got === wanted) break;
+    guess += wanted - got;
+  }
+  return new Date(guess);
+}
+
 describe("help lines", () => {
   it("lists the six services from the constants, not a three-number set", () => {
     expect(HELP_LINES.map((line) => line.id)).toEqual(["100", "101", "105", "1201", "118", "sahar"]);
@@ -24,9 +48,10 @@ describe("help lines", () => {
     expect(byId["sahar"]!.num).toBeNull();
   });
 
-  it("matches 10 Tishrei from convertdate and hebcal, including 2027-10-11", () => {
+  it("matches 10 Tishrei from convertdate and hebcal, and the 16:00 eve cutoff", () => {
     // Civil dates of 10 Tishrei, checked against Python convertdate and the hebcal converter.
     // 2027-10-11 is Monday, 10 Tishrei 5788. 2027-09-11 is 9 Elul 5787, not Yom Kippur.
+    // 16:00 Asia/Jerusalem on 9 Tishrei is before sunset; it is not an astronomical sunset.
     const yomKippur = [
       "2024-10-12",
       "2025-10-02",
@@ -44,18 +69,22 @@ describe("help lines", () => {
       "2037-09-19",
       "2038-10-09",
     ];
-    const atNoon = (day: string) => new Date(`${day}T09:00:00.000Z`);
     const shift = (day: string, delta: number) => {
       const [year, month, date] = day.split("-").map(Number);
       return new Date(Date.UTC(year!, (month ?? 1) - 1, (date ?? 1) + delta)).toISOString().slice(0, 10);
     };
     const misses: string[] = [];
     for (const day of yomKippur) {
-      if (!isYomKippur(atNoon(day))) misses.push(day);
-      if (isYomKippur(atNoon(shift(day, -1)))) misses.push(`${shift(day, -1)} (day before ${day})`);
-      if (isYomKippur(atNoon(shift(day, 1)))) misses.push(`${shift(day, 1)} (day after ${day})`);
+      const eve = shift(day, -1);
+      const after = shift(day, 1);
+      if (!isYomKippur(atJerusalem(day, 0, 0))) misses.push(`${day} 00:00`);
+      if (!isYomKippur(atJerusalem(day, 23, 59))) misses.push(`${day} 23:59`);
+      if (isYomKippur(atJerusalem(eve, 15, 59))) misses.push(`${eve} 15:59`);
+      if (!isYomKippur(atJerusalem(eve, 16, 0))) misses.push(`${eve} 16:00`);
+      if (isYomKippur(atJerusalem(after, 0, 0))) misses.push(`${after} 00:00`);
+      if (isYomKippur(atJerusalem(after, 16, 0))) misses.push(`${after} 16:00`);
     }
-    if (isYomKippur(atNoon("2027-09-11"))) misses.push("2027-09-11");
+    if (isYomKippur(atJerusalem("2027-09-11", 16, 0))) misses.push("2027-09-11 16:00");
     expect(misses).toEqual([]);
   });
 

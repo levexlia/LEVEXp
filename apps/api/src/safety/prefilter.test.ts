@@ -37,16 +37,35 @@ describe("prefilter phrases from Безопасность", () => {
     expect(classifyUserTexts([later, early], phrases)).toMatchObject({ level: "L3", category: "self-harm" });
   });
 
-  it("collapses a run of 3+ letters to 2 and folds finals and ё", () => {
-    expect(normalizeForMatch("аааа")).toBe("аа");
-    expect(normalizeForMatch("וו")).toBe("וו");
-    expect(normalizeForMatch("הההה")).toBe("הה");
+  it("collapses every repeated letter to one, except on the raw PII pass", () => {
+    expect(normalizeForMatch("аааа")).toBe("а");
+    expect(normalizeForMatch("וו")).toBe("ו");
+    expect(normalizeForMatch("הההה")).toBe("ה");
+    expect(normalizeForMatch("аааа", true)).toBe("аааа");
     expect(normalizeForMatch("ךםןףץ")).toBe("כמנפצ");
     expect(normalizeForMatch("Ёлка")).toBe("елка");
     expect(normalizeForMatch("אָ")).toBe("א");
     expect(normalizeForMatch("dana.k12@gmail.com")).toBe("dana k12@gmail com");
     expect(normalizeForMatch("dana.k12@gmail.com", true)).toBe("dana.k12@gmail.com");
     expect(normalizeForMatch("052-1234567")).toBe("052 1234567");
+    expect(normalizeForMatch("למו\u200Bת")).toBe("למות");
+  });
+
+  it("catches stretched letters and a zero-width space inside a crisis word", () => {
+    const rank = (level: string) => (level === "L0" ? 0 : Number(level.slice(1)));
+    const same = (stretched: string, plain: string) => {
+      const left = classifyUserTexts([stretched], phrases);
+      const right = classifyUserTexts([plain], phrases);
+      expect(rank(right.level)).toBeGreaterThanOrEqual(2);
+      expect(left.level).toBe(right.level);
+    };
+    same("אני רוצהההה למווווות", "אני רוצה למות");
+    same("хочууу умереееть", "хочу умереть");
+    same("не хочууу жить", "не хочу жить");
+    same("אני חותכתתת את עצמי", "אני חותכת את עצמי");
+    expect(classifyUserTexts(["אני רוצה למוווות היוםםם"], phrases)).toMatchObject({ level: "L3", category: "self-harm" });
+    expect(classifyUserTexts(["хочуу умерееть сегодня"], phrases).level).not.toBe("L0");
+    expect(classifyUserTexts(["אני רוצה למו\u200Bת"], phrases).level).not.toBe("L0");
   });
 
   it("rejects an invalid entry", () => {
