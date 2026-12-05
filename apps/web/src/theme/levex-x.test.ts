@@ -46,6 +46,12 @@ describe("levex-x (scene14) art kit", () => {
     }
     expect(readFileSync(join(art, "fonts/OFL-Tektur.txt"), "utf8")).toContain("SIL Open Font License, Version 1.1");
     expect(readFileSync(join(art, "fonts/OFL-JetBrainsMono.txt"), "utf8")).toContain("SIL Open Font License, Version 1.1");
+    // The page loads the woff2 subsets. The TTF files stay next to them (the token paths above).
+    expect(css).toContain('url("/art/scene14/fonts/Tektur-Variable.woff2")');
+    expect(css).toContain('url("/art/scene14/fonts/JetBrainsMono-Variable.woff2")');
+    expect(css).toContain("font-display: swap");
+    expect(existsSync(join(art, "fonts/Tektur-Variable.woff2"))).toBe(true);
+    expect(existsSync(join(art, "fonts/JetBrainsMono-Variable.woff2"))).toBe(true);
   });
 
   it("ships self-contained SVGs (no external files or fonts)", () => {

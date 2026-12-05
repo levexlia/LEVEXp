@@ -19,7 +19,7 @@ import {
   type MapNodeId,
   type ReflectionFeeling,
 } from "@levex/domain";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   askAssistant,
   completeGoal,
@@ -45,8 +45,7 @@ import {
   type Player,
 } from "./api";
 import { Portrait } from "./avatar/Portrait";
-import { AvatarBuilder } from "./AvatarBuilder";
-import { AssistantChat } from "./assistant/AssistantChat";
+import { ScreenFallback } from "./ScreenFallback";
 import { ASSISTANT_ROBOT_SIZE, ROBOT_STATES, happyRobotSrc, robotSrc, type RobotState } from "./assistant/art";
 import { JoyMap, type MapJoy } from "./assistant/JoyMap";
 import { Milestone } from "./assistant/Milestone";
@@ -58,8 +57,6 @@ import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
 import { Check, PhotoPick, Toast } from "./Controls";
 import { HomeMap, mapStates } from "./HomeMap";
 import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Missions";
-import { PlaceSheet } from "./PlaceSheet";
-import { ActivityScreen } from "./daily/ActivityScreen";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
 import { availableOn, planChips, placeName, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
 import { segments } from "./map/placeSheet";
@@ -69,7 +66,14 @@ import { useReducedMotion } from "./theme/useReducedMotion";
 import { KitIcon, SPHERE_ICON } from "./map/KitIcon";
 import { Logo } from "./Logo";
 import { ServerDown } from "./ServerDown";
-import { TodayRecords, WeekJournal } from "./journal/Journal";
+
+/** Heavy screens stay out of the first load. The map, «Сегодня» and the tab bar do not wait for them. */
+const AvatarBuilder = lazy(() => import("./AvatarBuilder").then((m) => ({ default: m.AvatarBuilder })));
+const AssistantChat = lazy(() => import("./assistant/AssistantChat").then((m) => ({ default: m.AssistantChat })));
+const ActivityScreen = lazy(() => import("./daily/ActivityScreen").then((m) => ({ default: m.ActivityScreen })));
+const PlaceSheet = lazy(() => import("./PlaceSheet").then((m) => ({ default: m.PlaceSheet })));
+const TodayRecords = lazy(() => import("./journal/Journal").then((m) => ({ default: m.TodayRecords })));
+const WeekJournal = lazy(() => import("./journal/Journal").then((m) => ({ default: m.WeekJournal })));
 
 type Tab = "map" | "missions" | "resources" | "profile";
 
@@ -591,6 +595,7 @@ export function App() {
               </button>
               <h2 id="builder-head">Собрать персонажа</h2>
             </header>
+            <Suspense fallback={<ScreenFallback />}>
             <AvatarBuilder
               value={draft}
               busy={busy}
@@ -632,6 +637,7 @@ export function App() {
                 />
               }
             />
+            </Suspense>
           </section>
         ) : null}
         {!loading && !building && tab === "map" ? (
@@ -710,10 +716,10 @@ export function App() {
             placements={placements}
             busy={busy}
             journal={
-              <>
+              <Suspense fallback={<ScreenFallback />}>
                 <TodayRecords goals={goals} now={new Date()} busy={busy} pendingId={pendingUndo} onUndo={(goal) => void undoRecord(goal)} onRedo={(goal) => void redoRecord(goal)} />
                 <WeekJournal goals={goals} now={new Date()} onNotice={say} />
-              </>
+              </Suspense>
             }
             onEdit={() => { setDraft(config); setBuilding(true); }}
             onRename={async (nickname) => {
@@ -739,6 +745,7 @@ export function App() {
       <Toast toast={toast} onDone={hideToast} />
 
       {nodeId ? (
+        <Suspense fallback={<ScreenFallback />}>
         <PlaceSheet
           id={nodeId}
           state={states.get(nodeId) ?? "locked"}
@@ -757,9 +764,11 @@ export function App() {
             setProof({ goal: goals.find((goal) => goal.id === goalId) ?? null });
           }}
         />
+        </Suspense>
       ) : null}
 
       {chat ? (
+        <Suspense fallback={<ScreenFallback />}>
         <AssistantChat
           ask={askAssistant}
           onClose={closeChat}
@@ -770,6 +779,7 @@ export function App() {
           praise={pendingPraise(lastPraise, goals, new Date(), praised.current)}
           onPraised={onPraised}
         />
+        </Suspense>
       ) : null}
 
       {milestone !== null ? (
@@ -798,7 +808,9 @@ export function App() {
       ) : null}
 
       {activity ? (
-        <ActivityScreen goal={activity} busy={busy} reducedMotion={reducedMotion} onDone={finish} onClose={closeActivity} />
+        <Suspense fallback={<ScreenFallback />}>
+          <ActivityScreen goal={activity} busy={busy} reducedMotion={reducedMotion} onDone={finish} onClose={closeActivity} />
+        </Suspense>
       ) : null}
 
       {/* «Как прошло?» waits until the new-level moment (C) is closed: never under its dimmer. */}

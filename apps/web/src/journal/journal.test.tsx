@@ -115,7 +115,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     render(<App />);
     await screen.findByText(/с отметками из 7/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
-    const today = screen.getByRole("region", { name: "Сегодня · вт 24" });
+    const today = await screen.findByRole("region", { name: "Сегодня · вт 24" });
     expect(today.textContent).toContain("Если запись сделана по ошибке, её можно отменить. Это можно сделать до конца дня.");
     const row = today.querySelector('[data-entry="t"]')!;
     expect(row.querySelector(".lx-entry__meta")?.textContent).toBe("Дух · Парк");

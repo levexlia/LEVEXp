@@ -135,7 +135,7 @@ describe("playtest fixes", () => {
     // The builder is a page with «Назад»; the tab bar stays.
     expect(screen.getByRole("button", { name: "← Назад" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Разделы" })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Создать по фото" })).toHaveLength(1);
+    expect(await screen.findAllByRole("button", { name: "Создать по фото" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Готово" }));
     await screen.findByRole("img", { name: "Мой персонаж" });
     expect(meters()).toContain("01");
