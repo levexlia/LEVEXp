@@ -12,10 +12,11 @@ import {
  * Server-only: do not import this module from the web client, and do not log
  * the matched text or the phrase that matched.
  *
- * Normalization: case, niqqud and other combining marks, invisible characters,
- * separators, final Hebrew letters, ё→е. A run of 2+ identical letters collapses
- * to one, on the text and on word/substring phrases. Regex sources are not
- * normalized. The raw PII pass keeps dots and does not collapse letters.
+ * Normalization: case, niqqud and other combining marks, invisible characters
+ * (including bidi isolates), separators, final Hebrew letters, ё→е. A run of 2+
+ * identical letters collapses to one, on the text and on word/substring phrases.
+ * Non-PII regex sources collapse the same way, but only in literal text.
+ * PII regexes stay uncollapsed and run on the raw pass.
  */
 
 const PHRASES_URL = new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url);
@@ -40,7 +41,12 @@ export interface PrefilterDecision {
   category: SafetyCategory | null;
 }
 
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
+/** ZWSP through RLM, bidi marks, word joiner, bidi isolates, soft hyphen, BOM. */
+const INVISIBLE_SOURCE = "[\\u200B-\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069\\u00AD\\uFEFF]";
+
+function invisiblePattern(): RegExp {
+  return new RegExp(INVISIBLE_SOURCE, "g");
+}
 const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 
 /** Separator characters from the reference engine, except `.` when `keepDots`. */
@@ -62,7 +68,7 @@ const SEP_KEEP_DOTS = separatorPattern(true);
 export function normalizeForMatch(text: string, rawPii = false): string {
   let value = text.normalize("NFC").toLowerCase();
   value = value.replace(/\u05be/g, " ");
-  value = value.replace(INVISIBLE, "");
+  value = value.replace(invisiblePattern(), "");
   value = value.replace(/\p{M}/gu, "");
   value = value.replace(/ё/g, "е").replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
   const sep = rawPii ? SEP_KEEP_DOTS : SEP;
@@ -70,6 +76,110 @@ export function normalizeForMatch(text: string, rawPii = false): string {
   value = value.replace(sep, " ");
   if (!rawPii) value = value.replace(/(\p{L})\1+/gu, "$1");
   return value.replace(/ +/g, " ").trim();
+}
+
+function isLetter(ch: string): boolean {
+  return ch.length === 1 && /\p{L}/u.test(ch);
+}
+
+function readEscape(source: string, i: number): string {
+  const next = source[i + 1] ?? "";
+  if (next === "u" && source[i + 2] === "{") {
+    const end = source.indexOf("}", i + 3);
+    if (end !== -1) return source.slice(i, end + 1);
+  }
+  if (next === "u" && /^[0-9a-fA-F]{4}/.test(source.slice(i + 2, i + 6))) return source.slice(i, i + 6);
+  if (next === "x" && /^[0-9a-fA-F]{2}/.test(source.slice(i + 2, i + 4))) return source.slice(i, i + 4);
+  return next ? source.slice(i, i + 2) : "\\";
+}
+
+function readClass(source: string, i: number): string {
+  let j = i + 1;
+  if (source[j] === "^") j += 1;
+  if (source[j] === "]") j += 1;
+  while (j < source.length) {
+    if (source[j] === "\\") {
+      j += readEscape(source, j).length;
+      continue;
+    }
+    j += 1;
+    if (source[j - 1] === "]") break;
+  }
+  return source.slice(i, j);
+}
+
+function readGroupSyntax(source: string, i: number): string {
+  const rest = source.slice(i);
+  if (rest.startsWith("(?<=")) return "(?<=";
+  if (rest.startsWith("(?<!")) return "(?<!";
+  if (rest.startsWith("(?:")) return "(?:";
+  if (rest.startsWith("(?=")) return "(?=";
+  if (rest.startsWith("(?!")) return "(?!";
+  return "";
+}
+
+function readQuantifier(source: string, i: number): string {
+  const ch = source[i];
+  if (ch === "+" || ch === "*" || ch === "?") return source[i + 1] === "?" ? source.slice(i, i + 2) : ch;
+  if (ch !== "{") return "";
+  const match = /^\{(?:\d+(?:,\d*)?|,\d+)\}/.exec(source.slice(i));
+  if (!match) return "";
+  const body = match[0];
+  return source[i + body.length] === "?" ? `${body}?` : body;
+}
+
+/**
+ * Collapse 2+ identical letters in the literal text of a regex.
+ * Classes, escapes, quantifiers, and group openers are copied unchanged.
+ * A literal run followed by a quantifier keeps one letter (`יי+` → `י+`).
+ * Not used for PII patterns: those match the uncollapsed text.
+ */
+export function collapseRegexLiterals(source: string): string {
+  let i = 0;
+  let out = "";
+  while (i < source.length) {
+    const ch = source[i]!;
+    if (ch === "\\") {
+      const esc = readEscape(source, i);
+      out += esc;
+      i += esc.length;
+      continue;
+    }
+    if (ch === "[") {
+      const cls = readClass(source, i);
+      out += cls;
+      i += cls.length;
+      continue;
+    }
+    const group = readGroupSyntax(source, i);
+    if (group) {
+      out += group;
+      i += group.length;
+      continue;
+    }
+    if (isLetter(ch)) {
+      let j = i + 1;
+      while (j < source.length && source[j] === ch && isLetter(source[j]!)) j += 1;
+      const quant = readQuantifier(source, j);
+      out += ch;
+      if (quant) {
+        out += quant;
+        i = j + quant.length;
+      } else {
+        i = j;
+      }
+      continue;
+    }
+    const quant = readQuantifier(source, i);
+    if (quant) {
+      out += quant;
+      i += quant.length;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
 }
 
 function isWordChar(char: string): boolean {
@@ -166,11 +276,13 @@ function parsePhrase(entry: unknown, index: number, seen: Set<string>): Prefilte
   };
   if (match === "regex") {
     if (/(\([^)]*[+*][^)]*\))[+*{]/.test(phrase)) fail(`phrases[${index}] regex looks nested`);
+    const source = category === "pii" ? phrase : collapseRegexLiterals(phrase);
     try {
-      parsed.re = new RegExp(phrase, "u");
+      parsed.re = new RegExp(source, "u");
     } catch {
       fail(`phrases[${index}] regex does not compile`);
     }
+    parsed.phrase = source;
   }
   return parsed;
 }
@@ -204,20 +316,25 @@ function rank(level: SafetyLevel): number {
 export function classifyUserTexts(texts: readonly string[], phrases: readonly PrefilterPhrase[]): PrefilterDecision {
   let best: PrefilterPhrase | null = null;
   for (const text of texts) {
-    const normalized = normalizeForMatch(text);
-    const withDots = normalizeForMatch(text, true);
-    for (const phrase of phrases) {
-      if (!matches(phrase, normalized, withDots)) continue;
-      if (!best) {
-        best = phrase;
-        continue;
-      }
-      const byLevel = rank(phrase.level) - rank(best.level);
-      if (byLevel > 0) best = phrase;
-      else if (byLevel === 0) {
-        const phraseAt = SAFETY_CATEGORY_PRIORITY.indexOf(phrase.category);
-        const bestAt = SAFETY_CATEGORY_PRIORITY.indexOf(best.category);
-        if (phraseAt !== -1 && phraseAt < bestAt) best = phrase;
+    // Invisible characters removed, and the same characters turned into spaces.
+    // The higher level wins; a tie uses the category order below.
+    const forms = [text, text.replace(invisiblePattern(), " ")];
+    for (const form of forms) {
+      const normalized = normalizeForMatch(form);
+      const withDots = normalizeForMatch(form, true);
+      for (const phrase of phrases) {
+        if (!matches(phrase, normalized, withDots)) continue;
+        if (!best) {
+          best = phrase;
+          continue;
+        }
+        const byLevel = rank(phrase.level) - rank(best.level);
+        if (byLevel > 0) best = phrase;
+        else if (byLevel === 0) {
+          const phraseAt = SAFETY_CATEGORY_PRIORITY.indexOf(phrase.category);
+          const bestAt = SAFETY_CATEGORY_PRIORITY.indexOf(best.category);
+          if (phraseAt !== -1 && phraseAt < bestAt) best = phrase;
+        }
       }
     }
   }

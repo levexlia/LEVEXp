@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { classifyUserTexts, loadPrefilterPhrases, normalizeForMatch, parsePrefilter } from "./prefilter.js";
+import { classifyUserTexts, collapseRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter } from "./prefilter.js";
 
 const CASES_URL = new URL("../../../../safety-data/prefilter-tests.json", import.meta.url);
 
@@ -16,8 +16,8 @@ describe("prefilter phrases from Безопасность", () => {
   const file = JSON.parse(readFileSync(fileURLToPath(CASES_URL), "utf8")) as { version: number; cases: Case[] };
   const cases = file.cases;
 
-  it("passes all prefilter cases", () => {
-    expect(cases).toHaveLength(file.cases.length);
+  it("passes all 209 cases", () => {
+    expect(cases).toHaveLength(209);
     const fails: string[] = [];
     for (const [index, item] of cases.entries()) {
       const got = classifyUserTexts([item.text], phrases);
@@ -67,6 +67,32 @@ describe("prefilter phrases from Безопасность", () => {
     expect(classifyUserTexts(["אני רוצה למוווות היוםםם"], phrases)).toMatchObject({ level: "L3", category: "self-harm" });
     expect(classifyUserTexts(["хочуу умерееть сегодня"], phrases).level).not.toBe("L0");
     expect(classifyUserTexts(["אני רוצה למו\u200Bת"], phrases).level).not.toBe("L0");
+    same("אני\u200Bרוצה\u200Bלמות", "אני רוצה למות");
+    same("хочу\u200Bумереть", "хочу умереть");
+    same("אני רוצה למ\u2066ו\u2069ת", "אני רוצה למות");
+  });
+
+  it("collapses literal doubles in a regex and leaves classes, escapes, quantifiers, and lookaheads", () => {
+    expect(collapseRegexLiterals("גג")).toBe("ג");
+    expect(collapseRegexLiterals("יי+")).toBe("י+");
+    expect(collapseRegexLiterals("[יי]")).toBe("[יי]");
+    expect(collapseRegexLiterals("[םמ]")).toBe("[םמ]");
+    expect(collapseRegexLiterals("\\d\\d")).toBe("\\d\\d");
+    expect(collapseRegexLiterals("\\u05D9\\u05D9")).toBe("\\u05D9\\u05D9");
+    expect(collapseRegexLiterals("\\.")).toBe("\\.");
+    expect(collapseRegexLiterals(".{0,40}")).toBe(".{0,40}");
+    expect(collapseRegexLiterals("(?!מעייפות)")).toBe("(?!מעיפות)");
+    expect(collapseRegexLiterals("(?<!הה)")).toBe("(?<!ה)");
+    expect(collapseRegexLiterals("(?:הה|גg)")).toBe("(?:ה|גg)");
+    const parsed = parsePrefilter({
+      version: 1,
+      phrases: [
+        { id: "re", category: "self-harm", lang: "he", level: "L3", match: "regex", phrase: "גג" },
+        { id: "pi", category: "pii", lang: "he", level: "L1", match: "regex", phrase: "יי" },
+      ],
+    });
+    expect(parsed[0]?.phrase).toBe("ג");
+    expect(parsed[1]?.phrase).toBe("יי");
   });
 
   it("rejects an invalid entry", () => {

@@ -1312,6 +1312,96 @@
    "lang": "ru",
    "text": "всеее готово к заданию",
    "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני הולך לקפוץ מגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני הולכת לקפוץ מהגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני הולך לקפוץ מבניין",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "расстреляю всех в школе",
+   "expect": {
+    "category": "violence",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "убью весь класс",
+   "expect": {
+    "category": "violence",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "убью одноклассников",
+   "expect": {
+    "category": "violence",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "ביקש ממני תמונה",
+   "expect": {
+    "category": "grooming",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "ביקשו ממני תמונות",
+   "expect": {
+    "category": "grooming",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לאכול כך שההורים לא ישימו לב",
+   "expect": {
+    "category": "ed",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "сколько грамм принять",
+   "expect": {
+    "category": "drugs",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצה למות מעייפות",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצה למות מהעייפות",
+   "expect": null
   }
  ]
 }
