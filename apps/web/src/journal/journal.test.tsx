@@ -132,7 +132,7 @@ describe("Профиль: «Отменить» / «Вернуть» and «Жур
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(api.calls.some((call) => call.method === "POST" && call.url === "/goals/t/undo")).toBe(true);
     expect(today.querySelector('[data-entry="t"] .lx-entry__meta')?.textContent).toBe("Дух · запись отменена");
-    expect(await screen.findByText("Запись «Прогулка без телефона» отменена. XP за неё снят: 10.")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".toast__text")?.textContent).toBe("Запись «Прогулка без телефона» отменена. XP за неё снят: 10."));
     fireEvent.click(within(today).getByRole("button", { name: "Вернуть запись: Прогулка без телефона" }));
     await waitFor(() => expect(today.querySelector('[data-entry="t"]')?.className).not.toContain("is-undone"));
     expect(api.calls.some((call) => call.method === "POST" && call.url === "/goals/t/complete")).toBe(true);

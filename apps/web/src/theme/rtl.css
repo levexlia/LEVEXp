@@ -1,0 +1,159 @@
+/* Hebrew and RTL (scene20). Rubik is requested only under :lang(he), so a Russian
+   page does not download it. Inter and Tektur stay the Russian faces. The LEVEX
+   wordmark stays Tektur. Logical properties live in the layout files; this file
+   is the Hebrew face, the chevron flip, and the few things direction does not
+   mirror by itself (XP-segment skew). */
+
+@font-face {
+  font-family: "Rubik";
+  src: url("/art/scene20/fonts/Rubik-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+  /* Hebrew, Hebrew presentation forms, Latin-1, general punctuation, shekel. */
+  unicode-range: U+0000-00FF, U+0590-05FF, U+2000-206F, U+20AA, U+FB1D-FB4F;
+}
+
+html:lang(he) {
+  --lx-font-text: "Rubik", "Inter", system-ui, sans-serif;
+  --lx-font-display: "Rubik", "Tektur", system-ui, sans-serif;
+  --lx-lh-body: 1.5;
+  --lx-lh-tight: 1.25;
+  --lx-ls-label: 0;
+  --lx-ls-display: 0;
+  /* Hebrew glyphs read smaller than the Russian faces. Meta and captions
+     stay at least 14px. Russian keeps 13px / 12px. */
+  --lx-fs-meta: 14px;
+  --lx-fs-caption: 14px;
+  font-family: var(--lx-font-text);
+  letter-spacing: 0;
+  line-height: 1.5;
+  font-feature-settings: normal;
+  text-transform: none;
+}
+
+/* Sizes written in px, not the tokens, that would otherwise stay under 14px:
+   the day-mark phrase, the level word, the XP counter, map chips, hints. */
+:lang(he) .marks__label,
+:lang(he) .lvl,
+:lang(he) .xp-line,
+:lang(he) .xp-line em,
+:lang(he) .xp-line em.num,
+:lang(he) .mission__meta,
+:lang(he) .mission__xp,
+:lang(he) .mission__refl,
+:lang(he) .mission__from,
+:lang(he) .mission__st,
+:lang(he) .today-sum,
+:lang(he) .today-cap,
+:lang(he) .today-more,
+:lang(he) .today-later,
+:lang(he) .today-plan__label,
+:lang(he) .plan-chip,
+:lang(he) .lx-chip > .lx-chip__in,
+:lang(he) .ps-meta,
+:lang(he) .ps-row,
+:lang(he) .ps-date,
+:lang(he) .ps-status,
+:lang(he) .ps-label,
+:lang(he) .ps-note,
+:lang(he) .ps-why,
+:lang(he) .ps-pace,
+:lang(he) .ps-hint,
+:lang(he) .ps-reward__v,
+:lang(he) .lx-entry__meta,
+:lang(he) .journal-label,
+:lang(he) .journal-note,
+:lang(he) .lx-hint__txt,
+:lang(he) .lx-hint__meta,
+:lang(he) .dock-btn,
+:lang(he) .demo-badge,
+:lang(he) .field-hint,
+:lang(he) .empty,
+:lang(he) .lx-day__d small,
+:lang(he) .lx-day__focus,
+:lang(he) .lx-week__sum div em {
+  font-size: 14px;
+}
+
+/* The universal text rule uses the variables above, so Hebrew runs in Rubik.
+   The wordmark is still Tektur, and it stays left-to-right. */
+:lang(he) .brand strong,
+:lang(he) .top-brand strong {
+  font-family: "Tektur", system-ui, sans-serif !important;
+  letter-spacing: 0.04em;
+}
+:lang(he) .brand,
+:lang(he) .top-brand { direction: ltr; }
+
+:lang(he) .lx-field > span,
+:lang(he) .field-label,
+:lang(he) .ps-label,
+:lang(he) .ps-label *,
+:lang(he) .activity .ps-meta,
+:lang(he) .mission__st,
+:lang(he) .dock-btn,
+:lang(he) .lvl,
+:lang(he) .screen-title {
+  text-transform: none !important;
+  letter-spacing: 0;
+}
+
+/* Directional chevrons and the undo arrow. Not for the logo, star, checks,
+   place or tab icons, camera, play, or the map. */
+i.lx-flip-rtl { font-style: normal; }
+[dir="rtl"] .lx-flip-rtl { display: inline-block; transform: scaleX(-1); }
+
+/* XP segments lean with the fill, which starts at the inline start. */
+[dir="rtl"] .xp-seg i,
+[dir="rtl"] .ps-seg i,
+[dir="rtl"] .bars i { transform: skewX(20deg); }
+
+/* Numbers and the XP label stay left-to-right inside Hebrew. */
+.num, .xp-word, .mission__xp, .after__result, [data-ltr] {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+
+/* A player's own words follow the first strong letter, not the page direction. */
+.lx-plain { unicode-bidi: plaintext; }
+
+/* Phone chat: levex-chat.css sets left:0 and right:0. With a width set, RTL
+   drops `left`, so right:0 plus translateX(-50%) slides the sheet off screen.
+   Keep the centred left and clear right at every width, not only from 1024px. */
+[dir="rtl"] .lx-chat {
+  left: 50%;
+  right: auto;
+}
+
+/* The limit line is already above the tab bar on a phone. In Hebrew it aligns
+   to the start (the right edge). */
+[dir="rtl"] .toast { text-align: start; }
+
+/* The desktop nav is declared with physical left in levex-pro.css (a layout test
+   reads that line). These rules are more specific, so Hebrew still puts the
+   column on the inline start. Map coordinates stay physical. */
+@media (min-width: 1024px) {
+  [dir="rtl"] .app { padding-left: 0; padding-right: var(--lx-nav-w); }
+  [dir="rtl"] .dock { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--lx-line); }
+  [dir="rtl"] .dock-btn.on::before { left: auto; right: 0; }
+  [dir="rtl"] .sheet-back { padding-left: 0; padding-right: var(--lx-nav-w); }
+  [dir="rtl"] .lx-chat { left: calc(50% - var(--lx-nav-w) / 2); right: auto; }
+  [dir="rtl"] .toast-live { left: calc(50% - var(--lx-nav-w) / 2); }
+}
+
+.locale-switch { display: inline-flex; align-items: center; }
+.locale-switch select {
+  height: 32px;
+  max-width: 7.5rem;
+  padding: 0 8px;
+  border: 1px solid var(--lx-line-strong, #34408a);
+  border-radius: 4px;
+  background: var(--lx-panel, #0a1030);
+  color: inherit;
+  font: 600 13px/1.2 var(--lx-font-text);
+}
+.locale-switch select:focus-visible {
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-offset);
+}
+.top .locale-switch { order: 0; }

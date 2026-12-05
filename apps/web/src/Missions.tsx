@@ -1,7 +1,10 @@
-import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, xpDoneLabel, xpPromiseLabel, activeOwnCount, activeOwnLimitMessage, dailyCapHint, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
+import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
-import { ANYWHERE, MISSION_STATUS, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, rowWhere, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
+import { RU_BLOCK, chipTitle, dailyCap, displayTitle, fill, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
+import { useI18n } from "./i18n/useI18n";
+import { PlaceWords } from "./HomeMap";
+import { ANYWHERE, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
 import { KitIcon, SPHERE_ICON, kitIconUrl } from "./map/KitIcon";
 import { uiIconUrl } from "./theme/uiArt";
 
@@ -37,6 +40,8 @@ const STAR_FACET = "M12 12.6 L12.00 2.80 L14.53 9.12 L21.32 9.57 L16.09 13.93 L1
  * does not jump on every load or list redraw; unpinning has no animation.
  */
 function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; actions: MissionActions }) {
+  const { locale, t } = useI18n();
+  const title = displayTitle(goal, t);
   const [just, setJust] = useState(() => justPinned.id === goal.id);
   useEffect(() => {
     // The 1 s fallback starts once the pin is on screen (the request may take a moment).
@@ -47,7 +52,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [just, row.pinned, goal.id]);
-  const label = row.pinned ? `Снять «Главное»: ${row.title}` : `Главное сегодня: ${row.title}`;
+  const label = fill(row.pinned ? t.mission.pinOffAria : t.mission.pinOnAria, { title }, locale);
   const classes = ["mission__pin"];
   if (row.pinned) classes.push("is-on");
   if (row.pinned && just) classes.push("is-just-on");
@@ -57,7 +62,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
       className={classes.join(" ")}
       aria-pressed={row.pinned}
       aria-label={label}
-      title={row.pinned ? "Снять отметку «Главное»" : "Отметить как главное сегодня"}
+      title={row.pinned ? t.mission.pinOffTitle : t.mission.pinOnTitle}
       disabled={actions.busy}
       onClick={() => {
         if (!row.pinned) {
@@ -129,10 +134,13 @@ export function MissionItem({
   /** P1 (S-4): the same mission is also listed in this block above («Доступны» / «Завтра»). */
   alsoIn?: string;
 }) {
+  const { locale, t } = useI18n();
+  const title = displayTitle(goal, t);
   void reducedMotion;
   // cycle2 P-C3: an open copy for a later day («Повторить завтра») cannot be done before its day.
   const waiting = !row.done && row.from !== null;
-  const status = row.done ? MISSION_STATUS.done : waiting ? MISSION_STATUS.later : MISSION_STATUS.open;
+  const statusKey = row.done ? "done" : waiting ? "later" : "open";
+  const status = t.mission.status[statusKey].toLocaleLowerCase(locale);
   const locked = row.done ? null : actions.lockedText?.(row) ?? null;
   // P6 (T-4): every open mission can be started, own ones too; without a timer in the title «Начать» offers
   // an optional stopwatch whose minutes go to the journal.
@@ -169,20 +177,20 @@ export function MissionItem({
         </span>
       )}
       <div className="mission__body">
-        <span className="mission__ttl">{row.title}</span>
+        <span className="mission__ttl lx-plain" dir="auto">{title}</span>
         <span className="mission__meta">
-          {own ? row.placeName : rowWhere(row)}{own && row.repeat ? " · повтор" : null} · <b className="mission__st">{status.toLowerCase()}</b>
+          {own ? (row.place ? <PlaceWords id={row.place} /> : (sphereName(row.sphere, t) || t.places.none)) : whereLine(row, t)}{own && row.repeat ? t.mission.repeat : null} · <b className="mission__st">{status}</b>
           {row.doneOn && !own ? ` · ${row.doneOn}` : null}
           {/* cycle2 P-C3: a copy for a later day promises no XP today; its day is shown instead (list rows: on the right). */}
           {waiting ? (own ? ` · с ${row.from}` : null) : (
             <>
               {" · "}
-              <span className="mission__xp">{row.done ? xpDoneLabel(row.noXp ? 0 : row.xp) : xpPromiseLabel(row.noXpToday, row.xp)}</span>
+              <bdi dir="ltr" className="mission__xp">{row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)}</bdi>
             </>
           )}
         </span>
         {own && alsoIn ? <span className="mission__also" data-also={alsoIn}>также в «{alsoIn}»</span> : null}
-        {row.reflection && !own ? <span className="mission__refl">{row.reflection}</span> : null}
+        {row.reflection && !own ? <span className="mission__refl lx-plain" dir="auto">{row.reflection}</span> : null}
         {locked && !own ? <span className="mission__refl">{locked}</span> : null}
         {deletable && confirming ? <DeleteMission row={row} goal={goal} actions={actions} confirming setConfirming={setConfirming} /> : null}
       </div>
@@ -193,30 +201,30 @@ export function MissionItem({
       ) : (
         <div className="mission__act">
           {row.done ? null : waiting ? (
-            <span className="mission__from" data-from={row.from} aria-label={`Можно выполнить с ${row.from}: ${row.title}`}>
-              с {row.from}
+            <span className="mission__from" data-from={row.from} aria-label={fill(t.mission.fromAria, { from: row.from ?? "", title }, locale)}>
+              <bdi dir="ltr">{fill(t.mission.from, { from: row.from ?? "" }, locale)}</bdi>
             </span>
           ) : locked ? (
-            <button type="button" className="lx-btn lx-btn--sm" disabled aria-label={`${locked}: ${row.title}`}>
-              <span className="lx-btn__in"><img src="/art/scene14/ui/ic_lock.svg" width={14} height={14} alt="" />Закрыто</span>
+            <button type="button" className="lx-btn lx-btn--sm" disabled aria-label={fill(t.mission.closedAria, { text: locked, title }, locale)}>
+              <span className="lx-btn__in"><img src="/art/scene14/ui/ic_lock.svg" width={14} height={14} alt="" />{t.mission.closed}</span>
             </button>
           ) : row.proof ? (
             <span className="mission__btns">
               {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
-              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={`Proof: ${row.title}`}>
-                <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" />Proof</span>
+              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={fill(t.mission.proofAria, { title }, locale)}>
+                <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" /><bdi dir="ltr">{t.mission.proof}</bdi></span>
               </button>
             </span>
           ) : (
             <span className="mission__btns">
               {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
               {startable ? (
-                <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" disabled={actions.busy} onClick={() => actions.onStart!(goal)} aria-label={`Начать: ${row.title}`}>
-                  <span className="lx-btn__in">Начать</span>
+                <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" disabled={actions.busy} onClick={() => actions.onStart!(goal)} aria-label={fill(t.mission.startAria, { title }, locale)}>
+                  <span className="lx-btn__in">{t.mission.start}</span>
                 </button>
               ) : null}
-              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onDone(row.id)} aria-label={`Выполнить: ${row.title}`}>
-                <span className="lx-btn__in">Выполнить</span>
+              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onDone(row.id)} aria-label={fill(t.mission.doneAria, { title }, locale)}>
+                <span className="lx-btn__in">{t.mission.done}</span>
               </button>
             </span>
           )}
@@ -262,7 +270,7 @@ export function MissionsView({
   const placeLabel = place === ANYWHERE ? "Где угодно" : MAP_NODES.find((node) => node.id === place)?.name;
   const own = ownBoard(goals);
   return (
-    <section className="panel missions-view" aria-labelledby="missions-title">
+    <section className="panel missions-view" aria-labelledby="missions-title" {...RU_BLOCK}>
       <h2 id="missions-title" className="sr-only">Миссии</h2>
       {/* scene19: ≥ 1024px two columns — the board here, «Свои миссии / Новая миссия / Выполнены» on the right. */}
       <div className="missions-main">
@@ -393,7 +401,7 @@ function OwnMissions({ rows, count, repeats, alsoIn, goals, actions, reducedMoti
     <section className="own-missions" aria-labelledby="own-missions-title">
       <div className="own-missions__head">
         <h3 id="own-missions-title">Свои миссии</h3>
-        <span className="own-missions__count" data-own-count={count}>Новых: {count} из {ACTIVE_OWN_MISSIONS_MAX}</span>
+        <span className="own-missions__count" data-own-count={count}>Новых: <bdi dir="ltr">{count} из {ACTIVE_OWN_MISSIONS_MAX}</bdi></span>
       </div>
       {repeats > 0 ? <p className="own-missions__note" data-own-repeats={repeats}>Повторы на завтра в лимит не входят.</p> : null}
       {rows.length > 0 ? (
@@ -416,6 +424,7 @@ function dailyLedgerCapped(goals: readonly Goal[], now = new Date()): boolean {
 }
 
 function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: boolean; onTemplate: (templateId: string) => void }) {
+  const { locale, t } = useI18n();
   const groups = placelessBoard(goals);
   const capped = dailyLedgerCapped(goals);
   return (
@@ -424,7 +433,7 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
       <p className="missions-note" data-capped={capped || undefined}>
         {capped
           ? "Короткие дела на 5–25 минут, доступны с первого уровня. Сегодня лимит XP уже набран: дела запишутся без XP."
-          : `Короткие дела на 5–25 минут, доступны с первого уровня. +${XP_REWARD_STANDARD} XP, один раз в день за каждое.`}
+          : <>Короткие дела на 5–25 минут, доступны с первого уровня. <bdi dir="ltr">+{XP_REWARD_STANDARD} XP</bdi>, один раз в день за каждое.</>}
       </p>
       <div className="placeless__groups">
       {groups.map((group) => (
@@ -446,7 +455,9 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
                 >
                   <span className="placeless__ttl">{state === "open" ? "✓" : "+"} {template.title}</span>
                   <span className="placeless__meta">
-                    ~{template.minutes} мин · {state === "open" ? "уже в списке" : xpPromiseLabel(state === "noXp", XP_REWARD_STANDARD)}
+                    <bdi dir="ltr">~{template.minutes} мин</bdi>
+                    {" · "}
+                    {state === "open" ? "уже в списке" : <bdi dir="ltr">{xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t)}</bdi>}
                   </span>
                 </button>
               </li>
@@ -529,10 +540,11 @@ export function planBlocks(plan: readonly PlanChip[]): Array<{ kind: PlanChip["k
 
 /** The plan chips («Можно снова:» / «Можно взять:»), in their blocks. */
 function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: boolean; onPlan: (chip: PlanChip) => void }) {
+  const { locale, t } = useI18n();
   return (
     <>
       {planBlocks(plan).map(({ kind, chips }, index) => {
-        const label = kind === "repeat" ? "Можно снова:" : "Можно взять:";
+        const label = kind === "repeat" ? t.today.again : t.today.take;
         return (
           <div key={`${kind}-${index}`} className="today-plan__block" data-plan-block={kind}>
             <p className="today-plan__label">{label}</p>
@@ -547,7 +559,7 @@ function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: b
                   onClick={() => onPlan(chip)}
                   data-plan={chip.key}
                 >
-                  <span className="lx-chip__in">+ {chip.title}{chip.noXpToday ? <small className="plan-chip__noxp"> · {xpPromiseLabel(true, 0)}</small> : null}</span>
+                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <bdi dir="ltr">{xpPromise(true, 0, locale, t)}</bdi></small> : null}</span></span>
                 </button>
               ))}
             </div>
@@ -560,14 +572,15 @@ function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: b
 
 /** «Сегодня записано: N» with the plan folded under «Ещё идеи» (cycle2 P-C5). Folded on every mount. */
 function TodayDone({ count, plan, busy, onPlan }: { count: number; plan: readonly PlanChip[]; busy: boolean; onPlan?: (chip: PlanChip) => void }) {
+  const { locale, t } = useI18n();
   const [ideasOpen, setIdeasOpen] = useState(false);
   return (
     <div className="today-done" data-empty="today-done">
-      <p className="today-done__line" role="status">Сегодня записано: {count}. Можно на этом остановиться.</p>
+      <p className="today-done__line" role="status">{fill(t.today.recorded, { n: count }, locale)}</p>
       {plan.length > 0 && onPlan ? (
         <>
           <button type="button" className="quiet today-ideas" aria-expanded={ideasOpen} aria-controls="today-ideas" onClick={() => setIdeasOpen((value) => !value)}>
-            Ещё идеи
+            {t.today.ideas}
           </button>
           {ideasOpen ? (
             <div className="today-plan" id="today-ideas">
@@ -601,22 +614,23 @@ export function TodayPanel({
   today?: TodayAwards;
   onPlan?: (chip: PlanChip) => void;
 }) {
+  const { locale, t } = useI18n();
   const today = todayBoard(goals, now);
   const capped = awards ? awards.awarded >= awards.awardCap : false;
   return (
     <aside className="stage-side" aria-labelledby="today-title">
-      <h2 id="today-title">Сегодня</h2>
+      <h2 id="today-title">{t.today.title}</h2>
       <p className="today-sum">
-        Выполнено сегодня: <b>{today.doneToday}</b> · Доступно: <b>{today.openTotal}</b>
-        {awards ? <> · XP-начислений: <b>{awards.awarded}/{awards.awardCap}</b></> : null}
+        {t.today.done} <b>{today.doneToday}</b> · {t.today.open} <b>{today.openTotal}</b>
+        {awards ? <> · {t.today.awards} <bdi dir="ltr">{awards.awarded}/{awards.awardCap}</bdi></> : null}
       </p>
-      {capped && awards ? <p className="today-cap" role="status">{dailyCapHint(awards.awardCap)}</p> : null}
+      {capped && awards ? <p className="today-cap" role="status">{dailyCap(awards.awardCap, locale, t)}</p> : null}
       {today.open.length > 0 ? (
         <>
           {today.pinned > 0 ? (
             // P7 «Главное сегодня»: the player's own picks first. No counters, nothing about other days.
             <section className="today-pinned" aria-labelledby="today-pinned-title">
-              <h3 id="today-pinned-title" className="today-pinned__title">Главное</h3>
+              <h3 id="today-pinned-title" className="today-pinned__title">{t.today.pinned}</h3>
               <List rows={today.open.slice(0, today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
             </section>
           ) : null}
@@ -624,7 +638,7 @@ export function TodayPanel({
             today.pinned > 0 ? (
               // Polish 2: with pins, the other rows get their own heading, so «Главное» visibly covers only the pinned ones.
               <section className="today-rest" aria-labelledby="today-rest-title">
-                <h3 id="today-rest-title" className="today-pinned__title">Ещё на сегодня</h3>
+                <h3 id="today-rest-title" className="today-pinned__title">{t.today.rest}</h3>
                 <List rows={today.open.slice(today.pinned)} goals={goals} actions={actions} reducedMotion={reducedMotion} />
               </section>
             ) : (
@@ -633,7 +647,7 @@ export function TodayPanel({
           ) : null}
           {today.openTotal > today.open.length ? (
             <p className="today-more" data-today-more={today.openTotal - today.open.length}>
-              Ещё {today.openTotal - today.open.length} — во вкладке «Миссии»
+              {fill(t.today.more, { n: today.openTotal - today.open.length }, locale)}
             </p>
           ) : null}
         </>
@@ -644,19 +658,22 @@ export function TodayPanel({
         <TodayDone key={`done-${today.doneToday}`} count={today.doneToday} plan={plan} busy={actions.busy} onPlan={onPlan} />
       ) : plan.length > 0 && onPlan ? (
         <div className="today-plan" data-empty="today">
-          <EmptyState art="empty_day" line="На сегодня дел нет — день свободен." reducedMotion={reducedMotion} />
+          <EmptyState art="empty_day" line={t.today.free} reducedMotion={reducedMotion} />
           <PlanBlocks plan={plan} busy={actions.busy} onPlan={onPlan} />
-          <p className="field-hint">Отдых тоже нормален.</p>
+          <p className="field-hint">{t.today.restOk}</p>
         </div>
       ) : (
         <p className="empty" data-empty="today">
-          {goals.length === 0 ? "Миссий пока нет. Добавь первую во вкладке «Миссии»." : "Все миссии выполнены. Новую можно добавить во вкладке «Миссии»."}
+          {goals.length === 0 ? t.today.noMissions : t.today.allDone}
         </p>
       )}
       {today.later.length > 0 ? (
-        <p className="today-later">Завтра: {today.later.map((row) => `«${row.title}»`).join(", ")}</p>
+        <p className="today-later">{t.today.tomorrow} {today.later.map((row) => {
+          const goal = goals.find((item) => item.id === row.id);
+          return `«${goal ? displayTitle(goal, t) : row.title}»`;
+        }).join(", ")}</p>
       ) : null}
-      <button type="button" className="quiet today-all" onClick={onAll}>Все миссии</button>
+      <button type="button" className="quiet today-all" onClick={onAll}>{t.today.all}<span className="lx-flip-rtl" aria-hidden="true">→</span></button>
     </aside>
   );
 }

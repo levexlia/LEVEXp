@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { RU_BLOCK } from "../i18n";
 import { REWARD_ICON_URL } from "../theme/uiArt";
 import { CHAT_ART, avatarFrameSrc, happyFrameSrc, happyRobotSrc, robotSrc, robotStateFor, typingSrc, type RobotState } from "./art";
 import { JOY_CHAT_MS, type Praise } from "./joy";
@@ -204,7 +205,7 @@ export function AssistantChat({
   return (
     <div className="lx-chat-root" data-robot-state={state} data-happy={happy || undefined}>
       <div className="lx-chat-dim" aria-hidden="true" onClick={onClose} />
-      <section className="lx-chat" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section className="lx-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} {...RU_BLOCK}>
         <div className="lx-chat__in">
           <div className="lx-chat__grab" aria-hidden="true" />
           <header className="lx-chat__head">
@@ -232,7 +233,7 @@ export function AssistantChat({
           <div className="lx-chat__log" ref={log} role="log" aria-live="polite" aria-busy={loading} aria-label="Сообщения">
             <div className="lx-msg lx-msg--bot">
               <div className="lx-msg__meta" aria-hidden="true">ИИ-ПОМОЩНИК · {openedAt}</div>
-              <p className="lx-msg__b">{GREETING}</p>
+              <p className="lx-msg__b lx-plain" dir="auto">{GREETING}</p>
             </div>
             {lines.map((line) => line.praise ? (
               <PraiseLine key={line.id} line={line} praise={line.praise} />
@@ -241,7 +242,7 @@ export function AssistantChat({
                 <div className="lx-msg__meta" aria-hidden="true">
                   {line.role === "user" ? "ТЫ" : "ИИ-ПОМОЩНИК"} · {line.at}
                 </div>
-                <p className="lx-msg__b">
+                <p className="lx-msg__b lx-plain" dir="auto">
                   <span className="sr-only">{line.role === "user" ? "Ты: " : "ИИ-помощник: "}</span>
                   {line.content}
                 </p>
@@ -269,7 +270,8 @@ export function AssistantChat({
             <textarea
               id={`${titleId}-input`}
               ref={input}
-              className={`lx-chat__field${focused ? " focus" : ""}`}
+              className={`lx-chat__field lx-plain${focused ? " focus" : ""}`}
+              dir="auto"
               rows={1}
               value={draft}
               maxLength={ASSISTANT_MESSAGE_MAX_LENGTH}
@@ -291,7 +293,7 @@ export function AssistantChat({
             )}
           </form>
           <small id={counterId} className={`lx-chat__count${draft.length >= COUNTER_FROM ? " is-near" : " sr-only"}${draft.length >= ASSISTANT_MESSAGE_MAX_LENGTH ? " at-limit" : ""}`}>
-            {draft.length}/{ASSISTANT_MESSAGE_MAX_LENGTH}
+            <bdi dir="ltr">{draft.length}/{ASSISTANT_MESSAGE_MAX_LENGTH}</bdi>
           </small>
         </div>
       </section>
@@ -311,11 +313,11 @@ function PraiseLine({ line, praise }: { line: ChatLine; praise: Praise }) {
         {praise.text}
         <span className="lx-rw">
           {praise.gainedXp > 0 ? (
-            <span className="lx-msg__act g"><img src={REWARD_ICON_URL} width={18} height={18} alt="" />+{praise.gainedXp} XP</span>
+            <span className="lx-msg__act g"><img src={REWARD_ICON_URL} width={18} height={18} alt="" /><bdi dir="ltr">+{praise.gainedXp} XP</bdi></span>
           ) : (
             <span className="lx-msg__act n">Записано</span>
           )}
-          {praise.place ? <span className="lx-msg__act">{praise.place.name} · {praise.place.done} / {praise.place.total}</span> : null}
+          {praise.place ? <span className="lx-msg__act">{praise.place.name} · <bdi dir="ltr">{praise.place.done} / {praise.place.total}</bdi></span> : null}
         </span>
       </div>
     </div>
