@@ -7,12 +7,13 @@ export interface LogStream {
 
 /**
  * Request log shape: method and path only.
+ * The query string is dropped (`/health?via=192.0.2.77` becomes `/health`): it can carry an address.
  * Does not read `ip`, the socket, or headers, so a client address cannot be copied in.
  */
 export function serializeRequestForLog(req: { method?: string; url?: string }): { method?: string; url?: string } {
   return {
     method: typeof req.method === "string" ? req.method : undefined,
-    url: typeof req.url === "string" ? req.url : undefined,
+    url: typeof req.url === "string" ? req.url.split("?")[0] : undefined,
   };
 }
 

@@ -8,6 +8,8 @@ import { createGoal, getPlayer, openStore, resetStore, setClockForTests, setStor
 const KEY = "sk-or-v1-test-secret-key-0000";
 /** Distinctive on purpose: it must not appear in any part of the outgoing model request. */
 const NICK = "QxNick7f3a9c2e";
+/** Quotes, an emoji, and RTL Hebrew. Still within the 32-character nickname limit. */
+const NICK_SPECIAL = "Qx\"שלום\"😀9f3";
 const AVATAR = "https://cdn.example/qx-avatar-7f3a9c2e.png";
 const TITLE = "QxTitle7f3a9c2e";
 const MISSION = "Прочитать главу вечером";
@@ -107,4 +109,44 @@ describe("assistant request omits player identity", () => {
     expect(headerText).not.toContain(AVATAR);
     expect(headerText).not.toContain(player.id);
   });
+
+  it("omits a nickname that contains quotes, an emoji, and Hebrew", async () => {
+    expect(NICK_SPECIAL.length).toBeLessThanOrEqual(32);
+    updatePlayer({ nickname: NICK_SPECIAL, title: TITLE, avatarUrl: AVATAR });
+    createGoal({ title: MISSION, sphere: "mind" });
+    const player = getPlayer();
+    expect(player.nickname).toBe(NICK_SPECIAL);
+
+    const fetchMock = okFetch();
+    const res = await buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock },
+    }).inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message: "Что дальше?" },
+    });
+    expect(res.statusCode).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const rawBody = String(init!.body ?? "");
+    const headers = init!.headers;
+    const headerDump = headers instanceof Headers ? Object.fromEntries(headers.entries()) : headers ?? {};
+    const parsed = JSON.parse(rawBody) as { messages: Array<{ role: string; content: string }> };
+    expect(parsed.messages[0]!.role).toBe("system");
+    expect(parsed.messages[0]!.content).toContain("Уровень:");
+    expect(parsed.messages[0]!.content).toContain(MISSION);
+    // Decoded strings, so a JSON-escaped quote cannot hide the nickname.
+    for (const text of [String(url), rawBody, ...stringValues(headerDump), ...stringValues(parsed)]) {
+      expect(text).not.toContain(NICK_SPECIAL);
+      expect(text).not.toContain("שלום");
+      expect(text).not.toContain("😀");
+    }
+  });
 });
+
+function stringValues(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringValues);
+  if (value && typeof value === "object") return Object.values(value).flatMap(stringValues);
+  return [];
+}
