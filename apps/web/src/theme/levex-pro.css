@@ -535,6 +535,11 @@ h1, h2, h3 { letter-spacing: 0; }
   .toast { display: flex; align-items: flex-start; gap: 8px; text-align: left; animation-name: lx-toast-up; }
   .toast__icon { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--lx-cyan-soft); }
 }
+/* «Как прошло?»: the «0/200» line under the note sits above the bottom toast.
+   The toast stays over the tab bar; this padding is the gap it occupies. */
+@media (max-width: 959px) {
+  .after > .lx-sheet__in { padding-bottom: calc(68px + 12px + 6rem + env(safe-area-inset-bottom)); }
+}
 @keyframes lx-toast-up { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }

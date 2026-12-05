@@ -61,6 +61,7 @@ describe("catalog", () => {
     expect(noXpText("daily_cap", { awardCap: 5 }, "ru", ru)).toBe(noXpMessage("daily_cap", { awardCap: 5 }));
     expect(noXpText("own_cap", { ownAwardCap: 3 }, "ru", ru)).toBe(noXpMessage("own_cap", { ownAwardCap: 3 }));
     expect(noXpText("template_already_awarded", { title: "Прогулка" }, "ru", ru)).toBe(noXpMessage("template_already_awarded", { title: "Прогулка" }));
+    expect(ru.units.min).toBe("мин");
     expect(ru.proof.what).toBe(PROOF_WHAT);
     expect(ru.hints).toEqual(HINT_TEXT);
     expect(ru.sheet.repeatNote).toBe(REPEAT_NOTE);
@@ -262,12 +263,15 @@ describe("server-down screen", () => {
 describe("mixed toast", () => {
   afterEach(() => cleanup());
 
-  it("isolates +N XP and numbers without changing the sentence", () => {
+  it("isolates +N XP and the mission title without changing the sentence", () => {
     const text = "+10 XP · «25 דקות על משימה חשובה» הושלמה";
     render(<Toast toast={{ id: 1, text }} onDone={() => {}} />);
     const line = document.querySelector(".toast__text");
     expect(line?.textContent).toBe(text);
-    expect([...document.querySelectorAll(".toast__text bdi")].map((node) => node.textContent)).toEqual(["+10 XP", "25"]);
-    expect(document.querySelector(".toast__text bdi")?.getAttribute("dir")).toBe("ltr");
+    expect(line?.getAttribute("dir")).toBe("rtl");
+    const marks = [...document.querySelectorAll(".toast__text bdi")];
+    expect(marks.map((node) => node.textContent)).toEqual(["+10 XP", "25 דקות על משימה חשובה"]);
+    expect(marks[0]?.getAttribute("dir")).toBe("ltr");
+    expect(marks[1]?.textContent).not.toBe("25");
   });
 });

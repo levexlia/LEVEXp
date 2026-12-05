@@ -1,6 +1,7 @@
 import { MAP_NODES, mapNodeStates, type MapNodeId, type MapNodeState } from "@levex/domain";
 import type { ReactNode } from "react";
 import type { Goal } from "./api";
+import { useBlockLocale } from "./i18n/blockLocale";
 import { useI18n } from "./i18n/useI18n";
 import { placeIconUrl } from "./map/placeIcons";
 import scene14Domes from "./map/scene14_domes.json";
@@ -12,7 +13,7 @@ const BADGE_FILL = 0.833;
 
 /** «Центр LEVEX» / «מרכז LEVEX»: the Latin word stays left-to-right. */
 export function PlaceWords({ id }: { id: MapNodeId }): ReactNode {
-  const { t } = useI18n();
+  const { t } = useBlockLocale();
   const text = t.places[id];
   const split = text.split("LEVEX");
   if (split.length === 1) return text;

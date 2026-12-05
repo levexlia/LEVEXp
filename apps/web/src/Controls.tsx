@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { MixedLine } from "./i18n";
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 
@@ -49,22 +50,12 @@ export function Check({ checked, onChange, children }: { checked: boolean; onCha
 export const TOAST_MS = 3000;
 
 /**
- * A notice can mix a Latin «+N XP», a number, and a Hebrew or Russian sentence.
- * Each of those keeps its own direction, so the leading «+» and the number do not jump to the end.
+ * A notice can mix a Latin «+N XP», a quoted mission title, and a Hebrew sentence.
+ * Numbers, «XP» and the title are isolates, so «+10 XP · «…» הושלמה» keeps its word order.
+ * The readable text is unchanged.
  */
 export function ToastLine({ text }: { text: string }) {
-  const parts = text.split(/(\+\d+\s*XP|\d+)/g).filter((part) => part !== "");
-  return (
-    <span className="toast__text">
-      {parts.map((part, index) =>
-        /^\+\d+\s*XP$/.test(part) || /^\d+$/.test(part) ? (
-          <bdi key={index} dir="ltr">{part}</bdi>
-        ) : (
-          <span key={index} className="lx-plain" dir="auto">{part}</span>
-        ),
-      )}
-    </span>
-  );
+  return <MixedLine text={text} className="toast__text" />;
 }
 
 /**

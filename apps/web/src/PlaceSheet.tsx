@@ -2,7 +2,7 @@ import { XP_PER_LEVEL, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect } from "react";
 import type { Goal } from "./api";
 import { PlaceWords } from "./HomeMap";
-import { displayTitle, earnedMissions, fill, lockedCondition, paceLine, sheetMore, xpDone, xpPromise } from "./i18n";
+import { MixedLine, displayTitle, earnedMissions, fill, lockedCondition, paceLine, sheetMore, xpDone, xpPromise } from "./i18n";
 import { useI18n } from "./i18n/useI18n";
 import { placeIconUrl } from "./map/placeIcons";
 import { placeSheet, segments, type SheetAction } from "./map/placeSheet";
@@ -148,9 +148,9 @@ export function PlaceSheet({
                     height={20}
                     alt={mission.done ? t.sheet.done : ""}
                   />
-                  <span className="ttl">{title}</span>
+                  <span className="ttl lx-plain" dir="auto">{title}</span>
                   {mission.from && !mission.done ? null : (
-                    <bdi dir="ltr" className="xpv">{mission.done ? xpDone(mission.xp, locale, t) : xpPromise(mission.noXpToday, mission.xp, locale, t)}</bdi>
+                    <MixedLine className="xpv" text={mission.done ? xpDone(mission.xp, locale, t) : xpPromise(mission.noXpToday, mission.xp, locale, t)} />
                   )}
                   {!mission.done && mission.from ? (
                     <span className="mission__from ps-from" data-from={mission.from} aria-label={fill(t.sheet.fromAria, { from: mission.from, title }, locale)}>

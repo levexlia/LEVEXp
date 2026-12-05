@@ -1,7 +1,7 @@
 import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
-import { RU_BLOCK, chipTitle, dailyCap, displayTitle, fill, sphereName, whereLine, xpDone, xpPromise } from "./i18n";
+import { MixedLine, RU_BLOCK, RussianBlock, chipTitle, dailyCap, displayTitle, fill, minutesMeta, sphereName, useBlockLocale, whereLine, xpDone, xpPromise } from "./i18n";
 import { useI18n } from "./i18n/useI18n";
 import { PlaceWords } from "./HomeMap";
 import { ANYWHERE, REPEAT_NOTE, missionBoard, ownBoard, placelessBoard, todayBoard, type MissionFilter, type MissionRow, type PlanChip } from "./map/missions";
@@ -40,8 +40,9 @@ const STAR_FACET = "M12 12.6 L12.00 2.80 L14.53 9.12 L21.32 9.57 L16.09 13.93 L1
  * does not jump on every load or list redraw; unpinning has no animation.
  */
 function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; actions: MissionActions }) {
-  const { locale, t } = useI18n();
-  const title = displayTitle(goal, t);
+  const page = useI18n();
+  const block = useBlockLocale();
+  const title = displayTitle(goal, block.t);
   const [just, setJust] = useState(() => justPinned.id === goal.id);
   useEffect(() => {
     // The 1 s fallback starts once the pin is on screen (the request may take a moment).
@@ -52,7 +53,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [just, row.pinned, goal.id]);
-  const label = fill(row.pinned ? t.mission.pinOffAria : t.mission.pinOnAria, { title }, locale);
+  const label = fill(row.pinned ? page.t.mission.pinOffAria : page.t.mission.pinOnAria, { title }, page.locale);
   const classes = ["mission__pin"];
   if (row.pinned) classes.push("is-on");
   if (row.pinned && just) classes.push("is-just-on");
@@ -62,7 +63,7 @@ function PinToggle({ row, goal, actions }: { row: MissionRow; goal: Goal; action
       className={classes.join(" ")}
       aria-pressed={row.pinned}
       aria-label={label}
-      title={row.pinned ? t.mission.pinOffTitle : t.mission.pinOnTitle}
+      title={row.pinned ? page.t.mission.pinOffTitle : page.t.mission.pinOnTitle}
       disabled={actions.busy}
       onClick={() => {
         if (!row.pinned) {
@@ -134,7 +135,10 @@ export function MissionItem({
   /** P1 (S-4): the same mission is also listed in this block above («Доступны» / «Завтра»). */
   alsoIn?: string;
 }) {
-  const { locale, t } = useI18n();
+  const page = useI18n();
+  // Meta and built-in titles follow the Russian island. A player's own title is
+  // returned unchanged. Button labels stay the page language: the cards share them with «Сегодня».
+  const { locale, t } = useBlockLocale();
   const title = displayTitle(goal, t);
   void reducedMotion;
   // cycle2 P-C3: an open copy for a later day («Повторить завтра») cannot be done before its day.
@@ -185,7 +189,7 @@ export function MissionItem({
           {waiting ? (own ? ` · с ${row.from}` : null) : (
             <>
               {" · "}
-              <bdi dir="ltr" className="mission__xp">{row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)}</bdi>
+              <MixedLine className="mission__xp" text={row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)} />
             </>
           )}
         </span>
@@ -201,30 +205,30 @@ export function MissionItem({
       ) : (
         <div className="mission__act">
           {row.done ? null : waiting ? (
-            <span className="mission__from" data-from={row.from} aria-label={fill(t.mission.fromAria, { from: row.from ?? "", title }, locale)}>
+            <span className="mission__from" data-from={row.from} aria-label={fill(page.t.mission.fromAria, { from: row.from ?? "", title }, page.locale)}>
               <bdi dir="ltr">{fill(t.mission.from, { from: row.from ?? "" }, locale)}</bdi>
             </span>
           ) : locked ? (
-            <button type="button" className="lx-btn lx-btn--sm" disabled aria-label={fill(t.mission.closedAria, { text: locked, title }, locale)}>
-              <span className="lx-btn__in"><img src="/art/scene14/ui/ic_lock.svg" width={14} height={14} alt="" />{t.mission.closed}</span>
+            <button type="button" className="lx-btn lx-btn--sm" disabled aria-label={fill(page.t.mission.closedAria, { text: locked, title }, page.locale)}>
+              <span className="lx-btn__in"><img src="/art/scene14/ui/ic_lock.svg" width={14} height={14} alt="" />{page.t.mission.closed}</span>
             </button>
           ) : row.proof ? (
             <span className="mission__btns">
               {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
-              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={fill(t.mission.proofAria, { title }, locale)}>
-                <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" /><bdi dir="ltr">{t.mission.proof}</bdi></span>
+              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onProof(goal)} aria-label={fill(page.t.mission.proofAria, { title }, page.locale)}>
+                <span className="lx-btn__in"><img src={uiIconUrl("camera")} width={16} height={16} alt="" /><bdi dir="ltr">{page.t.mission.proof}</bdi></span>
               </button>
             </span>
           ) : (
             <span className="mission__btns">
               {pinnable ? <PinToggle row={row} goal={goal} actions={actions} /> : null}
               {startable ? (
-                <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" disabled={actions.busy} onClick={() => actions.onStart!(goal)} aria-label={fill(t.mission.startAria, { title }, locale)}>
-                  <span className="lx-btn__in">{t.mission.start}</span>
+                <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" disabled={actions.busy} onClick={() => actions.onStart!(goal)} aria-label={fill(page.t.mission.startAria, { title }, page.locale)}>
+                  <span className="lx-btn__in">{page.t.mission.start}</span>
                 </button>
               ) : null}
-              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onDone(row.id)} aria-label={fill(t.mission.doneAria, { title }, locale)}>
-                <span className="lx-btn__in">{t.mission.done}</span>
+              <button type="button" className="lx-btn lx-btn--sm" disabled={actions.busy} onClick={() => actions.onDone(row.id)} aria-label={fill(page.t.mission.doneAria, { title }, page.locale)}>
+                <span className="lx-btn__in">{page.t.mission.done}</span>
               </button>
             </span>
           )}
@@ -270,6 +274,7 @@ export function MissionsView({
   const placeLabel = place === ANYWHERE ? "Где угодно" : MAP_NODES.find((node) => node.id === place)?.name;
   const own = ownBoard(goals);
   return (
+    <RussianBlock>
     <section className="panel missions-view" aria-labelledby="missions-title" {...RU_BLOCK}>
       <h2 id="missions-title" className="sr-only">Миссии</h2>
       {/* scene19: ≥ 1024px two columns — the board here, «Свои миссии / Новая миссия / Выполнены» on the right. */}
@@ -348,6 +353,7 @@ export function MissionsView({
       ) : null}
       </div>
     </section>
+    </RussianBlock>
   );
 }
 
@@ -424,7 +430,7 @@ function dailyLedgerCapped(goals: readonly Goal[], now = new Date()): boolean {
 }
 
 function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: boolean; onTemplate: (templateId: string) => void }) {
-  const { locale, t } = useI18n();
+  const { locale, t } = useBlockLocale();
   const groups = placelessBoard(goals);
   const capped = dailyLedgerCapped(goals);
   return (
@@ -455,9 +461,7 @@ function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: 
                 >
                   <span className="placeless__ttl">{state === "open" ? "✓" : "+"} {template.title}</span>
                   <span className="placeless__meta">
-                    <bdi dir="ltr">~{template.minutes} мин</bdi>
-                    {" · "}
-                    {state === "open" ? "уже в списке" : <bdi dir="ltr">{xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t)}</bdi>}
+                    <MixedLine text={minutesMeta(template.minutes, state === "open" ? "уже в списке" : xpPromise(state === "noXp", XP_REWARD_STANDARD, locale, t), locale, t)} />
                   </span>
                 </button>
               </li>
@@ -559,7 +563,7 @@ function PlanBlocks({ plan, busy, onPlan }: { plan: readonly PlanChip[]; busy: b
                   onClick={() => onPlan(chip)}
                   data-plan={chip.key}
                 >
-                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <bdi dir="ltr">{xpPromise(true, 0, locale, t)}</bdi></small> : null}</span></span>
+                  <span className="lx-chip__in"><span className="lx-plain" dir="auto">+ {chipTitle(chip, t)}{chip.noXpToday ? <small className="plan-chip__noxp"> · <MixedLine text={xpPromise(true, 0, locale, t)} /></small> : null}</span></span>
                 </button>
               ))}
             </div>

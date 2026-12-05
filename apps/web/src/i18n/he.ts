@@ -16,6 +16,10 @@ export const he = {
     he: "עברית",
     ru: "Русский",
   },
+  units: {
+    // DRAFT for a native speaker. Short stand-in for Russian «мин» (minutes). Not reviewed.
+    min: "דק׳",
+  },
   header: {
     level: "רמה",
     xpProgress: "XP עד הרמה הבאה",
