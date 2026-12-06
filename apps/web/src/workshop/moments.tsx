@@ -20,11 +20,11 @@ export function ShowLive({
       <h2 className="ws-show__title">{project.title}</h2>
       {project.resultNote ? <p className="ws-show__note">{project.resultNote}</p> : null}
       <ul className="ws-steps">
-        {project.steps.map((step) => (
-          <li key={step.id} className={step.status === "done" ? "is-done" : undefined}><i>✓</i>{step.title}</li>
+        {project.steps.filter((step) => step.status === "done").map((step) => (
+          <li key={step.id} className="is-done"><i>✓</i>{step.title}</li>
         ))}
       </ul>
-      <p className="ws-show__meta"><bdi className="ws-num">{WS.stepsCount(project.steps.length)}</bdi> · <bdi className="ws-num">{WS.minutes(minutes)}</bdi></p>
+      <p className="ws-show__meta"><bdi className="ws-num">{WS.stepsCount(project.steps.filter((step) => step.status === "done").length)}</bdi> · <bdi className="ws-num">{WS.minutes(minutes)}</bdi></p>
       <p>{WS.showNote}</p>
       <button type="button" className="lx-btn lx-btn--secondary" onClick={onClose}>{WS.close}</button>
     </div>
@@ -44,24 +44,27 @@ export function ReadyMoment({
   onClose: () => void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const previous = useRef<HTMLElement | null>(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
   useEffect(() => {
     close.current?.focus();
+    const finish = () => onCloseRef.current();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      onClose();
+      finish();
     };
     document.addEventListener("keydown", onKey, true);
-    const timer = window.setTimeout(onClose, 2000);
+    const timer = window.setTimeout(finish, 2000);
     return () => {
       document.removeEventListener("keydown", onKey, true);
       window.clearTimeout(timer);
       const back = previous.current;
       if (back && back.isConnected) back.focus();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div
       className={`ws-moment${reducedMotion ? " is-static" : ""}`}

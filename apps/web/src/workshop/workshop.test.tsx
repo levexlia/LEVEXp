@@ -228,6 +228,58 @@ describe("workbench screens", () => {
     expect(boards[1]?.textContent).toContain("Вещь 6");
   });
 
+  it("an undone step can be removed after a confirmation, and «Закончить» stays quiet until the thing can close", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      return new Response(JSON.stringify({ id: "p1" }), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+    const open = project({
+      id: "p1",
+      status: "active",
+      stage: 1,
+      steps: [
+        { id: "s1", title: "Сложить бумагу", status: "doing" },
+        { id: "s2", title: "Склеить", status: "todo" },
+      ],
+    });
+    const view = screenOf([open]);
+    expect(screen.queryByRole("button", { name: WS.removeStep })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: WS.removeStep })?.closest("li")?.textContent).toContain("Склеить");
+    fireEvent.click(screen.getByRole("button", { name: WS.removeStep }));
+    const ask = screen.getByRole("group", { name: WS.confirmStep });
+    fireEvent.keyDown(ask, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: WS.confirmStep })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: WS.removeStep }));
+    fireEvent.click(screen.getByRole("button", { name: WS.yesRemove }));
+    await waitFor(() => expect(calls).toContain("DELETE /projects/p1/steps/s2"));
+
+    fireEvent.click(screen.getByRole("button", { name: WS.more }));
+    const blocked = screen.getByRole("menuitem", { name: WS.finish });
+    expect(blocked.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById("ws-close-hint")?.textContent).toBe(WS.stepsLeft);
+    fireEvent.click(blocked);
+    expect(screen.queryByText(WS.resultTitle)).toBeNull();
+    view.unmount();
+
+    const ready = project({
+      id: "p1",
+      status: "active",
+      stage: 2,
+      steps: [
+        { id: "s1", title: "Сложить бумагу", status: "done" },
+        { id: "s2", title: "Склеить", status: "done" },
+      ],
+    });
+    screenOf([ready], []);
+    expect(screen.queryByRole("button", { name: WS.removeStep })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: WS.more }));
+    const finish = screen.getByRole("menuitem", { name: WS.finish });
+    expect(finish.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(finish);
+    expect(screen.getByText(WS.resultTitle)).toBeTruthy();
+  });
+
   it("a rejected title shows the calm length text, not an English or red error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
       error: "title_too_long",

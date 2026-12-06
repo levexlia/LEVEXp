@@ -118,9 +118,9 @@ describe("export", () => {
       readyWhen: ["Понятно"],
       criteriaMet: [true],
       minutes: 12,
-      finishedAt: "2026-12-06T10:00:00.000Z",
+      finishedAt: "2026-12-06",
     });
-    expect(file.projects[0]!.steps[0]).toMatchObject({ title: "Сложить", minutes: 12, doneAt: "2026-12-02T10:00:00.000Z" });
+    expect(file.projects[0]!.steps[0]).toMatchObject({ title: "Сложить", minutes: 12, doneAt: "2026-12-02" });
     expect(dumped).not.toContain("proj-1");
     expect(dumped).not.toContain("g1");
     expect(dumped).not.toContain("nickname");

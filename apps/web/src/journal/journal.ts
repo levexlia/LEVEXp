@@ -3,7 +3,7 @@
  * journal in Профиль. Pure: it only reads goals the API sent. Days are player days (Asia/Jerusalem).
  * No bars, no percentages, no «из N», no red: a day is its marks or «Без отметок».
  */
-import { canUndo, getLifeSphere, isFocusMinutes, playerDay, playerDayOf, shiftDay } from "@levex/domain";
+import { WORK_TEXT, canUndo, getLifeSphere, isFocusMinutes, playerDay, playerDayOf, shiftDay } from "@levex/domain";
 import { SPHERE_IDS_IN_DISPLAY_ORDER, sphereLabel } from "../map/spheres";
 import type { Goal } from "../api";
 import { missionRow, rowWhere } from "../map/missions";
@@ -18,12 +18,26 @@ export interface JournalEntry {
   place: string | null;
   /** Today's record: «Отменить» is allowed (R: current player day only). */
   undoable: boolean;
+  /** Why «Отменить» is off for a project step. */
+  undoHint?: string;
   /** Taken back today: «запись отменена» + «Вернуть». */
   undone: boolean;
 }
 
-function entry(goal: Goal, now: Date): JournalEntry {
+function projectUndoHint(goal: Goal, goals: readonly Goal[], projects: readonly { id: string; status: string }[]): string | null {
+  if (!goal.projectId || goal.status !== "done") return null;
+  if (projects.some((project) => project.id === goal.projectId && project.status === "done")) return WORK_TEXT.undo_project_done;
+  const siblings = goals.filter((item) => item.projectId === goal.projectId);
+  if (siblings.some((item) => item.status === "open")) return "Следующий шаг уже начат. Этот шаг можно отменить, когда на столе снова один шаг.";
+  const done = siblings.filter((item) => item.status === "done");
+  const last = [...done].sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? "")).at(-1);
+  if (last && last.id !== goal.id) return "Отменить можно последний сделанный шаг.";
+  return null;
+}
+
+function entry(goal: Goal, goals: readonly Goal[], now: Date, projects: readonly { id: string; status: string }[] = []): JournalEntry {
   const row = missionRow(goal, playerDay(now));
+  const undoHint = projectUndoHint(goal, goals, projects);
   return {
     id: goal.id,
     title: goal.title,
@@ -31,7 +45,8 @@ function entry(goal: Goal, now: Date): JournalEntry {
     where: rowWhere(row),
     sphereName: row.sphereName,
     place: row.place,
-    undoable: canUndo(goal, now),
+    undoable: canUndo(goal, now) && undoHint === null,
+    undoHint: undoHint ?? undefined,
     undone: goal.status === "open" && playerDayOf(goal.undoneAt) === playerDay(now),
   };
 }
@@ -49,11 +64,11 @@ export function focusLabel(minutes: number): string {
 const byTimeDesc = (key: (goal: Goal) => string | undefined) => (a: Goal, b: Goal) => (key(b) ?? "").localeCompare(key(a) ?? "");
 
 /** «Записи за сегодня»: today's records (newest first), then the ones taken back today. */
-export function todayEntries(goals: readonly Goal[], now: Date): JournalEntry[] {
+export function todayEntries(goals: readonly Goal[], now: Date, projects: readonly { id: string; status: string }[] = []): JournalEntry[] {
   const today = playerDay(now);
   const done = goals.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today).sort(byTimeDesc((goal) => goal.completedAt));
   const undone = goals.filter((goal) => goal.status === "open" && playerDayOf(goal.undoneAt) === today).sort(byTimeDesc((goal) => goal.undoneAt));
-  return [...done, ...undone].map((goal) => entry(goal, now));
+  return [...done, ...undone].map((goal) => entry(goal, goals, now, projects));
 }
 
 /** Records of one past day: shown as they are, without a button. */
@@ -61,7 +76,7 @@ export function dayEntries(goals: readonly Goal[], day: string, now: Date): Jour
   return goals
     .filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === day)
     .sort(byTimeDesc((goal) => goal.completedAt))
-    .map((goal) => ({ ...entry(goal, now), undoable: false, undone: false }));
+    .map((goal) => ({ ...entry(goal, goals, now), undoable: false, undone: false, undoHint: undefined }));
 }
 
 // scene19: no caps here (caps only for labels of up to 2 words): «вт 1», «30 нояб.», «30 ноября — 6 декабря».

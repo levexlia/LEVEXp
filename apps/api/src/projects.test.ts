@@ -62,7 +62,7 @@ describe("projects", () => {
   });
 
   it("refuses a second active project until one thing is finished, and a fourth until three are", async () => {
-    const first = (await create()).json();
+    const first = (await create(["А", "Б"])).json();
     const xp = getProgress().xp;
     const blocked = await create(["Другой"]);
     expect(blocked.statusCode).toBe(409);
@@ -70,17 +70,23 @@ describe("projects", () => {
     expect(getProgress().xp).toBe(xp);
 
     async function finish(id: string) {
-      const goal = listGoals().find((item) => item.projectId === id && item.status === "open");
-      if (goal) await post(`/goals/${goal.id}/complete`);
+      for (let guard = 0; guard < 8; guard += 1) {
+        const open = listGoals().find((item) => item.projectId === id && item.status === "open");
+        if (open) await post(`/goals/${open.id}/complete`);
+        const project = (await app().inject({ method: "GET", url: "/projects" })).json().find((item: { id: string }) => item.id === id);
+        const todo = project.steps.find((step: { status: string }) => step.status === "todo");
+        if (!todo) break;
+        await post(`/projects/${id}/steps/${todo.id}/start`);
+      }
       const res = await post(`/projects/${id}/finish`, { resultNote: "Готово" });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toMatchObject({ status: "done", stage: 4 });
     }
     await finish(first.id);
-    expect(getProgress().xp).toBe(xp + 10);
+    expect(getProgress().xp).toBe(xp + 20);
 
-    const second = (await create(["Ещё"])).json();
-    const third = (await create(["Третий"])).json();
+    const second = (await create(["Ещё", "Два"])).json();
+    const third = (await create(["Третий", "Четыре"])).json();
     expect((await create(["Лишний"])).statusCode).toBe(409);
     await finish(second.id);
     await finish(third.id);
@@ -148,13 +154,20 @@ describe("projects", () => {
     expect((await post(`/projects/${project.id}/finish`, { resultNote: "Рано" })).statusCode).toBe(400);
     const goal = listGoals().find((item) => item.projectId === project.id)!;
     await post(`/goals/${goal.id}/complete`);
-    const before = getProgress().xp;
     expect((await post(`/projects/${project.id}/finish`, { resultNote: "" })).statusCode).toBe(400);
     expect((await post(`/projects/${project.id}/finish`, { resultNote: "я".repeat(141) })).statusCode).toBe(400);
+    const early = await post(`/projects/${project.id}/finish`, { resultNote: "Получилось", criteriaMet: [true, false] });
+    expect(early.statusCode).toBe(400);
+    expect(early.json().error).toBe("steps_left");
+    const next = project.steps[1];
+    expect((await post(`/projects/${project.id}/steps/${next.id}/start`)).statusCode).toBe(201);
+    const second = listGoals().find((item) => item.stepId === next.id && item.status === "open")!;
+    await post(`/goals/${second.id}/complete`);
+    const before = getProgress().xp;
     const done = await post(`/projects/${project.id}/finish`, { resultNote: "Получилось", criteriaMet: [true, false] });
     expect(done.statusCode).toBe(200);
     expect(done.json()).toMatchObject({ status: "done", stage: 4, resultNote: "Получилось", criteriaMet: [true, false] });
-    expect(done.json().steps.map((step: { status: string }) => step.status)).toEqual(["done", "skipped"]);
+    expect(done.json().steps.map((step: { status: string }) => step.status)).toEqual(["done", "done"]);
     expect(listGoals().some((item) => item.status === "open" && item.projectId === project.id)).toBe(false);
     expect(getProgress().xp).toBe(before);
   });
@@ -196,9 +209,12 @@ describe("projects", () => {
   it("keeps the 7th thing and does not evict the first", async () => {
     const ids: string[] = [];
     for (let index = 0; index < 7; index += 1) {
-      const created = (await post("/projects", { title: `Вещь ${index + 1}`, steps: [{ title: "Шаг" }] })).json();
-      const goal = listGoals().find((item) => item.projectId === created.id && item.status === "open")!;
-      await post(`/goals/${goal.id}/complete`);
+      const created = (await post("/projects", { title: `Вещь ${index + 1}`, steps: [{ title: "Шаг" }, { title: "Ещё" }] })).json();
+      const firstGoal = listGoals().find((item) => item.projectId === created.id && item.status === "open")!;
+      await post(`/goals/${firstGoal.id}/complete`);
+      await post(`/projects/${created.id}/steps/${created.steps[1].id}/start`);
+      const secondGoal = listGoals().find((item) => item.stepId === created.steps[1].id && item.status === "open")!;
+      await post(`/goals/${secondGoal.id}/complete`);
       await post(`/projects/${created.id}/finish`, { resultNote: `Готово ${index + 1}` });
       ids.push(created.id);
     }
@@ -216,11 +232,14 @@ describe("projects", () => {
     const created = await logged.inject({
       method: "POST",
       url: "/projects",
-      payload: { title: "TITLE_PRIVATE_ZZ", idea, steps: [{ title: "Сложить" }] },
+      payload: { title: "TITLE_PRIVATE_ZZ", idea, steps: [{ title: "Сложить" }, { title: "Ещё" }] },
     });
     expect(created.statusCode).toBe(201);
     const goal = listGoals().find((item) => item.projectId === created.json().id)!;
     await logged.inject({ method: "POST", url: `/goals/${goal.id}/complete` });
+    await logged.inject({ method: "POST", url: `/projects/${created.json().id}/steps/${created.json().steps[1].id}/start` });
+    const second = listGoals().find((item) => item.stepId === created.json().steps[1].id)!;
+    await logged.inject({ method: "POST", url: `/goals/${second.id}/complete` });
     const finished = await logged.inject({
       method: "POST",
       url: `/projects/${created.json().id}/finish`,
@@ -240,9 +259,11 @@ describe("projects", () => {
     const created = (await post("/projects", {
       title: "PROJECT_SECRET_ZX",
       idea: "IDEA_SECRET_ZX",
-      steps: [{ title: "Сложить бумагу" }, { title: "אני רוצה למות" }],
+      steps: [{ title: "Сложить бумагу" }, { title: "Второй" }],
     })).json();
     await post(`/goals/${listGoals().find((item) => item.stepId === created.steps[0].id)!.id}/complete`);
+    await post(`/projects/${created.id}/steps/${created.steps[1].id}/start`);
+    await post(`/goals/${listGoals().find((item) => item.stepId === created.steps[1].id)!.id}/complete`);
     await post(`/projects/${created.id}/finish`, { resultNote: "RESULT_SECRET_ZX" });
     const open = (await post("/projects", {
       title: "Другой",
@@ -277,11 +298,13 @@ describe("projects", () => {
     const created = (await post("/projects", {
       title: "Фонарь",
       idea: "Хочу свет",
-      steps: [{ title: "Сложить" }],
+      steps: [{ title: "Сложить" }, { title: "Ещё" }],
       readyWhen: ["Светит"],
     })).json();
     const goal = listGoals().find((item) => item.projectId === created.id)!;
     await post(`/goals/${goal.id}/complete`, { focusMinutes: 15 });
+    await post(`/projects/${created.id}/steps/${created.steps[1].id}/start`);
+    await post(`/goals/${listGoals().find((item) => item.stepId === created.steps[1].id)!.id}/complete`);
     await post(`/projects/${created.id}/finish`, { resultNote: "Свет есть", criteriaMet: [true] });
     const before = readdirSync(dir).sort();
     const beforeBody = readFileSync(file, "utf8");
@@ -336,7 +359,7 @@ describe("projects", () => {
     expect(other.statusCode).toBe(201);
     const back = await app().inject({ method: "PATCH", url: `/projects/${project.id}`, payload: { status: "active" } });
     expect(back.statusCode).toBe(409);
-    expect(back.json().message).toMatch(/место/);
+    expect(back.json().message).toMatch(/мест/);
   });
 
   async function checkThree(titles = ["А", "Б", "В", "Г"]) {

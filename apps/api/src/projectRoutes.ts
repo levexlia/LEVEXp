@@ -59,7 +59,9 @@ const paramsStep = {
 } as const;
 
 function sendError(err: unknown, reply: { code: (status: number) => { send: (body: unknown) => unknown } }): unknown {
-  if (err instanceof ProjectRejected) return reply.code(err.statusCode).send({ error: err.message });
+  if (err instanceof ProjectRejected) {
+    return reply.code(err.statusCode).send(err.code ? { error: err.code, message: err.message } : { error: err.message });
+  }
   if (err instanceof PlaceLocked) return reply.code(400).send({ error: err.message });
   if (err instanceof GoalLimitReached) return reply.code(409).send({ error: err.message });
   throw err;

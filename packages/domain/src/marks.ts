@@ -24,6 +24,10 @@ export function markWindow(completedAts: readonly (string | undefined)[], now: D
   const marked = new Set<string>();
   for (const value of completedAts) {
     if (!value) continue;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      marked.add(value);
+      continue;
+    }
     const time = Date.parse(value);
     if (Number.isNaN(time)) continue;
     marked.add(playerDay(new Date(time)));

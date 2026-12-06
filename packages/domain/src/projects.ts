@@ -2,7 +2,7 @@
  * «Первый верстак» (core-v1, шаг 1). Pure rules. XP is not decided here:
  * a step is an ordinary own mission, and these functions never touch it.
  */
-import { playerDdMm } from "./daily.js";
+import { playerDayOf, playerDdMm } from "./daily.js";
 import type { LifeSphereId } from "./index.js";
 
 export const PROJECT_TITLE_MAX = 60;
@@ -52,11 +52,11 @@ export interface Project {
 export const PROJECT_ERRORS = {
   title: "Название: от 1 до 60 знаков",
   idea: "Поле «что хочу получить»: не больше 200 знаков",
-  result: "Чтобы положить на полку, напишите, что получилось (от 1 до 140 знаков)",
+  result: "Чтобы положить на полку, нужна запись о том, что получилось (от 1 до 140 знаков)",
   resultLong: "Текст результата: не больше 140 знаков",
   steps: "Нужно от 1 до 12 шагов",
   stepTitle: "Название шага: от 1 до 80 знаков",
-  noSlot: "Сейчас на верстаке нет свободного места. Вещь можно отложить — тогда место освободится.",
+  noSlot: "Сейчас на верстаке нет свободного места.",
   alreadyDoing: "На столе уже лежит один шаг этого проекта.",
   stepNotTodo: "Изменить можно только шаг, который ещё не начат",
   lastStep: "В проекте остаётся хотя бы один шаг",
@@ -69,6 +69,41 @@ export const PROJECT_ERRORS = {
   frame: "Такой рамки нет",
   readyWhen: "Признаков «готово» может быть не больше 3",
 } as const;
+
+export const WORK_TEXT = {
+  steps_left: "Сначала можно закончить или убрать шаги, которые ещё в плане.",
+  need_two_steps: "На полку можно положить вещь, в которой сделаны хотя бы два шага.",
+  project_parked: "Вещь отложена. Её можно вернуть на верстак, чтобы продолжить.",
+  undo_not_last: "Отменить можно последний сделанный шаг.",
+  undo_next_started: "Следующий шаг уже начат. Этот шаг можно отменить, когда на столе снова один шаг.",
+  undo_project_done: "Вещь уже на полке. Этот шаг остаётся сделанным.",
+  projects_unreadable: "Верстак сейчас не открывается. Остальное на месте.",
+} as const;
+
+export type WorkCode = keyof typeof WORK_TEXT;
+
+/** Close only when every remaining step is done, and at least two of them are. Nothing is skipped. */
+export function finishBlockCode(steps: readonly Pick<ProjectStep, "status">[]): WorkCode | null {
+  if (steps.some((step) => step.status !== "done")) return "steps_left";
+  if (steps.filter((step) => step.status === "done").length < 2) return "need_two_steps";
+  return null;
+}
+
+/** «Отменить» only the latest done step of a thing still on the bench. A thing on the shelf stays finished. */
+export function projectUndoCode(project: Pick<Project, "status" | "steps">, stepId: string): WorkCode | null {
+  if (project.status === "done") return "undo_project_done";
+  if (project.steps.some((step) => step.status === "doing")) return "undo_next_started";
+  const done = project.steps.filter((step) => step.status === "done");
+  if (done.length === 0) return null;
+  const last = done.reduce((best, step) => {
+    const byTime = (step.doneAt ?? "").localeCompare(best.doneAt ?? "");
+    if (byTime !== 0) return byTime > 0 ? step : best;
+    const stepAt = project.steps.findIndex((item) => item.id === step.id);
+    const bestAt = project.steps.findIndex((item) => item.id === best.id);
+    return stepAt > bestAt ? step : best;
+  });
+  return last.id === stepId ? null : "undo_not_last";
+}
 
 export type TextCheck = { ok: true; value: string } | { ok: false; error: string };
 
@@ -185,8 +220,9 @@ export function slotLimit(doneThings: number): 1 | 2 | 3 {
   return 1;
 }
 
-export function hasFreeSlot(projects: readonly Pick<Project, "status">[]): boolean {
-  return activeProjectCount(projects) < slotLimit(doneProjectCount(projects));
+/** `opened` does not fall when a finished thing is deleted. Omit it to count finished things still in the list. */
+export function hasFreeSlot(projects: readonly Pick<Project, "status">[], opened = doneProjectCount(projects)): boolean {
+  return activeProjectCount(projects) < slotLimit(opened);
 }
 
 /**
@@ -250,7 +286,8 @@ export function formatThingsFile(projects: readonly Project[], goals: readonly E
     if (project.finishedAt) lines.push(`Готово: ${playerDdMm(project.finishedAt) ?? ""}`);
     else lines.push(`Создано: ${playerDdMm(project.createdAt) ?? ""}`);
     const minutes = project.minutes ?? 0;
-    lines.push(`Шагов ${project.steps.length}${minutes > 0 ? `, минут ${minutes}` : ""}`);
+    const done = project.steps.filter((step) => step.status === "done").length;
+    lines.push(`Шагов ${done}${minutes > 0 ? `, минут ${minutes}` : ""}`);
     if (project.resultNote) lines.push(`Результат: ${project.resultNote}`);
     if (project.readyWhen) lines.push(`Признаки: ${project.readyWhen.join("; ")}`);
     lines.push("");
@@ -281,7 +318,8 @@ export function exportThings(projects: readonly Project[], goals: readonly Expor
       const steps: ExportedStep[] = project.steps.map((step) => {
         const goal = byStep.get(step.id) ?? (step.goalId ? byStep.get(step.goalId) : undefined);
         const row: ExportedStep = { title: step.title, status: step.status };
-        if (step.doneAt) row.doneAt = step.doneAt;
+        const doneAt = exportDay(step.doneAt);
+        if (doneAt) row.doneAt = doneAt;
         if (goal?.focusMinutes) row.minutes = goal.focusMinutes;
         return row;
       });
@@ -290,11 +328,13 @@ export function exportThings(projects: readonly Project[], goals: readonly Expor
         title: project.title,
         sphere: project.sphere,
         status: project.status,
-        createdAt: project.createdAt,
+        createdAt: exportDay(project.createdAt) ?? project.createdAt.slice(0, 10),
         steps,
       };
-      if (project.parkedAt) row.parkedAt = project.parkedAt;
-      if (project.finishedAt) row.finishedAt = project.finishedAt;
+      const parkedAt = exportDay(project.parkedAt);
+      const finishedAt = exportDay(project.finishedAt);
+      if (parkedAt) row.parkedAt = parkedAt;
+      if (finishedAt) row.finishedAt = finishedAt;
       if (project.idea) row.idea = project.idea;
       if (project.resultNote) row.resultNote = project.resultNote;
       if (project.readyWhen && project.readyWhen.length > 0) row.readyWhen = [...project.readyWhen];
@@ -303,6 +343,11 @@ export function exportThings(projects: readonly Project[], goals: readonly Expor
       return row;
     }),
   };
+}
+
+function exportDay(iso: string | undefined): string | undefined {
+  if (!iso) return undefined;
+  return playerDayOf(iso) ?? undefined;
 }
 
 /** Shelf heading. Only the first board (6 things or fewer) says "N из 6". */
