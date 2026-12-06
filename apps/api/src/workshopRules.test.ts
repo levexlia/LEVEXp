@@ -32,6 +32,54 @@ describe("workbench rules", () => {
     return created.json() as { id: string; steps: Array<{ id: string; status: string }> };
   }
 
+  function photo(goalId: string) {
+    return {
+      id: "art1",
+      title: "Свет",
+      kind: "photo",
+      sphere: "creativity",
+      createdAt: "2026-12-02T08:00:00.000Z",
+      imageUrl: "https://example.com/a.png",
+      goalId,
+    };
+  }
+
+  function parkedProject(steps: unknown[]) {
+    return {
+      id: "old",
+      title: "Отложенное",
+      sphere: "creativity",
+      status: "parked",
+      stage: 0,
+      createdAt: "2026-12-01T08:00:00.000Z",
+      parkedAt: "2026-12-02T08:00:00.000Z",
+      steps,
+    };
+  }
+
+  function parkedFile(parts: { playerXp?: number; goals: unknown[]; projects: unknown[]; artifacts: unknown[]; awards?: unknown[] }): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "levexp-park-"));
+    temps.push(dir);
+    const file = path.join(dir, "levexp.json");
+    const xp = parts.playerXp ?? 0;
+    const body = {
+      version: 1,
+      player: {
+        id: "p",
+        nickname: "Игрок",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        progression: { level: 1, totalXp: xp, xpBySphere: xp > 0 ? { creativity: xp } : {} },
+      },
+      goals: parts.goals,
+      projects: parts.projects,
+      artifacts: parts.artifacts,
+      awards: parts.awards ?? [],
+      room: { placements: parts.artifacts.map((item) => ({ artifactId: (item as { id: string }).id })) },
+    };
+    writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
+    return file;
+  }
+
   it("parking takes the open mission off today and blocks every next step", async () => {
     const project = await twoSteps();
     const goal = listGoals().find((item) => item.projectId === project.id)!;
@@ -193,6 +241,106 @@ describe("workbench rules", () => {
     expect(settled).toContain("\"status\": \"todo\"");
     openStore(file);
     expect(readFileSync(file, "utf8")).toBe(settled);
+  });
+
+  it("a parked open mission keeps its photo, and the file loads again", async () => {
+    const file = parkedFile({
+      goals: [{ id: "g-open", title: "Снять", sphere: "creativity", xpReward: 10, status: "open", projectId: "old", stepId: "s1" }],
+      projects: [parkedProject([
+        { id: "s1", title: "Снять", status: "doing", goalId: "g-open" },
+        { id: "s2", title: "Склеить", status: "todo" },
+      ])],
+      artifacts: [photo("g-open")],
+    });
+    openStore(file);
+    expect((await app().inject({ method: "GET", url: "/goals" })).json()).toEqual([]);
+    const steps = ((await app().inject({ method: "GET", url: "/projects" })).json() as Array<{ steps: Array<{ status: string }> }>)[0]?.steps;
+    expect(steps?.map((step) => step.status)).toEqual(["todo", "todo"]);
+    const saved = (await app().inject({ method: "GET", url: "/artifacts" })).json() as Array<{ id: string; title: string; imageUrl?: string; goalId?: string }>;
+    expect(saved).toEqual([{ id: "art1", title: "Свет", kind: "photo", sphere: "creativity", createdAt: "2026-12-02T08:00:00.000Z", imageUrl: "https://example.com/a.png" }]);
+    const settled = readFileSync(file, "utf8");
+    expect(settled).not.toContain("g-open");
+    openStore(file);
+    expect(readFileSync(file, "utf8")).toBe(settled);
+    expect((await app().inject({ method: "GET", url: "/artifacts" })).json()).toHaveLength(1);
+  });
+
+  it("parking an open mission keeps the photo and the file loads again", async () => {
+    process.env.LEVEX_PHOTOS = "1";
+    try {
+      const file = parkedFile({ goals: [], projects: [], artifacts: [] });
+      openStore(file);
+      const created = await app().inject({
+        method: "POST",
+        url: "/projects",
+        payload: { title: "Фонарь", steps: [{ title: "Снять" }, { title: "Склеить" }] },
+      });
+      expect(created.statusCode).toBe(201);
+      const goal = listGoals().find((item) => item.projectId === created.json().id)!;
+      const made = await app().inject({
+        method: "POST",
+        url: "/artifacts",
+        payload: { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: goal.id },
+      });
+      expect(made.statusCode).toBe(201);
+      const parked = await app().inject({ method: "PATCH", url: `/projects/${created.json().id}`, payload: { status: "parked" } });
+      expect(parked.statusCode).toBe(200);
+      expect(parked.json().steps[0].status).toBe("todo");
+      openStore(file);
+      const photos = (await app().inject({ method: "GET", url: "/artifacts" })).json() as Array<{ title: string; goalId?: string; imageUrl?: string }>;
+      expect(photos).toHaveLength(1);
+      expect(photos[0]).toMatchObject({ title: "Свет", imageUrl: "https://example.com/a.png" });
+      expect(photos[0]?.goalId).toBeUndefined();
+      expect(listGoals().some((item) => item.id === goal.id)).toBe(false);
+    } finally {
+      delete process.env.LEVEX_PHOTOS;
+    }
+  });
+
+  it("a parked doing step with a done mission can start the next step and then close", async () => {
+    const file = parkedFile({
+      playerXp: 10,
+      goals: [{
+        id: "g-done",
+        title: "Снять",
+        sphere: "creativity",
+        xpReward: 10,
+        xpGranted: 10,
+        status: "done",
+        completedAt: "2026-12-06T07:00:00.000Z",
+        projectId: "old",
+        stepId: "s1",
+      }],
+      projects: [parkedProject([
+        { id: "s1", title: "Снять", status: "doing", goalId: "g-done" },
+        { id: "s2", title: "Склеить", status: "todo" },
+      ])],
+      artifacts: [photo("g-done")],
+      awards: [{ goalId: "g-done", day: "2026-12-06", xp: 10, templateKey: null }],
+    });
+    openStore(file);
+    expect(getProgress().xp).toBe(10);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(1);
+    const loaded = (await app().inject({ method: "GET", url: "/projects" })).json() as Array<{ steps: Array<{ id: string; status: string; goalId?: string }> }>;
+    expect(loaded[0]?.steps[0]).toMatchObject({ status: "done", goalId: "g-done" });
+    const kept = (await app().inject({ method: "GET", url: "/artifacts" })).json() as Array<{ goalId?: string }>;
+    expect(kept[0]?.goalId).toBe("g-done");
+    const settled = readFileSync(file, "utf8");
+    openStore(file);
+    expect(readFileSync(file, "utf8")).toBe(settled);
+    expect(getProgress().xp).toBe(10);
+    const back = await app().inject({ method: "PATCH", url: "/projects/old", payload: { status: "active" } });
+    expect(back.statusCode).toBe(200);
+    const started = await app().inject({ method: "POST", url: "/projects/old/steps/s2/start" });
+    expect(started.statusCode).toBe(201);
+    expect(getProgress().xp).toBe(10);
+    const second = listGoals().find((item) => item.stepId === "s2")!;
+    expect((await app().inject({ method: "POST", url: `/goals/${second.id}/complete` })).statusCode).toBe(200);
+    const closed = await app().inject({ method: "POST", url: "/projects/old/finish", payload: { resultNote: "Готово" } });
+    expect(closed.statusCode).toBe(200);
+    expect(closed.json().status).toBe("done");
+    expect(getProgress().xp).toBe(20);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(2);
   });
 
   it("deleting a finished thing keeps today's header mark", async () => {

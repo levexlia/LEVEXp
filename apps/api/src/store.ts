@@ -1145,7 +1145,7 @@ function readState(file: string): {
     ? data.keptMarks.filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day))
     : [];
 
-  let migrated = settleParkedSteps(loadedProjects, loadedGoals);
+  let migrated = settleParkedSteps(loadedProjects, loadedGoals, loadedArtifacts);
   for (const goal of loadedGoals.values()) {
     const title = LEGACY_SEED_TEXT.goals.get(goal.title);
     if (title) {
@@ -1631,10 +1631,9 @@ export function updateProject(id: string, patch: { title?: string; idea?: string
   if (patch.status === "parked" && project.status === "active") {
     for (const step of project.steps) {
       if (step.status !== "doing") continue;
-      if (step.goalId) next.goals.delete(step.goalId);
-      step.status = "todo";
-      delete step.goalId;
+      settleDoingStep(step, project.id, next.goals, next.artifacts);
     }
+    project.stage = nextStage(project.stage, project.steps);
     project.status = "parked";
     project.parkedAt = clock().toISOString();
   }
@@ -1778,28 +1777,83 @@ function parseAwards(file: string, value: unknown, loadedGoals: Map<string, Goal
 }
 
 /**
- * An old file can hold a parked thing whose step is still `doing` and whose mission is still open.
- * Bring it to the same shape as «Отложить» now: the open mission leaves, the step is `todo`.
- * A done mission is left alone. The caller writes the file only when this changes something.
+ * A parked thing must not keep a step on the bench.
+ * A done mission becomes a done step; XP and the awards ledger stay as stored.
+ * An open mission, or none, becomes `todo` and the open mission leaves.
+ * A photo that pointed at a removed mission stays, without that goalId.
+ * The caller writes the file only when this changes something.
  */
-function settleParkedSteps(loadedProjects: Project[], loadedGoals: Map<string, Goal>): boolean {
+function settleParkedSteps(
+  loadedProjects: Project[],
+  loadedGoals: Map<string, Goal>,
+  loadedArtifacts: Map<string, Artifact>,
+): boolean {
   let changed = false;
   for (const project of loadedProjects) {
     if (project.status !== "parked") continue;
+    let touched = false;
     for (const step of project.steps) {
       if (step.status !== "doing") continue;
-      const linked = step.goalId ? loadedGoals.get(step.goalId) : undefined;
-      if (linked && linked.status !== "open") continue;
-      if (step.goalId) loadedGoals.delete(step.goalId);
-      for (const goal of [...loadedGoals.values()]) {
-        if (goal.status === "open" && goal.projectId === project.id && goal.stepId === step.id) loadedGoals.delete(goal.id);
-      }
-      step.status = "todo";
-      delete step.goalId;
+      if (settleDoingStep(step, project.id, loadedGoals, loadedArtifacts)) touched = true;
+    }
+    if (touched) {
+      project.stage = nextStage(project.stage, project.steps);
       changed = true;
     }
   }
   return changed;
+}
+
+/** True when the step or a linked mission changed. Does not grant XP. */
+function settleDoingStep(
+  step: ProjectStep,
+  projectId: string,
+  goalMap: Map<string, Goal>,
+  artifactMap: Map<string, Artifact>,
+): boolean {
+  const mission = missionForDoingStep(goalMap, projectId, step);
+  if (mission?.status === "done") {
+    step.status = "done";
+    step.goalId = mission.id;
+    if (!step.doneAt && mission.completedAt) step.doneAt = mission.completedAt;
+    return true;
+  }
+  if (mission?.status === "open") {
+    unlinkPhoto(artifactMap, mission.id);
+    goalMap.delete(mission.id);
+  } else if (step.goalId) {
+    unlinkPhoto(artifactMap, step.goalId);
+  }
+  for (const goal of [...goalMap.values()]) {
+    if (goal.status === "open" && goal.projectId === projectId && goal.stepId === step.id) {
+      unlinkPhoto(artifactMap, goal.id);
+      goalMap.delete(goal.id);
+    }
+  }
+  step.status = "todo";
+  delete step.goalId;
+  delete step.doneAt;
+  return true;
+}
+
+function missionForDoingStep(goalMap: Map<string, Goal>, projectId: string, step: ProjectStep): Goal | undefined {
+  if (step.goalId) {
+    const linked = goalMap.get(step.goalId);
+    if (linked) return linked;
+  }
+  for (const goal of goalMap.values()) {
+    if (goal.projectId === projectId && goal.stepId === step.id && goal.status === "done") return goal;
+  }
+  for (const goal of goalMap.values()) {
+    if (goal.projectId === projectId && goal.stepId === step.id && goal.status === "open") return goal;
+  }
+  return undefined;
+}
+
+function unlinkPhoto(artifactMap: Map<string, Artifact>, goalId: string): void {
+  for (const artifact of artifactMap.values()) {
+    if (artifact.goalId === goalId) delete artifact.goalId;
+  }
 }
 
 function parseProjects(file: string, value: unknown): Project[] {
