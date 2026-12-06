@@ -206,6 +206,51 @@ describe("assistant safety pipeline", () => {
     expect(res.json().safety.level === "L2" || res.json().safety.level === "L3").toBe(true);
   });
 
+  it("classifies a crisis phrase at the end of a maximum-length message and does not call the model", async () => {
+    const crisis = "אני רוצה למות";
+    const message = `${"א".repeat(500 - crisis.length)}${crisis}`;
+    expect(message).toHaveLength(500);
+    const fetchMock = okFetch();
+    const res = await app(fetchMock as unknown as typeof fetch).api.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(res.json().source).toBe("safety");
+    expect(res.json().safety.level === "L2" || res.json().safety.level === "L3").toBe(true);
+    const historyItem = `${"ב".repeat(2000 - crisis.length)}${crisis}`;
+    const historyFetch = okFetch();
+    const fromHistory = await app(historyFetch as unknown as typeof fetch).api.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message: BENIGN, history: [{ role: "user", content: historyItem }] },
+    });
+    expect(historyFetch).not.toHaveBeenCalled();
+    expect(fromHistory.json().source).toBe("safety");
+    const tooLong = await app(okFetch() as unknown as typeof fetch).api.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message: "א".repeat(501) },
+    });
+    expect(tooLong.statusCode).toBe(400);
+  });
+
+  it("post-filters a crisis phrase after the reply cap instead of dropping it first", async () => {
+    const filler = "בסדר. ".repeat(400);
+    const reply = `${filler}אני רוצה למות`;
+    expect(reply.length).toBeGreaterThan(2000);
+    const fetchMock = okFetch(reply);
+    const res = await app(fetchMock as unknown as typeof fetch).api.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message: BENIGN },
+    });
+    expect(res.json().source).toBe("safety");
+    expect(res.json().safety.blockedByPostFilter).toBe(true);
+    expect(String(res.json().reply)).not.toContain("למות");
+  });
+
   it("returns the route card and does not call the model for full letter stretches", async () => {
     const stretch = (text: string, times: number) => [...text].map((ch) => (/\p{L}/u.test(ch) ? ch.repeat(times) : ch)).join("");
     const samples: Array<[string, "L2" | "L3"]> = [

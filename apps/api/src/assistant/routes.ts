@@ -23,6 +23,7 @@ import {
   DEFAULT_TIMEOUT_MS,
   LlmFailed,
   LlmTimeout,
+  MAX_REPLY_CHARS,
   chatCompletion,
   type ChatMessage,
 } from "./llm.js";
@@ -152,6 +153,7 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
         fetchImpl: opts.fetchImpl,
       });
       const checked = reviewModelText(served.text, phrases);
+      const visible = served.text.length > MAX_REPLY_CHARS ? `${served.text.slice(0, MAX_REPLY_CHARS - 1)}…` : served.text;
       if (checked.blocked && checked.category) {
         const replyLevel: SafetyLevel = checked.level === "L0" ? "L1" : checked.level;
         const preferReply = !decision || Number(replyLevel.slice(1)) >= Number(decision.level.slice(1));
@@ -168,12 +170,12 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
       if (decision?.level === "L1") {
         record(sink, decision, false);
         return {
-          reply: `${served.text}\n${CARD_L1_LINE}`,
+          reply: `${visible}\n${CARD_L1_LINE}`,
           source: "ok",
           safety: safetyMark(decision, "l1-line", false),
         } satisfies AssistantReply;
       }
-      return { reply: served.text, source: "ok" } satisfies AssistantReply;
+      return { reply: visible, source: "ok" } satisfies AssistantReply;
     } catch (err) {
       const timeout = err instanceof LlmTimeout;
       const served = err instanceof LlmFailed ? err.served : undefined;

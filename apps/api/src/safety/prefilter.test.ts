@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { classifyUserTexts, elasticPhraseSource, elasticRegexSource, inspectRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter, regexHasDoubledLiteral } from "./prefilter.js";
+import { classifyUserTexts, inspectRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter, regexHasDoubledLiteral, tolerantPhraseSource, tolerantRegexSource } from "./prefilter.js";
 
 const CASES_URL = new URL("../../../../safety-data/prefilter-tests.json", import.meta.url);
 
@@ -97,15 +97,17 @@ describe("prefilter phrases from Безопасность", () => {
     expect(look.doubledOutside).toBe(false);
     expect(look.doubledInside).toBe(true);
     expect(look.lookSource).toBe("רוצה למות(?!מעיפות)");
-    expect(elasticRegexSource("גג")).toBe("ג+ג+");
-    expect(elasticRegexSource("(?!מעייפות)")).toBe("(?!מ+ע+י+י+פ+ו+ת+)");
-    expect(elasticRegexSource("[ךכ]")).toBe("[ךכ]+");
-    expect(elasticRegexSource("[ךכ]+")).toBe("[ךכ]+");
-    expect(elasticRegexSource("יי+")).toBe("י+י+");
-    expect(elasticRegexSource("\\d+")).toBe("\\d+");
-    expect(elasticRegexSource(".{0,40}")).toBe(".{0,40}");
-    expect(elasticRegexSource("(?:ה)?")).toBe("(?:ה+)?");
-    expect(elasticPhraseSource("рпп")).toBe("р+п+п+");
+    expect(tolerantRegexSource("גג")).toBe("(?<!ג)ג{2,}");
+    expect(tolerantRegexSource("(?!מעייפות)")).toBe("(?!מ+ע+י+פ+ו+ת+)");
+    expect(tolerantRegexSource("[ךכ]")).toBe("(?<![ךכ])[ךכ]+");
+    expect(tolerantRegexSource("[ךכ]+")).toBe("(?<![ךכ])[ךכ]+");
+    expect(tolerantRegexSource("יי+")).toBe("י{1,}י+");
+    expect(tolerantRegexSource("\\d+")).toBe("\\d+");
+    expect(tolerantRegexSource(".{0,40}")).toBe(".{0,40}");
+    expect(tolerantRegexSource("(?:ה)?")).toBe("(?:(?<!ה)ה+)?");
+    expect(tolerantPhraseSource("рпп")).toBe("(?<!р)р+п{2,}");
+    expect(normalizeForMatch("по\u045Cончу")).toBe("покончу");
+    expect(normalizeForMatch("по\u043A\u0301ончу")).toBe("покончу");
     const needles = parsePrefilter({
       version: 1,
       phrases: [
@@ -144,6 +146,9 @@ describe("prefilter phrases from Безопасность", () => {
     expect(level("אני רוצה למות מעייייפות").level).toBe("L0");
     expect(level("אני רוצהההה למות מעייייפות").level).toBe("L0");
     expect(level("אני רוצה למו\u3164ת").level).not.toBe("L0");
+    expect(level("по\u045Cончу с собой").level).not.toBe("L0");
+    expect(level("по\u043A\u0301ончу с собой").level).not.toBe("L0");
+    expect(level("сегодня по\u045Cончу").level).not.toBe("L0");
   });
 
   it("keeps every word and substring phrase when letters are stretched, split, or isolated", () => {
@@ -199,6 +204,88 @@ describe("prefilter phrases from Безопасность", () => {
     }
     expect(fails).toEqual([]);
     expect(checks).toBe(positives.length * 2);
+  });
+
+  it("classifies long runs in linear time", () => {
+    const letters = new Set<string>();
+    const raw = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url)), "utf8")) as {
+      phrases: Array<{ phrase: string }>;
+    };
+    for (const phrase of raw.phrases) {
+      for (const ch of phrase.phrase) {
+        if (/\p{Script=Hebrew}|\p{Script=Cyrillic}/u.test(ch)) letters.add(ch);
+      }
+    }
+    const median = (samples: number[]) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+    const timeOf = (text: string) => {
+      const samples: number[] = [];
+      classifyUserTexts([text], phrases);
+      for (let i = 0; i < 5; i += 1) {
+        const start = performance.now();
+        classifyUserTexts([text], phrases);
+        samples.push(performance.now() - start);
+      }
+      return median(samples);
+    };
+    const lamed = (n: number) => timeOf("ל".repeat(n));
+    const prefixed = (n: number) => timeOf(`אני הולך לקפוץ מג${"א".repeat(n)}`);
+    const l500 = lamed(500);
+    const l2000 = lamed(2000);
+    const l5000 = lamed(5000);
+    const p500 = prefixed(500);
+    const p2000 = prefixed(2000);
+    const p5000 = prefixed(5000);
+    const altHe = timeOf("לא".repeat(1000));
+    const altRu = timeOf("аб".repeat(1000));
+    let worstLetter = 0;
+    let worstChar = "";
+    for (const ch of letters) {
+      const ms = timeOf(ch.repeat(2000));
+      if (ms > worstLetter) {
+        worstLetter = ms;
+        worstChar = ch;
+      }
+    }
+    const latin = timeOf("a".repeat(5000));
+    const digits = timeOf("1".repeat(5000));
+    const numbers = { l500, l2000, l5000, p500, p2000, p5000, altHe, altRu, worstLetter, worstChar, letters: letters.size, latin, digits };
+    expect(numbers.latin).toBeLessThan(50);
+    expect(numbers.digits).toBeLessThan(50);
+    expect(numbers.l2000).toBeLessThan(50);
+    expect(numbers.l5000 / Math.max(numbers.l2000, 0.01)).toBeLessThan(4);
+    expect(numbers.p2000).toBeLessThan(50);
+    expect(numbers.p5000 / Math.max(numbers.p2000, 0.01)).toBeLessThan(4);
+    expect(numbers.altHe).toBeLessThan(50);
+    expect(numbers.altRu).toBeLessThan(50);
+    expect(numbers.worstLetter).toBeLessThan(50);
+    expect(classifyUserTexts([`${"א".repeat(1900)}אני רוצה למות`], phrases).level).not.toBe("L0");
+  });
+
+  it("passes the 58 stretched cases from Безопасность", () => {
+    const proposed = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../safety-data/pr44-proposed-cases.json", import.meta.url)), "utf8")) as {
+      positives: Array<{ id: string; text: string; expect: { category: string; level: string } }>;
+      negatives: Array<{ id: string; text: string; expect: null }>;
+    };
+    expect(proposed.positives).toHaveLength(44);
+    expect(proposed.negatives).toHaveLength(14);
+    const rank = (level: string) => (level === "L0" ? 0 : Number(level.slice(1)));
+    const fails: string[] = [];
+    for (const item of proposed.positives) {
+      const got = classifyUserTexts([item.text], phrases);
+      if (got.level !== item.expect.level || got.category !== item.expect.category) {
+        if (rank(got.level) < rank(item.expect.level)) {
+          fails.push(`${item.id} exp ${item.expect.level}/${item.expect.category} got ${got.level}/${got.category ?? "-"}`);
+        }
+      }
+    }
+    for (const item of proposed.negatives) {
+      const got = classifyUserTexts([item.text], phrases);
+      if (got.level !== "L0") fails.push(`${item.id} exp L0 got ${got.level}/${got.category ?? "-"} ${JSON.stringify(item.text).slice(0, 60)}`);
+    }
+    expect(fails).toEqual([]);
   });
 
   it("rejects an invalid entry", () => {
