@@ -68,6 +68,7 @@ import { registerAvatarRoutes } from "./avatar/routes.js";
 import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
 import { apiLoggerOptions, type LogStream } from "./logger.js";
+import { registerProjectRoutes } from "./projectRoutes.js";
 
 export function buildApp(opts: {
   /** `false` silences logs. An object supplies a stream (tests). Otherwise the API logger, which omits client IP. */
@@ -83,6 +84,8 @@ export function buildApp(opts: {
     logger: opts.logger === false ? false : apiLoggerOptions(typeof opts.logger === "object" ? opts.logger.stream : undefined),
     // Default Ajv removes unknown fields. Reject them so additionalProperties: false means 400.
     ajv: { customOptions: { removeAdditional: false } },
+    // Past the schema cap (80) but still routed, so a long id is 400 and not 414.
+    routerOptions: { maxParamLength: 2048 },
   });
   const maxUploadBytes = opts.maxUploadBytes ?? UPLOAD_MAX_BYTES;
   // fastify-plugin: the multipart parser is visible to the routes on this instance.
@@ -101,6 +104,7 @@ export function buildApp(opts: {
   });
 
   registerAssistantRoutes(app, opts.assistant);
+  registerProjectRoutes(app);
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
 

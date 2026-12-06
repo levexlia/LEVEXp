@@ -32,6 +32,13 @@ describe("place sheet by state", () => {
     expect(sheet.title).toBe("Парк");
   });
 
+  it("done workshop still offers «Войти» so the bench stays reachable", () => {
+    const sheet = placeSheet({ ...at, id: "workshop", state: "done" });
+    expect(sheet.actions).toEqual(["repeat", "enter"]);
+    expect(sheet.primaryDisabled).toBe(false);
+    expect(sheet.actions.map((action) => ACTION_LABEL[action])).toEqual(["Миссии места", "Войти"]);
+  });
+
   it("done: only repeat, earned XP is the sum of finished goals, date of the last one", () => {
     const sheet = placeSheet({ ...at, id: "study", state: "done" });
     expect(sheet.actions).toEqual(["repeat"]);

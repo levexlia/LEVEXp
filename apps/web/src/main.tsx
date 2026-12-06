@@ -12,6 +12,8 @@ import "./theme/levex-hint.css";
 import "./assistant/levex-chat.css";
 import "./styles.css";
 import "./theme/rtl.css";
+// Workshop uses the place tokens. It stays above scene19 so the strict theme remains the last sheet.
+import "./workshop/workshop.css";
 // scene19 «Строгий вид» (P3): токены и правила поверх всего остального, поэтому последним.
 // rtl.css is earlier; its Hebrew rules use html:lang(he), which outranks :root.
 import "./theme/levex-pro.css";

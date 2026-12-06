@@ -181,6 +181,7 @@ export function MissionItem({
         </span>
       )}
       <div className="mission__body">
+        {goal.benchLabel ? <span className="mission__bench">{goal.benchLabel}</span> : null}
         <span className="mission__ttl lx-plain" dir="auto">{title}</span>
         <span className="mission__meta">
           {own ? (row.place ? <PlaceWords id={row.place} /> : (sphereName(row.sphere, t) || t.places.none)) : whereLine(row, t)}{own && row.repeat ? t.mission.repeat : null} · <b className="mission__st">{status}</b>

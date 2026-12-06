@@ -78,7 +78,7 @@ export function placesOpenedAt(level: number): Array<{ id: MapNodeId; name: stri
 
 const pad2 = (value: number) => String(value).padStart(2, "0");
 
-/** The polite live text of C: «Уровень 02, открыто место Парк, открыто место Мастерская». */
+/** The polite live text of C. Level 2 opens only Парк; Мастерская is already open at level 1. */
 export function milestoneLive(level: number): string {
   return [`Уровень ${pad2(level)}`, ...placesOpenedAt(level).map((place) => `открыто место ${place.name}`)].join(", ");
 }

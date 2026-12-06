@@ -30,10 +30,13 @@ export function HomeMap({
   states,
   reducedMotion,
   onOpen,
+  benchActive = false,
 }: {
   states: Map<MapNodeId, MapNodeState>;
   reducedMotion: boolean;
   onOpen: (id: MapNodeId) => void;
+  /** Active project on the bench: the workshop dome uses the bench badge. */
+  benchActive?: boolean;
 }) {
   const { t } = useI18n();
   const state = (id: MapNodeId): MapNodeState => states.get(id) ?? "locked";
@@ -51,7 +54,7 @@ export function HomeMap({
           <Dome key={spot.id} spot={spot} state={state(spot.id)} reducedMotion={reducedMotion} />
         ))}
         {SPOTS.map((spot) => (
-          <SpotBadge key={spot.id} spot={spot} state={state(spot.id)} reducedMotion={reducedMotion} onTap={() => onOpen(spot.id)} />
+          <SpotBadge key={spot.id} spot={spot} state={state(spot.id)} reducedMotion={reducedMotion} benchActive={benchActive && spot.id === "workshop"} onTap={() => onOpen(spot.id)} />
         ))}
       </svg>
       {SPOTS.map((spot) => (
@@ -78,7 +81,7 @@ function Dome({ spot, state, reducedMotion }: { spot: Spot; state: MapNodeState;
   );
 }
 
-function SpotBadge({ spot, state, reducedMotion, onTap }: { spot: Spot; state: MapNodeState; reducedMotion: boolean; onTap: () => void }) {
+function SpotBadge({ spot, state, reducedMotion, benchActive, onTap }: { spot: Spot; state: MapNodeState; reducedMotion: boolean; benchActive?: boolean; onTap: () => void }) {
   const { t } = useI18n();
   const [x, y] = spot.badge;
   const size = (BADGE_ART_RADIUS * 2) / BADGE_FILL;
@@ -98,7 +101,7 @@ function SpotBadge({ spot, state, reducedMotion, onTap }: { spot: Spot; state: M
         }
       }}
     >
-      <image href={artSrc(BADGE_FILE[state], reducedMotion)} x={x - size / 2} y={y - size / 2} width={size} height={size} />
+      <image href={benchActive && state !== "locked" ? "/art/scene22/map_badge_bench_item.svg" : artSrc(BADGE_FILE[state], reducedMotion)} x={x - size / 2} y={y - size / 2} width={size} height={size} />
       <circle cx={x} cy={y} r={BADGE_RADIUS} fill="#fff" opacity="0" />
       {/* Keyboard focus: a two-tone ring (dark inside, light outside) shown only on :focus-visible — an outline,
           never a glow (the place glow belongs to the current dome only). Strokes keep their pixel width. */}

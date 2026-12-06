@@ -98,7 +98,7 @@ describe("level from the server answer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Отменить запись: Утренняя прогулка 20 мин" }));
     await waitFor(() => expect(header()).toBe("01"));
     expect(screen.getByText("Уровень 1")).toBeTruthy();
-    expect(document.body.textContent).toContain("Proof открывается вместе с Мастерской на уровне 2.");
+    expect(document.body.textContent).toContain("Proof — кнопка на карте.");
     expect(api.xp()).toBe(90);
   });
 

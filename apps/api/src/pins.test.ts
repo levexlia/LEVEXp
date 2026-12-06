@@ -111,7 +111,7 @@ describe("pin limits and validation", () => {
     writeFileSync(file, JSON.stringify({
       version: 1,
       player: { id: "p", nickname: "Игрок", createdAt: "2026-11-01T00:00:00.000Z", progression: { level: 1, totalXp: 0, xpBySphere: {} } },
-      goals: [{ id: "old-open", title: "Скетч", sphere: "creativity", xpReward: 10, status: "open" }],
+      goals: [{ id: "old-open", title: "Тишина", sphere: "spirit", xpReward: 10, status: "open" }],
     }));
     openStore(file);
     const res = await pin("old-open");

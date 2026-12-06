@@ -203,7 +203,7 @@ describe("«Главное» in the app", () => {
     server([
       g("done", "Сделано", { status: "done", completedAt: new Date().toISOString(), xpGranted: 10 }),
       g("later", "Завтрашнее", { availableFrom: "2099-01-01" }),
-      g("locked", "Скетч", { sphere: "creativity" }),
+      g("locked", "Скетч", { sphere: "spirit" }),
       g("open", "Открытое"),
     ]);
     await renderApp();

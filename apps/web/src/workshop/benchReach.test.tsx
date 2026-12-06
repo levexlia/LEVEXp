@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+/** After the first creativity step is done, the place is «пройдено» and the bench must still open. */
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
+import { App } from "../App";
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+describe("workshop place stays open onto the bench", () => {
+  beforeEach(() => {
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("a done Workshop still has «Войти», and it opens the active project", async () => {
+    const goals = [{
+      id: "g1",
+      title: "Первый",
+      sphere: "creativity",
+      xpReward: 10,
+      xpGranted: 10,
+      status: "done",
+      completedAt: "2026-12-06T08:00:00.000Z",
+      projectId: "pr1",
+      stepId: "s1",
+    }, {
+      id: "g2",
+      title: "Второй",
+      sphere: "creativity",
+      xpReward: 10,
+      status: "open",
+      projectId: "pr1",
+      stepId: "s2",
+    }];
+    const projects = [{
+      id: "pr1",
+      title: "Фонарь",
+      sphere: "creativity",
+      status: "active",
+      stage: 1,
+      createdAt: "2026-12-06T07:00:00.000Z",
+      steps: [
+        { id: "s1", title: "Первый", status: "done", goalId: "g1" },
+        { id: "s2", title: "Второй", status: "doing", goalId: "g2" },
+      ],
+    }];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/player") {
+        return json({
+          id: "p1",
+          nickname: "Игрок",
+          avatarConfig: DEFAULT_AVATAR_CONFIG,
+          progress: { xp: 10, level: 1, xpBySphere: { creativity: 10 } },
+          today: { day: "2026-12-06", awarded: 1, awardCap: 5, ownAwarded: 1, ownAwardCap: 3 },
+        });
+      }
+      if (url === "/goals") return json(goals);
+      if (url === "/room") return json({ placements: [] });
+      if (url === "/projects") return json(projects);
+      return json({ error: "not found" }, 404);
+    }));
+    const view = render(<App />);
+    await screen.findByText(/с отметками из 7/);
+    expect(view.container.querySelector('.map-node[data-node="workshop"]')?.getAttribute("data-state")).toBe("done");
+    fireEvent.click(view.container.querySelector('.map-node[data-node="workshop"]')!);
+    const sheet = await screen.findByRole("dialog", { name: "Мастерская" });
+    expect(sheet.textContent).toContain("Миссии места");
+    fireEvent.click(screen.getByRole("button", { name: "Войти" }));
+    const bench = await screen.findByText("Фонарь");
+    expect(bench.closest("[data-workshop-view='bench']")?.textContent).toContain("Второй");
+  });
+});

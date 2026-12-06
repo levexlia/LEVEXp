@@ -42,6 +42,7 @@ import {
   type Goal,
   type Placement,
   type Player,
+  type Project,
 } from "./api";
 import { Portrait } from "./avatar/Portrait";
 import { ScreenFallback } from "./ScreenFallback";
@@ -55,6 +56,8 @@ import { emptyDayActive, useAssistantHint } from "./assistant/hints";
 import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
 import { Check, PhotoPick, Toast } from "./Controls";
 import { HomeMap, mapStates } from "./HomeMap";
+import { WorkshopScreen } from "./workshop/WorkshopScreen";
+import { mergeCapLedger } from "./workshop/model";
 import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Missions";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
 import { availableOn, planChips, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
@@ -91,6 +94,8 @@ export function App() {
   const tabTitle: Record<Tab, string> = { map: t.nav.map, missions: t.nav.missions, resources: t.nav.resources, profile: t.nav.profile };
   const [player, setPlayer] = useState<Player | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [bench, setBench] = useState(false);
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [tab, setTab] = useState<Tab>("map");
   const [missionPlace, setMissionPlace] = useState<MissionFilter>(null);
@@ -155,6 +160,7 @@ export function App() {
     setPlayer(data.player);
     setGoals(data.goals);
     setPlacements(data.placements);
+    setProjects(data.projects);
     if (data.player.avatarConfig) setDraft(data.player.avatarConfig);
     return data;
   }
@@ -189,6 +195,10 @@ export function App() {
   const config = player?.avatarConfig ?? DEFAULT_AVATAR_CONFIG;
   const reducedMotion = useReducedMotion();
   const states = mapStates(level, goals);
+  const shownGoals = goals.map((goal) => {
+    const title = projects.find((project) => project.id === goal.projectId)?.title;
+    return title ? { ...goal, benchLabel: `Верстак: ${title}` } : goal;
+  });
   const now = new Date();
   const plan = planChips(goals, level, now, player?.progress.xpBySphere ?? {});
   const ledger = dailyLedger(goals, now);
@@ -241,13 +251,13 @@ export function App() {
   }
 
   /**
-   * «Начать» / «Войти»: Мастерская opens the photo proof. Other places open the activity screen for
+   * «Начать» / «Войти»: Мастерская opens the bench. Other places open the activity screen for
    * their first open mission of today (spec №2), or their missions when there is none.
    */
   function enterPlace(id: MapNodeId) {
-    if (id === "workshop" && states.get(id) !== "done") {
+    if (id === "workshop") {
       setNodeId(null);
-      setProof({ goal: null });
+      setBench(true);
       return;
     }
     const sphere = MAP_NODES.find((node) => node.id === id)?.sphere;
@@ -660,11 +670,28 @@ export function App() {
             </Suspense>
           </section>
         ) : null}
-        {!loading && !building && tab === "map" ? (
+        {!loading && !building && tab === "map" && bench ? (
+          <WorkshopScreen
+            projects={projects}
+            goals={shownGoals}
+            level={level}
+            now={new Date()}
+            busy={busy}
+            reducedMotion={reducedMotion}
+            sphereName={(id) => t.spheres[id as keyof typeof t.spheres] ?? id}
+            onBack={() => setBench(false)}
+            onChanged={() => refresh()}
+            onActivity={setActivity}
+            onComplete={(id) => void finish(id)}
+            onQuickProof={() => setProof({ goal: null })}
+            capLedger={mergeCapLedger(shownGoals, new Date(), player?.today)}
+          />
+        ) : null}
+        {!loading && !building && tab === "map" && !bench ? (
           <div className="map-wrap">
             <div className="map-column">
               <div className="map-frame">
-                <HomeMap states={states} reducedMotion={reducedMotion} onOpen={setNodeId} />
+                <HomeMap states={states} reducedMotion={reducedMotion} onOpen={setNodeId} benchActive={projects.some((project) => project.status === "active")} />
                 {/* Only the scene15 assistant stands on the map; the player's avatar lives in Профиль. */}
                 <button
                   ref={robotRef}
@@ -704,7 +731,7 @@ export function App() {
               </div>
             </div>
             <TodayPanel
-              goals={goals}
+              goals={shownGoals}
               now={new Date()}
               actions={actions}
               reducedMotion={reducedMotion}
@@ -717,7 +744,7 @@ export function App() {
         ) : null}
         {!loading && !building && tab === "missions" ? (
           <MissionsView
-            goals={goals}
+            goals={shownGoals}
             states={states}
             place={missionPlace}
             onPlace={setMissionPlace}
@@ -956,8 +983,7 @@ function Profile({
         <div className="empty-state" data-empty="gallery">
           <p>Галерея пока пуста.</p>
           <p className="empty">
-            Здесь будут фото из Proof — того, что сделано своими руками.
-            {(player?.progress.level ?? 1) >= 2 ? " Proof — кнопка на карте." : " Proof открывается вместе с Мастерской на уровне 2."}
+            Здесь будут фото из Proof — того, что сделано своими руками. Proof — кнопка на карте.
           </p>
         </div>
       ) : null}

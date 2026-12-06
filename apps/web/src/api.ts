@@ -1,4 +1,6 @@
-import type { AssistantReply, AssistantTurn, AvatarConfig, NoXpReason, Reflection, ReflectionFeeling } from "@levex/domain";
+import type { AssistantReply, AssistantTurn, AvatarConfig, LifeSphereId, NoXpReason, Project, Reflection, ReflectionFeeling } from "@levex/domain";
+
+export type { Project };
 
 export type { AssistantReply, AssistantTurn, AvatarConfig };
 
@@ -45,6 +47,11 @@ export interface Goal {
   pinnedOn?: string;
   /** P8: this record was one of that day's «Главное» (set at completion, removed by «Отменить»). No XP effect. */
   pinnedWhenDone?: true;
+  /** Set when the mission is a project step. */
+  projectId?: string;
+  stepId?: string;
+  /** Filled in the client for «Сегодня»: «Верстак: <название>». */
+  benchLabel?: string;
 }
 
 export interface UndoAnswer {
@@ -93,6 +100,7 @@ export interface RoomData {
   player: Player;
   goals: Goal[];
   placements: Placement[];
+  projects: Project[];
 }
 
 export interface AvatarCandidate {
@@ -164,17 +172,63 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function loadProjectsQuiet(): Promise<Project[]> {
+  try {
+    const data = await getJson<Project[]>("/projects");
+    return Array.isArray(data) ? data : [];
+  } catch (err) {
+    // Older mocks and a missing route: the bench is simply empty. A real outage still fails the room load.
+    if (err instanceof ApiError && err.status === 404) return [];
+    throw err;
+  }
+}
+
 export async function loadRoom(): Promise<RoomData> {
-  const [player, goals, room] = await Promise.all([
+  const [player, goals, room, projects] = await Promise.all([
     getJson<Player>("/player"),
     getJson<Goal[]>("/goals"),
     getJson<{ placements: Placement[] }>("/room"),
+    loadProjectsQuiet(),
   ]);
   // Invalid JSON arrives here as null: never let it become «no player yet» (endless placeholders).
   if (!isRecord(player) || !isRecord(player.progress) || !Array.isArray(goals) || !isRecord(room) || !Array.isArray(room.placements)) {
     throw new ApiError(BAD_ANSWER, 200);
   }
-  return { player, goals, placements: room.placements };
+  return { player, goals, placements: room.placements, projects };
+}
+
+export function createProject(input: {
+  title: string;
+  idea?: string;
+  sphere?: LifeSphereId;
+  steps: Array<{ title: string }>;
+  readyWhen?: string[];
+}): Promise<Project> {
+  return sendJson<Project>("/projects", input);
+}
+
+export function updateProject(id: string, patch: { title?: string; idea?: string; status?: "active" | "parked" }): Promise<Project> {
+  return request<Project>(`/projects/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+}
+
+export function addProjectStep(id: string, title: string): Promise<Project> {
+  return sendJson<Project>(`/projects/${id}/steps`, { title });
+}
+
+export function startProjectStep(id: string, stepId: string): Promise<{ project: Project; goal: Goal }> {
+  return sendJson(`/projects/${id}/steps/${stepId}/start`);
+}
+
+export function finishProject(id: string, resultNote: string, criteriaMet?: boolean[]): Promise<Project> {
+  return sendJson(`/projects/${id}/finish`, criteriaMet ? { resultNote, criteriaMet } : { resultNote });
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await request<null>(`/projects/${id}`, { method: "DELETE" });
 }
 
 export function createGoal(title: string, sphere = "creativity"): Promise<Goal> {

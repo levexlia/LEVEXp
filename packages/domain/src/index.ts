@@ -222,6 +222,13 @@ export interface Goal {
    * Only read by the week summary; it never changes XP.
    */
   pinnedWhenDone?: true;
+  /**
+   * Set when this mission is a project step (core-v1). Ordinary own mission: XP rules are unchanged.
+   * Omitted on every other goal.
+   */
+  projectId?: string;
+  /** The step inside `projectId` this mission carries out. */
+  stepId?: string;
   // future: playerId, description, parentGoalId, deadline, skills
 }
 
@@ -314,6 +321,48 @@ export { MARK_WINDOW_DAYS, dayWord, markWindow, marksLabel } from "./marks.js";
 export type { MarkWindow } from "./marks.js";
 export { MAP_NODES, mapNodeStates } from "./map.js";
 export type { MapNode, MapNodeId, MapNodeState } from "./map.js";
+export {
+  PROJECTS_MAX,
+  PROJECT_IDEA_MAX,
+  PROJECT_RESULT_MAX,
+  PROJECT_STEP_TITLE_MAX,
+  PROJECT_STEPS_MAX,
+  PROJECT_TITLE_MAX,
+  READY_WHEN_MAX,
+  SHELF_SLOTS,
+  PROJECT_ERRORS,
+  activeProjectCount,
+  checkIdea,
+  checkProjectTitle,
+  checkReadyWhen,
+  checkResultNote,
+  checkStepTitle,
+  checkStepsInput,
+  criteriaAffectNothing,
+  displayStage,
+  doneProjectCount,
+  THINGS_FILENAME,
+  exportThings,
+  formatThingsFile,
+  hasFreeSlot,
+  nextStage,
+  publishedFrames,
+  shelfBoards,
+  shelfHeading,
+  slotLimit,
+  stageFromCounts,
+} from "./projects.js";
+export type {
+  ExportGoal,
+  ExportedProject,
+  ExportedStep,
+  Project,
+  ProjectStage,
+  ProjectStatus,
+  ProjectStep,
+  StepStatus,
+  ThingsExport,
+} from "./projects.js";
 export * from "./assistant.js";
 export * from "./daily.js";
 export * from "./helpLines.js";

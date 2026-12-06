@@ -24,7 +24,7 @@ export const MAP_NODES: readonly MapNode[] = [
   { id: "home", name: "Дом", sphere: "health", unlockLevel: 1 },
   { id: "study", name: "Учебный центр", sphere: "mind", unlockLevel: 1 },
   { id: "park", name: "Парк", sphere: "spirit", unlockLevel: 2 },
-  { id: "workshop", name: "Мастерская", sphere: "creativity", unlockLevel: 2 },
+  { id: "workshop", name: "Мастерская", sphere: "creativity", unlockLevel: 1 },
   { id: "center", name: "Центр LEVEX", sphere: "community", unlockLevel: 4 },
 ];
 

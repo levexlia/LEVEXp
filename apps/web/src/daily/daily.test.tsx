@@ -246,18 +246,17 @@ describe("App: usefulness v1", () => {
     expect(screen.getByRole("dialog", { name: "Утренняя прогулка 20 мин" }).getAttribute("data-activity")).toBe("timer");
   });
 
-  it("R-XP-8 in the UI: map Proof explains the locked Мастерская without an upload; locked rows are disabled", async () => {
+  it("Мастерская is open at level 1: Proof is the text form and a creativity mission is not locked", async () => {
     server([WALK, { id: "w1", title: "Скетч", sphere: "creativity", xpReward: 10, status: "open" }]);
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Proof" }));
     const sheet = screen.getByRole("dialog", { name: "Proof: текст к миссии" });
-    expect(within(sheet).getByText(/Место «Мастерская» откроется на уровне 2/)).toBeTruthy();
+    expect(within(sheet).queryByText(/Место «Мастерская» откроется/)).toBeNull();
     expect(sheet.querySelector('input[type="file"]')).toBeNull();
-    fireEvent.click(within(sheet).getByRole("button", { name: "К миссиям" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Миссии" }));
     const view = screen.getByRole("region", { name: "Миссии" });
-    const locked = within(view).getByRole("button", { name: "Место «Мастерская» откроется на уровне 2: Скетч" }) as HTMLButtonElement;
-    expect(locked.disabled).toBe(true);
-    expect(within(view).queryByRole("button", { name: "Proof: Скетч" })).toBeNull();
+    expect(within(view).queryByRole("button", { name: /откроется на уровне 2: Скетч/ })).toBeNull();
   });
 
   it("open missions say «без XP сегодня» once the daily cap is reached (no «+10 XP» promise)", async () => {
@@ -359,7 +358,7 @@ describe("App: usefulness v1", () => {
     expect(within(read).getByText("Цель достигнута")).toBeTruthy();
   });
 
-  it("locked Мастерская: 50 XP a day pace, and a caption for the disabled «Войти»; Proof explains itself", async () => {
+  it("«Войти» in Мастерская opens the bench; Proof still explains itself", async () => {
     server([WALK], { level: 2 });
     const view = await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Proof" }));
@@ -370,9 +369,11 @@ describe("App: usefulness v1", () => {
     const fresh = await renderApp();
     fireEvent.click(fresh.container.querySelector('.map-node[data-node="workshop"]')!);
     const sheet = await screen.findByRole("dialog", { name: "Мастерская" });
-    // A fresh player needs 100 XP: at most 50 a day, so honestly 2–3 days (1–2 once 50 XP are in).
-    expect(within(sheet).getByText("За день можно получить до 50 XP, поэтому обычно это 2–3 дня.")).toBeTruthy();
-    expect(within(sheet).getByText("Войти можно с уровня 2")).toBeTruthy();
+    expect(within(sheet).queryByText(/Войти можно с уровня/)).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Начать" }));
+    expect(await screen.findByRole("heading", { name: "Что хочешь сделать?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Своя идея" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /ночник|комикс|плейлист/i })).toBeNull();
   });
 
   it("Ресурсы: all 8 spheres; the empty ones are dimmed with a hint where they grow", async () => {
@@ -407,7 +408,7 @@ describe("App: usefulness v1", () => {
     expect(document.querySelector('[data-empty="resources"]')?.textContent).toBe("Сферы заполнятся после первой миссии.");
     expect(document.querySelector('[data-empty="resources"] img')?.getAttribute("src")).toMatch(/\/art\/scene17\/(static\/)?empty_resources(_static)?\.svg$/);
     fireEvent.click(screen.getByRole("button", { name: "Профиль" }));
-    expect(document.querySelector('[data-empty="gallery"]')?.textContent).toMatch(/Галерея пока пуста.*уровне 2/s);
+    expect(document.querySelector('[data-empty="gallery"]')?.textContent).toMatch(/Галерея пока пуста.*кнопка на карте/s);
   });
 });
 
