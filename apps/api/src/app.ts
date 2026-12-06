@@ -4,6 +4,7 @@ import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import {
   LENGTH_LIMIT_TEXT,
+  ROUTE_TEXT,
   ARTIFACT_IMAGE_URL_MAX_LENGTH,
   ARTIFACT_KINDS,
   ARTIFACT_TITLE_MAX_LENGTH,
@@ -87,9 +88,13 @@ export function buildApp(opts: {
     logger: opts.logger === false ? false : apiLoggerOptions(typeof opts.logger === "object" ? opts.logger.stream : undefined),
     // Default Ajv removes unknown fields. Reject them so additionalProperties: false means 400.
     ajv: { customOptions: { removeAdditional: false } },
-    // The default param cap (100) stays for the whole app. Id routes answer 400
-    // themselves when a segment is longer than that, instead of a 414 for every route.
-    routerOptions: { onMaxParamLength: longIdOr414 },
+    // find-my-way has one maxParamLength for the whole router (the default, 100).
+    // A per-route 2048 is not available, so the cap stays here. Over-long ids on
+    // /projects and /goals are 400. Every other long param is 414. Neither body repeats the path.
+    routerOptions: {
+      onMaxParamLength: longIdOr414,
+      onBadUrl: badUrl,
+    },
   });
   const maxUploadBytes = opts.maxUploadBytes ?? UPLOAD_MAX_BYTES;
   // fastify-plugin: the multipart parser is visible to the routes on this instance.
@@ -114,6 +119,11 @@ export function buildApp(opts: {
     const limit = lengthLimitFromValidation(error);
     if (limit) return reply.code(400).send(limit);
     return reply.send(error);
+  });
+
+  // The default 404 copies method and URL into `message`. A phrase in the path must not come back.
+  app.setNotFoundHandler((_req, reply) => {
+    return reply.code(404).send({ error: "not_found", message: ROUTE_TEXT.not_found });
   });
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
@@ -405,27 +415,26 @@ function uploadError(err: unknown): string | null {
   return null;
 }
 
-/** Over-long ids on goal and project routes are a 400. Every other route keeps the 414. */
+/** Over-long ids on goal and project routes are a 400. Every other route keeps the 414. The path is not repeated. */
 function longIdOr414(path: string, _req: IncomingMessage, res: ServerResponse): void {
   const url = path.split("?")[0] ?? path;
   if (url.startsWith("/projects/") || url.startsWith("/goals/")) {
-    const body = JSON.stringify({ error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
-    res.writeHead(400, {
-      "content-type": "application/json; charset=utf-8",
-      "content-length": Buffer.byteLength(body),
-    });
-    res.end(body);
+    sendBare(res, 400, { error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
     return;
   }
-  const body = JSON.stringify({
-    error: "Bad Request",
-    code: "FST_ERR_MAX_PARAM_LENGTH",
-    message: `'${path}' is exceeding the max param length`,
-    statusCode: 414,
-  });
-  res.writeHead(414, {
-    "Content-Type": "application/json",
-    "Content-Length": Buffer.byteLength(body),
+  sendBare(res, 414, { error: "uri_too_long", message: ROUTE_TEXT.uri_too_long });
+}
+
+/** A broken percent-encoding is a 400. The raw path is not repeated. */
+function badUrl(_path: string, _req: IncomingMessage, res: ServerResponse): void {
+  sendBare(res, 400, { error: "bad_url", message: ROUTE_TEXT.bad_url });
+}
+
+function sendBare(res: ServerResponse, status: number, payload: { error: string; message: string }): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
   });
   res.end(body);
 }

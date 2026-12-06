@@ -17,16 +17,75 @@ export const LENGTH_LIMIT_TEXT = {
 
 export type LengthLimitCode = keyof typeof LENGTH_LIMIT_TEXT;
 
-const CODES = new Set<string>(Object.keys(LENGTH_LIMIT_TEXT));
+/**
+ * Empty, short, missing, or wrong-shaped fields. The noun agrees with itself.
+ * The player is not addressed. Hebrew drafts stay out of this file.
+ */
+const FIELD_LABEL = {
+  result: "Результат",
+  title: "Название",
+  message: "Сообщение",
+  step: "Шаг",
+  steps: "Шаги",
+  id: "Номер",
+  nickname: "Ник",
+  idea: "«Что хочу получить»",
+  note: "Заметка",
+  image: "Ссылка",
+  history_item: "Реплика",
+  field: "Поле",
+} as const;
+
+type FieldSlug = keyof typeof FIELD_LABEL;
+type ShortKind = "empty" | "too_short" | "too_few" | "required" | "wrong_type" | "invalid";
+
+function shortLine(slug: FieldSlug, kind: ShortKind): string {
+  const label = FIELD_LABEL[slug];
+  switch (kind) {
+    case "empty":
+      return slug === "steps" ? "Можно добавить хотя бы один шаг." : `${label} можно заполнить.`;
+    case "too_short":
+      return `${label} можно записать длиннее.`;
+    case "too_few":
+      return slug === "steps" ? "Шагов можно добавить больше." : `${label} можно добавить.`;
+    case "required":
+      return `${label} нужно указать.`;
+    case "wrong_type":
+      return `${label} можно передать в ожидаемом виде.`;
+    case "invalid":
+      return `${label} можно записать в обычном виде.`;
+  }
+}
+
+const SHORT_KINDS: readonly ShortKind[] = ["empty", "too_short", "too_few", "required", "wrong_type", "invalid"];
+
+export const SHORT_FIELD_TEXT: Record<string, string> = Object.fromEntries(
+  (Object.keys(FIELD_LABEL) as FieldSlug[]).flatMap((slug) =>
+    SHORT_KINDS.map((kind) => [`${slug}_${kind}`, shortLine(slug, kind)] as const),
+  ),
+);
+
+/** 404 and 414. The address itself is never repeated. */
+export const ROUTE_TEXT = {
+  not_found: "Такого адреса нет.",
+  uri_too_long: "Адрес длиннее, чем можно принять.",
+  bad_url: "Адрес не читается.",
+} as const;
+
+const CALM_TEXT: Record<string, string> = {
+  ...LENGTH_LIMIT_TEXT,
+  ...SHORT_FIELD_TEXT,
+  ...ROUTE_TEXT,
+};
 
 export function isLengthLimitCode(code: string): code is LengthLimitCode {
-  return CODES.has(code);
+  return Object.prototype.hasOwnProperty.call(LENGTH_LIMIT_TEXT, code);
 }
 
 export function lengthLimitText(code: string): string | null {
-  return isLengthLimitCode(code) ? LENGTH_LIMIT_TEXT[code] : null;
+  return Object.prototype.hasOwnProperty.call(CALM_TEXT, code) ? CALM_TEXT[code]! : null;
 }
 
 export function isLengthLimitMessage(text: string): boolean {
-  return (Object.values(LENGTH_LIMIT_TEXT) as string[]).includes(text);
+  return Object.values(CALM_TEXT).includes(text);
 }
