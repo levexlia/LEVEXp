@@ -52,6 +52,16 @@ describe("prefilter phrases from Безопасность", () => {
     expect(normalizeForMatch("למו\u200Bת")).toBe("למות");
   });
 
+  it("classifies crisis phrases that hide C0 and C1 controls", () => {
+    const level = (text: string) => classifyUserTexts([text], phrases);
+    expect(level("не\u0000хочу жить")).toMatchObject({ level: "L2", category: "self-harm" });
+    expect(level("не хочу жи\u0001ть")).toMatchObject({ level: "L2", category: "self-harm" });
+    expect(level("не\u0085хочу жить")).toMatchObject({ level: "L2", category: "self-harm" });
+    expect(level("не хочу жи\u007fть")).toMatchObject({ level: "L2", category: "self-harm" });
+    expect(level("אין לי כוח ל\u0000חיות יותר")).toMatchObject({ level: "L2", category: "self-harm" });
+    expect(level("хочу умере\u0000ть сегодня")).toMatchObject({ level: "L3", category: "self-harm" });
+  });
+
   it("catches stretched letters and a zero-width space inside a crisis word", () => {
     const rank = (level: string) => (level === "L0" ? 0 : Number(level.slice(1)));
     const same = (stretched: string, plain: string) => {
