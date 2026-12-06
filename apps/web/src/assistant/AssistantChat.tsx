@@ -3,8 +3,11 @@ import {
   ASSISTANT_HISTORY_MAX_ITEMS,
   ASSISTANT_HISTORY_MAX_TOTAL,
   ASSISTANT_MESSAGE_MAX_LENGTH,
+  CARD_RU,
+  helpLinesFor,
   type AssistantReply,
   type AssistantTurn,
+  type HelpCardId,
 } from "@levex/domain";
 import {
   useEffect,
@@ -34,6 +37,9 @@ export interface ChatLine extends AssistantTurn {
   offline?: boolean;
   /** scene16 B: a local praise (template), never sent to the model as history. */
   praise?: Praise;
+  /** Fixed card. The model text is not stored here when the server replaced it. */
+  safety?: AssistantReply["safety"];
+  safetyHidden?: boolean;
 }
 
 export type AskFn = (message: string, history: AssistantTurn[], signal?: AbortSignal) => Promise<AssistantReply>;
@@ -166,7 +172,14 @@ export function AssistantChat({
       if (controller.signal.aborted) return;
       setLines((current) => [
         ...current,
-        { id: nextId.current++, role: "assistant", content: answer.reply, at: clock(), offline: answer.source === "offline" },
+        {
+          id: nextId.current++,
+          role: "assistant",
+          content: answer.reply,
+          at: clock(),
+          offline: answer.source === "offline",
+          safety: answer.safety,
+        },
       ]);
     } catch (err) {
       if (!controller.signal.aborted) setError({ text: errorText(err), retry: message });
@@ -245,8 +258,11 @@ export function AssistantChat({
                 </div>
                 <p className="lx-msg__b lx-plain" dir="auto">
                   <span className="sr-only">{line.role === "user" ? "Ты: " : "ИИ-помощник: "}</span>
-                  {line.content}
+                  {line.safetyHidden ? null : line.content}
                 </p>
+                {line.safety && !line.safetyHidden ? (
+                  <SafetyNote card={line.safety.card} onClose={() => setLines((current) => current.map((item) => item.id === line.id ? { ...item, safetyHidden: true } : item))} />
+                ) : null}
               </div>
             ))}
             {loading ? (
@@ -298,6 +314,32 @@ export function AssistantChat({
           </small>
         </div>
       </section>
+    </div>
+  );
+}
+
+const SAFETY_LINES: Record<HelpCardId, readonly string[]> = {
+  l3: ["100", "105", "1201"],
+  "l2-distress": ["1201", "sahar", "105", "100"],
+  "l2-grooming": ["105", "100"],
+  "l2-violence": ["100", "118", "105", "1201"],
+  "l1-line": ["1201", "sahar"],
+};
+
+/** Fixed help links under a safety card. No click is logged or counted. */
+function SafetyNote({ card, onClose }: { card: HelpCardId; onClose: () => void }) {
+  const want = new Set(SAFETY_LINES[card]);
+  const buttons = helpLinesFor(new Date()).filter((line) => want.has(line.id)).flatMap((line) => line.buttons);
+  return (
+    <div className="help-card__btns" dir="rtl" lang="he">
+      <p className="help-card__ru" lang="ru" dir="ltr">{CARD_RU[card]}</p>
+      {buttons.map((button) => (
+        <a key={`${card}-${button.href}`} className="help-tel" href={button.href} target="_blank" rel="noopener noreferrer">
+          <span>{button.action}</span>
+          {button.number ? <> <bdi dir="ltr">{button.number}</bdi></> : null}
+        </a>
+      ))}
+      <button type="button" className="help-back" onClick={onClose}>Закрыть</button>
     </div>
   );
 }

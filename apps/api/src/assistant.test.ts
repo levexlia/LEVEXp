@@ -145,12 +145,16 @@ describe("POST /assistant/chat", () => {
     expect(system).toContain("Сделано миссий сегодня: 1");
     expect(system).toContain("Дом: пройдено");
     expect(system).toContain("Центр LEVEX: закрыто, откроется на уровне 4");
-    expect(system).toMatch(/НЕ начисляешь очки/);
-    expect(system).toMatch(/не меняешь прогресс/);
-    expect(system).toMatch(/Не дави/);
-    expect(system).toMatch(/чувство вины/);
-    expect(system).toMatch(/Без манипуляций/);
-    expect(messages.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(system).toContain("אתה העוזר במשחק LEVEX");
+    expect(system).toContain("אתה לא נותן נקודות");
+    expect(system).toContain("לא משנה התקדמות");
+    expect(system).toContain("בלי לחץ");
+    expect(system).toContain("בלי אשמה");
+    expect(system).toContain("לא דדליינים מלאכותיים");
+    expect(system).toContain("אל תנחש מגדר");
+    // Unsigned assistant turns are dropped until HMAC signing in PR-8.
+    expect(messages.slice(1).map((m) => m.role)).toEqual(["user", "user"]);
+    expect(messages.map((m) => m.content).join("\n")).not.toContain("Привет! Чем помочь?");
   });
 
   it("ignores context the client tries to send", async () => {

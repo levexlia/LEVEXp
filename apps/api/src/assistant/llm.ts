@@ -162,8 +162,8 @@ export async function chatCompletion(messages: ChatMessage[], opts: LlmOptions):
     }
     const text = messageText(data.choices?.[0]?.message?.content);
     if (!text) throw new LlmFailed("empty reply", { model, provider });
-    const visible = text.length > MAX_REPLY_CHARS ? `${text.slice(0, MAX_REPLY_CHARS - 1)}…` : text;
-    return { text: visible, model, provider };
+    // The route post-filters this full text, then caps what the client sees.
+    return { text, model, provider };
   } catch (err) {
     if (controller.signal.aborted) throw new LlmTimeout();
     if (err instanceof LlmFailed) throw err;

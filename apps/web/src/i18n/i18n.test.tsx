@@ -252,7 +252,7 @@ describe("server-down screen", () => {
 
   it("stays Russian left-to-right and still offers the language switch", () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, "he");
-    render(<ServerDown busy={false} failedAgain={false} onRetry={() => {}} />);
+    render(<ServerDown busy={false} failedAgain={false} onRetry={() => {}} onHelp={() => {}} />);
     const panel = screen.getByRole("region", { name: "Сервер игры не отвечает" });
     expect(panel.getAttribute("lang")).toBe("ru");
     expect(panel.getAttribute("dir")).toBe("ltr");

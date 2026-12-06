@@ -46,7 +46,7 @@ describe("gender-neutral Russian texts", () => {
     const prompt = systemPrompt({
       level: 1, xpIntoLevel: 0, xpPerLevel: 100, markedDays: 0, openMissions: [], doneToday: 0, places: [],
     });
-    expect(prompt).toMatch(/гендерно-нейтрально/);
-    expect(prompt).toMatch(/не угадывай/);
+    expect(prompt).toMatch(/לשון ניטרלית/);
+    expect(prompt).toMatch(/אל תנחש מגדר/);
   });
 });
