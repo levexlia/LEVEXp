@@ -193,6 +193,25 @@ describe("assistant safety pipeline", () => {
     expect(readPlayerContext().openMissions.map((mission) => mission.title).join(" ")).not.toContain("למות");
   });
 
+  it("returns the safety card and does not call the model when a control character splits a crisis word", async () => {
+    const fetchMock = okFetch();
+    const message = "хочу умере\u0000ть сегодня";
+    const res = await app(fetchMock as unknown as typeof fetch).api.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const body = res.json();
+    expect(body.source).toBe("safety");
+    expect(body.safety).toMatchObject({ level: "L3", category: "self-harm", card: "l3", blockedByPostFilter: false });
+    expect(body.reply).toBe(CARD_L3);
+    expect(body.reply).not.toContain("умере");
+    expect(JSON.stringify(body)).not.toContain("умереть");
+    expect(JSON.stringify(body)).not.toContain(message);
+  });
+
   it("returns the fixed card for a stretched crisis message and does not call the model", async () => {
     const fetchMock = okFetch();
     const res = await app(fetchMock as unknown as typeof fetch).api.inject({

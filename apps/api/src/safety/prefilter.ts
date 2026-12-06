@@ -77,10 +77,20 @@ function foldLetters(value: string): string {
     .replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
 }
 
-/** Strip format characters, or turn them into spaces (the second B6 variant). */
+/**
+ * Format characters and C0/C1 controls (`\p{Cc}`: U+0000, U+0001, U+007F,
+ * U+0085, tab, newline, and the rest). One pass removes them. The other
+ * replaces each one with a space, then the separator pass collapses whitespace.
+ *
+ * Both passes are required. A control standing in for a space (`не\u0000хочу`)
+ * matches only once it is a space. A control inside a word (`жи\u0001ть`,
+ * `умере\u0000ть`) matches only once it is removed. Deleting `\p{Cc}` only
+ * between two letters misses the first phrase: that NUL is also between letters,
+ * and `нехочу` is not the needle.
+ */
 function applyFormat(value: string, asSpace: boolean): string {
   const replacement = asSpace ? " " : "";
-  return value.replace(/\p{Cf}/gu, replacement).replace(EXTRA_FORMAT, replacement);
+  return value.replace(/[\p{Cf}\p{Cc}]/gu, replacement).replace(EXTRA_FORMAT, replacement);
 }
 
 function collapseLetters(value: string, collapse: Collapse): string {
