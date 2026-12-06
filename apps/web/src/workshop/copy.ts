@@ -1,7 +1,30 @@
 /**
- * Russian workshop copy. Gender-neutral. Hebrew drafts live in `he-draft.ts`
- * and are not imported here, so they stay out of the Hebrew teen build.
+ * Russian workshop copy kept for tests. Screens read the same words from the catalog
+ * (`useWorkshop`), so Hebrew uses the twin strings.
  */
+import { fill } from "../i18n/format";
+import type { Locale } from "../i18n/locale";
+import type { Catalog } from "../i18n/ru";
+import { useI18n } from "../i18n/useI18n";
+
+function bind(w: Catalog["workshop"], locale: Locale) {
+  return {
+    ...w,
+    moreSteps: (n: number) => fill(w.moreSteps, { n }, locale),
+    stepOf: (n: number, total: number) => fill(w.stepOf, { n, total }, locale),
+    onShelf: (title: string) => fill(w.onShelf, { title }, locale),
+    shelfPlaces: (n: number) => fill(w.shelfPlaces, { n }, locale),
+    minutes: (n: number) => fill(w.minutes, { n }, locale),
+    stepsCount: (n: number) => fill(w.stepsCount, { n }, locale),
+    doneOf: (done: number, total: number) => fill(w.doneOf, { done, total }, locale),
+  };
+}
+
+export function useWorkshop() {
+  const { locale, t } = useI18n();
+  return bind(t.workshop, locale);
+}
+
 export const WS = {
   back: "Назад",
   emptyTitle: "Что хочешь сделать?",

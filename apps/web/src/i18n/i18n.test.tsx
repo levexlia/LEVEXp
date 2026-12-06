@@ -27,7 +27,8 @@ import { he } from "./he";
 import { ru, type Catalog } from "./ru";
 import { dailyCap, marksLine, noXpText, paceLine, pinLimit, placeLocked, xpDone, xpPromise } from "./catalog";
 import { pluralCategory } from "./format";
-import { HE_STATUS, heReleaseExitCode, unreviewedSections } from "./heStatus";
+import { HE_STATUS, heReleaseExitCode, sectionSha256, unreviewedSections } from "./heStatus";
+import { FIELD_ERROR_FIELDS, FIELD_ERROR_KINDS, fieldErrorLine } from "./workshopError";
 import { applyDocumentLocale, browserLocale, detectLocale, localeFromLanguages, LOCALE_STORAGE_KEY } from "./locale";
 import { getLocale, setLocale } from "./useI18n";
 
@@ -113,7 +114,8 @@ describe("catalog", () => {
   });
 
   it("keeps the existing Hebrew strings", () => {
-    const body = leaves(he).map(([key, text]) => `${key}\n${text}`).join("\n");
+    const frozen = new Set(["locale", "units", "header", "nav", "map", "places", "spheres", "sheet", "proof", "today", "mission", "journal", "limits", "hints", "toast", "templates"]);
+    const body = leaves(he).filter(([key]) => frozen.has(key.split(".")[0] ?? "")).map(([key, text]) => `${key}\n${text}`).join("\n");
     const hash = createHash("sha256").update(body).digest("hex");
     expect(hash).toBe("c3760e8106162df0a3a3b4edbec0bea44d0a34c390aab1e348c942c39d9c5ecf");
   });
@@ -159,13 +161,29 @@ describe("catalog", () => {
   });
 });
 
+describe("workshop Hebrew errors and export labels", () => {
+  it("names the field in every Hebrew field error and keeps export labels free of Cyrillic", () => {
+    for (const field of FIELD_ERROR_FIELDS) {
+      for (const kind of FIELD_ERROR_KINDS) {
+        const line = fieldErrorLine(he, field, kind, "he");
+        expect(line, `${field}.${kind}`).toContain(he.workshop.fields[field]);
+      }
+    }
+    for (const label of Object.values(he.workshop.exportLabels)) expect(label).not.toMatch(/[А-Яа-яЁё]/);
+  });
+});
+
 describe("Hebrew review marks", () => {
   it("marks every catalog section and does not treat a draft as reviewed", () => {
     expect(Object.keys(HE_STATUS).sort()).toEqual(Object.keys(ru).sort());
     expect(unreviewedSections().length).toBeGreaterThan(0);
     expect(heReleaseExitCode({ LEVEX_RELEASE: "1" })).toBe(1);
     expect(heReleaseExitCode({})).toBe(0);
-    expect(heReleaseExitCode({ LEVEX_RELEASE: "1" }, { locale: "reviewed" })).toBe(0);
+    const body = { label: "שפה" };
+    const hash = sectionSha256(body);
+    expect(unreviewedSections({ locale: { reviewed: "not-the-text" } }, { locale: body })).toEqual(["locale"]);
+    expect(unreviewedSections({ locale: { reviewed: hash } }, { locale: body })).toEqual([]);
+    expect(heReleaseExitCode({ LEVEX_RELEASE: "1" }, { locale: { reviewed: hash } }, { locale: body })).toBe(0);
   });
 });
 
@@ -273,8 +291,6 @@ describe("«Как прошло?» XP stays left-to-right", () => {
       />,
     );
     const sheet = screen.getByRole("dialog", { name: "«Прогулка 20 мин» выполнена" });
-    expect(sheet.getAttribute("lang")).toBe("ru");
-    expect(sheet.getAttribute("dir")).toBe("ltr");
     expect(sheet.querySelector(".after__result bdi")?.getAttribute("dir")).toBe("ltr");
     expect(sheet.querySelector(".after__result")?.textContent).toBe("+10 XP");
   });

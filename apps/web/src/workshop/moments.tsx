@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Project } from "@levex/domain";
-import { WS } from "./copy";
+import { useWorkshop } from "./copy";
 import { ItemArt } from "./art";
 import { sphereTint } from "./model";
 
@@ -14,6 +14,7 @@ export function ShowLive({
   minutes: number;
   onClose: () => void;
 }) {
+  const WS = useWorkshop();
   return (
     <div className="ws-show" role="dialog" aria-label={WS.show} data-show-live="" style={{ ["--ws-tint" as string]: sphereTint(project.sphere) }}>
       <ItemArt stage={4} suffix={`show-${project.id}`} label={project.title} />
@@ -43,6 +44,7 @@ export function ReadyMoment({
   reducedMotion: boolean;
   onClose: () => void;
 }) {
+  const WS = useWorkshop();
   const close = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

@@ -319,6 +319,7 @@ export type {
   SkinTone,
 } from "./avatarConfig.js";
 
+export type { ByLocale, Locale } from "./locale.js";
 export { MARK_WINDOW_DAYS, dayWord, markWindow, marksLabel } from "./marks.js";
 export type { MarkWindow } from "./marks.js";
 export { MAP_NODES, mapNodeStates } from "./map.js";

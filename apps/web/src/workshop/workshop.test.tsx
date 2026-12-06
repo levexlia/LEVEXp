@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LENGTH_LIMIT_TEXT, type DailyLedger, type Project } from "@levex/domain";
+import { type DailyLedger, type Project } from "@levex/domain";
 import type { Goal } from "../api";
 import { ReadyMoment } from "./moments";
 import { WorkshopScreen } from "./WorkshopScreen";
@@ -290,7 +290,7 @@ describe("workbench screens", () => {
     fireEvent.change(screen.getByLabelText("Название"), { target: { value: "Фонарь" } });
     fireEvent.change(screen.getByLabelText("Шаги 1"), { target: { value: "Сложить" } });
     fireEvent.click(screen.getByRole("button", { name: "Начать проект" }));
-    const note = await screen.findByText(LENGTH_LIMIT_TEXT.title_too_long);
+    const note = await screen.findByText("Название: длиннее, чем можно принять.");
     expect(note.getAttribute("role")).toBe("status");
     expect(note.className).not.toMatch(/bad|danger|error|red/i);
     expect(note.textContent).not.toMatch(/must NOT|Bad Request/);

@@ -2,7 +2,9 @@
  * Russian UI copy for the header, the tab bar, the map and «Сегодня».
  * These strings are the ones on screen today. Do not edit them to “improve” the wording.
  */
+import { cycleRu, playerRu } from "./cycleText";
 import type { Widen } from "./types";
+import { workshopRu } from "./workshopText";
 
 export const ru = {
   locale: {
@@ -232,6 +234,9 @@ export const ru = {
     "rel-call": "Позвонить родным или другу",
     "rel-thanks": "Поблагодарить кого-то",
   },
+  workshop: workshopRu,
+  cycle: cycleRu,
+  player: playerRu,
 } as const;
 
 export type Catalog = Widen<typeof ru>;

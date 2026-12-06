@@ -5,14 +5,15 @@ import {
   createProject,
   deleteProject,
   deleteProjectStep,
-  errorMessage,
   finishProject,
   startProjectStep,
   updateProject,
   type Goal,
 } from "../api";
 import { BenchArt, ItemArt, useGrow } from "./art";
-import { WS } from "./copy";
+import { benchError } from "../i18n/workshopError";
+import { useI18n } from "../i18n/useI18n";
+import { useWorkshop } from "./copy";
 import { ReadyMoment, ShowLive } from "./moments";
 import {
   buildThingsFile,
@@ -65,6 +66,8 @@ export function WorkshopScreen({
   projectsNote?: string | null;
   slotsOpened?: number;
 }) {
+  const WS = useWorkshop();
+  const { locale, t } = useI18n();
   const [view, setView] = useState<View>("bench");
   const [focusId, setFocusId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -83,17 +86,17 @@ export function WorkshopScreen({
       await action();
       await onChanged();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(benchError(err, t, locale));
     }
   }
 
   return (
-    <section className="workshop" aria-label="Верстак" data-workshop="" style={{ position: "relative" }}>
+    <section className="workshop" aria-label={WS.bench} data-workshop="" style={{ position: "relative" }}>
       <header className="page-head">
         <button type="button" className="lx-btn lx-btn--secondary lx-btn--sm" onClick={view === "bench" ? onBack : () => setView("bench")}>
           <span className="lx-btn__in"><span className="lx-flip-rtl">←</span> {WS.back}</span>
         </button>
-        <h2>{view === "shelf" ? WS.shelf : view === "parked" ? WS.aside : view === "export" ? WS.take : "Верстак"}</h2>
+        <h2>{view === "shelf" ? WS.shelf : view === "parked" ? WS.aside : view === "export" ? WS.take : WS.bench}</h2>
       </header>
       {projectsNote ? <p role="status" className="ws-step__meta">{projectsNote}</p> : null}
       {error ? <p role="status" className="ws-step__meta">{error}</p> : null}
@@ -117,7 +120,7 @@ export function WorkshopScreen({
             onPark={() => void run(async () => { await updateProject(current.id, { status: "parked" }); setMenu(false); })}
             onFinish={() => { setMenu(false); setView("result"); }}
             onRemoveStep={(stepId) => void run(async () => { await deleteProjectStep(current.id, stepId); })}
-            onError={setError}
+            onError={(err) => setError(benchError(err, t, locale))}
             doneCount={done.length}
             parkedCount={parked.length}
             onParked={() => setView("parked")}
@@ -192,6 +195,7 @@ function safeStorage(): Storage | null {
 }
 
 function Empty({ onCreate, onShelf, onParked, parkedCount, onQuickProof, doneCount }: { onCreate: () => void; onShelf: () => void; onParked: () => void; parkedCount: number; onQuickProof: () => void; doneCount: number }) {
+  const WS = useWorkshop();
   return (
     <div data-workshop-view="empty">
       <div className="ws-room" style={{ ["--ws-tint" as string]: "var(--lx-place-workshop)" }}>
@@ -245,12 +249,13 @@ function Bench({
   onPark: () => void;
   onFinish: () => void;
   onRemoveStep: (stepId: string) => void;
-  onError: (message: string) => void;
+  onError: (err: unknown) => void;
   doneCount: number;
   parkedCount: number;
   onParked: () => void;
   capLedger?: DailyLedger;
 }) {
+  const WS = useWorkshop();
   const stage = drawnStage(project);
   const benchStage = (stage > 3 ? 3 : stage) as 0 | 1 | 2 | 3;
   const growing = useGrow(project.id, benchStage);
@@ -306,8 +311,8 @@ function Bench({
           <h3 className="ws-step__title">{doing.title}</h3>
           <p className={`ws-step__meta ws-xp${xp.quiet ? " is-quiet" : ""}`} data-xp={xp.quiet ? "none" : "yes"}>{xp.text}</p>
           <div className="ws-step__btns">
-            <button type="button" className="lx-btn lx-btn--secondary" disabled={busy} onClick={() => void ensureGoal().then((next) => { if (next) onActivity(next); }).catch((err: unknown) => onError(errorMessage(err)))}>{WS.start}</button>
-            <button type="button" className="lx-btn lx-btn--primary" disabled={busy} onClick={() => void ensureGoal().then((next) => { if (next) onComplete(next.id); }).catch((err: unknown) => onError(errorMessage(err)))}>{WS.done}</button>
+            <button type="button" className="lx-btn lx-btn--secondary" disabled={busy} onClick={() => void ensureGoal().then((next) => { if (next) onActivity(next); }).catch((err: unknown) => onError(err))}>{WS.start}</button>
+            <button type="button" className="lx-btn lx-btn--primary" disabled={busy} onClick={() => void ensureGoal().then((next) => { if (next) onComplete(next.id); }).catch((err: unknown) => onError(err))}>{WS.done}</button>
           </div>
         </article>
       ) : canClose ? (
@@ -375,6 +380,7 @@ function Footer({
   onParked: () => void;
   onQuickProof: () => void;
 }) {
+  const WS = useWorkshop();
   return (
     <div className="ws-foot">
       <button type="button" className="ws-shelf-btn" onClick={onShelf}>{WS.shelf}{doneCount > 0 ? ` (${doneCount})` : ""}</button>
@@ -395,6 +401,7 @@ function NewProject({
   busy: boolean;
   onSubmit: (input: { title: string; idea?: string; sphere: LifeSphereId; steps: Array<{ title: string }> }) => void;
 }) {
+  const WS = useWorkshop();
   const spheres = LIFE_SPHERES.filter((sphere) => !lockedPlaceFor(sphere.id, level));
   const [title, setTitle] = useState("");
   const [idea, setIdea] = useState("");
@@ -439,6 +446,7 @@ function NewProject({
 }
 
 function EditProject({ project, busy, onSubmit }: { project: Project; busy: boolean; onSubmit: (title: string) => void }) {
+  const WS = useWorkshop();
   const [title, setTitle] = useState(project.title);
   return (
     <form data-workshop-view="edit" onSubmit={(event) => { event.preventDefault(); onSubmit(title.trim()); }}>
@@ -449,6 +457,7 @@ function EditProject({ project, busy, onSubmit }: { project: Project; busy: bool
 }
 
 function AddStep({ busy, onSubmit }: { busy: boolean; onSubmit: (title: string) => void }) {
+  const WS = useWorkshop();
   const [title, setTitle] = useState("");
   return (
     <form data-workshop-view="add" onSubmit={(event) => { event.preventDefault(); onSubmit(title.trim()); }}>
@@ -468,6 +477,7 @@ function ResultForm({
   busy: boolean;
   onSubmit: (note: string, marks?: boolean[]) => void;
 }) {
+  const WS = useWorkshop();
   const [note, setNote] = useState("");
   const [marks, setMarks] = useState<boolean[]>(() => (project.readyWhen ?? []).map(() => false));
   const stage = drawnStage(project);
@@ -515,6 +525,7 @@ function Shelf({
   onAsk: (id: string | null) => void;
   onDelete: (id: string) => void;
 }) {
+  const WS = useWorkshop();
   const boards = shelfBoards(projects);
   const heading = shelfHeading(projects.length);
   return (
@@ -575,6 +586,7 @@ function Parked({
   onReturn: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const WS = useWorkshop();
   const free = activeCount < slotLimit(slotsOpened);
   return (
     <ul data-workshop-view="parked">
@@ -585,7 +597,7 @@ function Parked({
             <ItemArt stage={drawnStage(project)} suffix={`park-${project.id}`} label={project.title} />
             <div>
               <p className="ws-thing__title">{project.title}</p>
-              <p className="ws-thing__meta">выполнено {doneSteps} из {project.steps.length}</p>
+              <p className="ws-thing__meta">{WS.doneOf(doneSteps, project.steps.length)}</p>
               <p className="ws-thing__meta">{projectMinutes(project, goals) > 0 ? WS.minutes(projectMinutes(project, goals)) : ""}</p>
               <button type="button" className="lx-btn lx-btn--primary lx-btn--sm" disabled={!free} onClick={() => onReturn(project.id)}>{WS.return}</button>
               {!free ? <p className="ws-step__meta">{WS.noSlot}</p> : null}
@@ -606,7 +618,8 @@ function Parked({
 }
 
 function ExportPanel({ projects, goals }: { projects: readonly Project[]; goals: readonly Goal[] }) {
-  const file = buildThingsFile(projects, goals);
+  const WS = useWorkshop();
+  const file = buildThingsFile(projects, goals, WS.exportLabels);
   return (
     <div data-workshop-view="export">
       <p>{WS.exportHas}</p>

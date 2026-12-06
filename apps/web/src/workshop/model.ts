@@ -77,8 +77,8 @@ export function shelfDate(iso: string | undefined): string {
 
 export { shelfBoards, shelfHeading };
 
-export function buildThingsFile(projects: readonly Project[], goals: readonly Goal[]): { filename: string; text: string } {
-  return { filename: THINGS_FILENAME, text: formatThingsFile(projects, goals) };
+export function buildThingsFile(projects: readonly Project[], goals: readonly Goal[], labels?: Parameters<typeof formatThingsFile>[2]): { filename: string; text: string } {
+  return { filename: THINGS_FILENAME, text: formatThingsFile(projects, goals, labels) };
 }
 
 /** Drop one project from the «ready moment was shown» list. Other ids stay. */
