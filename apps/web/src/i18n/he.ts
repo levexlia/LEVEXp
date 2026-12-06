@@ -7,8 +7,11 @@
  * button and place wording; a native speaker still has to review them.
  *
  * Review table and how to add a key: docs/i18n.md
+ * Each top-level section is marked draft or reviewed in heStatus.ts. The screen does not show that mark.
  */
+import { cycleHe, playerHe, weekHe } from "./cycleText";
 import type { Catalog } from "./ru";
+import { workshopHe } from "./workshopText";
 
 export const he = {
   locale: {
@@ -238,4 +241,8 @@ export const he = {
     "rel-call": "להתקשר לאדם קרוב",
     "rel-thanks": "להודות לאדם",
   },
+  workshop: workshopHe,
+  cycle: cycleHe,
+  player: playerHe,
+  week: weekHe,
 } as const satisfies Catalog;

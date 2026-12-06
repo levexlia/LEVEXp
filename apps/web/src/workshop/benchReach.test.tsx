@@ -80,7 +80,7 @@ describe("workshop place stays open onto the bench", () => {
     expect(bench.closest("[data-workshop-view='bench']")?.textContent).toContain("Второй");
   });
 
-  it("hebrew opens Proof and does not mount the bench", async () => {
+  it("hebrew opens the bench", async () => {
     setLocale("he");
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -101,15 +101,15 @@ describe("workshop place stays open onto the bench", () => {
     const view = render(<App />);
     await screen.findByText(/מתוך 7|из 7/);
     fireEvent.click(view.container.querySelector('.map-node[data-node="workshop"]')!);
-    const sheet = await screen.findByRole("dialog");
+    await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "להתחיל" }));
-    expect(view.container.querySelector("[data-workshop]")).toBeNull();
-    expect(sheet.textContent).not.toContain("Верстак");
-    expect(document.body.textContent).toMatch(/Proof/);
+    expect(await screen.findByLabelText("משטח עבודה")).toBeTruthy();
+    expect(view.container.querySelector("[data-workshop]")).not.toBeNull();
+    expect(view.container.querySelector("main")?.textContent).not.toMatch(/[А-Яа-яЁё]/);
     setLocale("ru");
   });
 
-  it("switching to hebrew from the bench opens Proof and keeps the map", async () => {
+  it("switching to hebrew on the bench keeps the bench", async () => {
     setLocale("ru");
     const projects = [{
       id: "pr1",
@@ -144,11 +144,9 @@ describe("workshop place stays open onto the bench", () => {
     expect(await screen.findByText("Фонарь")).toBeTruthy();
     expect(view.container.querySelector("[data-workshop]")).not.toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Язык" }), { target: { value: "he" } });
-    await waitFor(() => {
-      expect(view.container.querySelector("[data-workshop]")).toBeNull();
-      expect(document.body.textContent).toMatch(/Proof/);
-    });
-    expect(view.container.querySelector(".map-wrap")).not.toBeNull();
+    await waitFor(() => expect(view.container.querySelector("[data-workshop]")).not.toBeNull());
+    expect(document.documentElement.lang).toBe("he");
+    expect(document.documentElement.dir).toBe("rtl");
     expect(view.container.querySelector("main")?.textContent?.trim().length).toBeGreaterThan(0);
     setLocale("ru");
   });

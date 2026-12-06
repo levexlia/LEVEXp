@@ -13,8 +13,9 @@ import { fill, formatDate, formatNumber, plural } from "./format";
 import { he } from "./he";
 import type { Locale } from "./locale";
 import { ru, type Catalog } from "./ru";
+import type { ByLocale } from "./types";
 
-export const CATALOGS = { he, ru } as const;
+export const CATALOGS = { he, ru } as const satisfies ByLocale<Catalog>;
 
 export type TemplateId = keyof Catalog["templates"];
 

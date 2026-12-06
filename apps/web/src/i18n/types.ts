@@ -12,3 +12,5 @@ export type Widen<T> = T extends string
 export type PluralCategory = "one" | "two" | "few" | "many" | "other";
 
 export type PluralForms = Record<PluralCategory, string>;
+
+export type { ByLocale, Locale } from "@levex/domain";

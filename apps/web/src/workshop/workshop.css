@@ -12,6 +12,16 @@
 }
 
 /* ---------- сцена верстака (E1, E1-пусто) ---------- */
+/* The room is full-bleed. On a phone the padding lives on each ancestor, so the
+   negative margin stays inside that ancestor's padding edge and scrollWidth matches. */
+@media (max-width: 1023px) {
+  main:has(.workshop),
+  .workshop,
+  [data-workshop-view] {
+    margin-inline: calc(var(--lx-page-pad-m) * -1);
+    padding-inline: var(--lx-page-pad-m);
+  }
+}
 .ws-room { position: relative; isolation: isolate; margin-inline: calc(var(--lx-page-pad-m) * -1);
   padding: 4px var(--lx-page-pad-m) 0;
   background: radial-gradient(60% 55% at 50% 72%, var(--ws-room-glow), transparent 70%),

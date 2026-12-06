@@ -35,9 +35,19 @@ function weekRecords(goals: readonly Goal[], week: JournalWeek): Goal[] {
     .sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? ""));
 }
 
+export interface BenchCopy {
+  heading: string;
+  /** Word before the thing name: «Верстак» / the Hebrew draft. */
+  name: string;
+  oneThing: string;
+}
+
+const RU_BENCH: BenchCopy = { heading: "Верстак", name: "Верстак", oneThing: "одна вещь" };
+
 export interface WeekSummaryOptions {
   /** Add «Заметки после миссий» (feelings and note texts). Default `false`: notes are private. */
   notes?: boolean;
+  bench?: BenchCopy;
 }
 
 /** The summary of journal week `offset` (0 — this week, −1 — the week before), as plain text lines. */
@@ -60,10 +70,20 @@ export function weekSummary(goals: readonly Goal[], offset: number, now: Date, o
   if (week.focusMinutes > 0) lines.push("", `Фокус за неделю: ${focusLabel(week.focusMinutes)}`);
 
   const records = weekRecords(goals, week);
+  const benchCopy = options.bench ?? RU_BENCH;
   const bench = records.filter((goal) => goal.benchLabel);
   if (bench.length > 0) {
-    lines.push("", "Верстак");
-    for (const goal of bench) lines.push(`• ${goal.benchLabel}: «${goal.title}»`);
+    lines.push("", benchCopy.heading);
+    const seen = new Set<string>();
+    for (const goal of bench) {
+      const key = goal.projectId ?? goal.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const name = goal.sphere === "health"
+        ? benchCopy.oneThing
+        : (goal.benchLabel ?? "").replace(/^[^:]*:\s*/, "");
+      lines.push(`• ${benchCopy.name}: ${name}`);
+    }
   }
   const pinned = records.filter((goal) => goal.pinnedWhenDone === true);
   if (pinned.length > 0) {

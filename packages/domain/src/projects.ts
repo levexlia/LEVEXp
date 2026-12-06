@@ -277,19 +277,41 @@ export interface ThingsExport {
 /** One file for the device and for `GET /projects/export`. Readable lines, then JSON. */
 export const THINGS_FILENAME = "levex-verstak.txt";
 
-export function formatThingsFile(projects: readonly Project[], goals: readonly ExportGoal[]): string {
+export interface ExportLabels {
+  heading: string;
+  idea: string;
+  ready: string;
+  created: string;
+  steps: string;
+  minutes: string;
+  result: string;
+  signs: string;
+}
+
+const RU_EXPORT: ExportLabels = {
+  heading: "Вещи с верстака",
+  idea: "Что хочу получить",
+  ready: "Готово",
+  created: "Создано",
+  steps: "Шагов",
+  minutes: "минут",
+  result: "Результат",
+  signs: "Признаки",
+};
+
+export function formatThingsFile(projects: readonly Project[], goals: readonly ExportGoal[], labels: ExportLabels = RU_EXPORT): string {
   const data = exportThings(projects, goals);
-  const lines = ["Вещи с верстака", ""];
+  const lines = [labels.heading, ""];
   data.projects.forEach((project, index) => {
     lines.push(`${index + 1}. ${project.title}`);
-    if (project.idea) lines.push(`Что хочу получить: ${project.idea}`);
-    if (project.finishedAt) lines.push(`Готово: ${playerDdMm(project.finishedAt) ?? ""}`);
-    else lines.push(`Создано: ${playerDdMm(project.createdAt) ?? ""}`);
+    if (project.idea) lines.push(`${labels.idea}: ${project.idea}`);
+    if (project.finishedAt) lines.push(`${labels.ready}: ${playerDdMm(project.finishedAt) ?? ""}`);
+    else lines.push(`${labels.created}: ${playerDdMm(project.createdAt) ?? ""}`);
     const minutes = project.minutes ?? 0;
     const done = project.steps.filter((step) => step.status === "done").length;
-    lines.push(`Шагов ${done}${minutes > 0 ? `, минут ${minutes}` : ""}`);
-    if (project.resultNote) lines.push(`Результат: ${project.resultNote}`);
-    if (project.readyWhen) lines.push(`Признаки: ${project.readyWhen.join("; ")}`);
+    lines.push(`${labels.steps} ${done}${minutes > 0 ? `, ${labels.minutes} ${minutes}` : ""}`);
+    if (project.resultNote) lines.push(`${labels.result}: ${project.resultNote}`);
+    if (project.readyWhen) lines.push(`${labels.signs}: ${project.readyWhen.join("; ")}`);
     lines.push("");
   });
   lines.push("---", JSON.stringify(data, null, 2));

@@ -50,7 +50,7 @@ import { ASSISTANT_ROBOT_SIZE, ROBOT_STATES, happyRobotSrc, robotSrc, type Robot
 import { JoyMap, type MapJoy } from "./assistant/JoyMap";
 import { Milestone } from "./assistant/Milestone";
 import "./assistant/levex-joy.css";
-import { JOY_MAP_MS, JOY_MAP_STATIC_MS, mapRobotLook, milestoneLive, milestoneStore, pendingPraise, placeProgress, praiseFor, takeMilestone, type Praise } from "./assistant/joy";
+import { JOY_MAP_MS, JOY_MAP_STATIC_MS, mapRobotLook, milestoneLive, milestoneStore, pendingPraise, placeProgress, placesOpenedAt, praiseFor, takeMilestone, type Praise } from "./assistant/joy";
 import { rememberChatOpened, shouldShowTapMarker, tapMarkerSrc } from "./assistant/tapMarker";
 import { emptyDayActive, useAssistantHint } from "./assistant/hints";
 import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
@@ -259,14 +259,6 @@ export function App() {
   function enterPlace(id: MapNodeId) {
     if (id === "workshop") {
       setNodeId(null);
-      // Временный гейт до каркаса локализации ru+he.
-      // Решение Лии 06.12: иврит — полноценный второй язык с самого начала.
-      // Пока каркаса нет, иврит открывает прежний Proof, а скамья не монтируется.
-      if (locale === "he") {
-        setBench(false);
-        setProof({ goal: null });
-        return;
-      }
       setBench(true);
       return;
     }
@@ -278,13 +270,6 @@ export function App() {
       setActivity(next);
     } else openMissions(id);
   }
-
-  // Тот же временный гейт, если язык сменили уже на скамье: карта и прежний Proof, не пустой экран.
-  useEffect(() => {
-    if (locale !== "he" || !bench) return;
-    setBench(false);
-    setProof({ goal: null });
-  }, [locale, bench]);
 
   /** Can «Повторить завтра» make a copy? Not in a locked place, not when tomorrow already has one. */
   function canRepeat(goal: Goal, list: readonly Goal[], lvl: number): boolean {
@@ -318,14 +303,17 @@ export function App() {
     const level = takeMilestone(beforeLevel, done.progress.level, playerId, milestoneStore());
     if (level !== null) {
       setMilestone(level);
-      setMilestoneText(milestoneLive(level));
+      setMilestoneText(locale === "ru" ? milestoneLive(level) : [
+        fill(t.cycle.milestone.liveLevel, { level: String(level).padStart(2, "0") }, locale),
+        ...placesOpenedAt(level).map((place) => fill(t.cycle.milestone.livePlace, { place: t.places[place.id] }, locale)),
+      ].join(", "));
     }
   }
 
   function gained(before: number, after: number, goal: Goal, message?: string, reason?: NoXpReason) {
     const title = displayTitle(goal, t);
     if (after > before) say(fill(t.toast.gained, { xp: after - before, title }, locale));
-    else if (locale === "ru") say(message ?? `«${title}» выполнена`);
+    else if (locale === "ru") say(message ?? fill(t.toast.recorded, { title }, locale));
     else if (reason) say(noXpText(reason, { title, awardCap: player?.today?.awardCap }, locale, t));
     else say(fill(t.toast.recorded, { title }, locale));
     if (after > before) burst();
@@ -553,7 +541,7 @@ export function App() {
 
   /** Until the first /player answer: the header shows placeholders (scene19 / P3). */
   const loading = player === null;
-  const showBench = bench && locale !== "he";
+  const showBench = bench;
   const marks = player ? markWindow([...goals.map((goal) => goal.completedAt), ...(player.keptMarks ?? [])], now) : null;
 
   if (helpOpen) {
@@ -970,6 +958,7 @@ function Profile({
   onEdit: () => void;
   onRename: (nickname: string) => Promise<boolean>;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   return (
     <section className="panel profile" aria-labelledby="profile-title">
@@ -989,7 +978,7 @@ function Profile({
             />
           ) : (
             <>
-              <strong className="lx-plain" dir="auto">{player?.nickname ?? "Игрок"}</strong>
+              <strong className="lx-plain" dir="auto">{!player?.nickname || player.nickname === "Игрок" ? t.player.fallback : player.nickname}</strong>
               <button type="button" className="quiet rename" onClick={() => setEditing(true)}>Сменить ник</button>
             </>
           )}

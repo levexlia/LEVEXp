@@ -4,11 +4,13 @@
  * Hebrew list is empty until a native speaker writes it (core-v1 R10, §8.8).
  * Russian frames wait for a safety review and are not shown: the bench offers only «Своя идея».
  */
+import type { Locale } from "./locale.js";
 import type { LifeSphereId } from "./index.js";
 
 export interface ProjectFrame {
   id: string;
-  lang: "ru" | "he";
+  /** Language of this frame. The frame texts themselves stay as written. */
+  lang: Locale;
   title: string;
   sphere: LifeSphereId;
   /** One line: what the thing will be. */

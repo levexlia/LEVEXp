@@ -1,11 +1,13 @@
 /**
- * Locale for the web UI. `he` is the Hebrew draft, `ru` is the current Russian copy.
- * Choice is stored in localStorage. With no choice, a browser language that starts
- * with `he` selects Hebrew; every other language stays Russian.
+ * Locale for the web UI. `he` is Hebrew, `ru` is Russian.
+ * A saved choice in localStorage wins. Otherwise the first `ru`, `he`, or legacy `iw`
+ * in `navigator.languages` wins. If neither language is listed, the page stays Russian.
  */
+import type { Locale } from "./types";
 
-export const LOCALES = ["he", "ru"] as const;
-export type Locale = (typeof LOCALES)[number];
+export type { Locale } from "./types";
+
+export const LOCALES = ["he", "ru"] as const satisfies readonly Locale[];
 
 export const LOCALE_STORAGE_KEY = "levex.locale";
 
@@ -13,8 +15,25 @@ export function isLocale(value: string | null | undefined): value is Locale {
   return value === "he" || value === "ru";
 }
 
+/** `he` / `he-IL`, and the legacy code `iw`. Anything else is not Hebrew. */
+export function localeFromTag(tag: string | null | undefined): Locale | null {
+  const primary = (tag ?? "").toLowerCase().split("-")[0] ?? "";
+  if (primary === "he" || primary === "iw") return "he";
+  if (primary === "ru") return "ru";
+  return null;
+}
+
+/** First supported language in the list. Neither `ru` nor `he` means Russian. */
+export function localeFromLanguages(languages: readonly string[]): Locale {
+  for (const tag of languages) {
+    const locale = localeFromTag(tag);
+    if (locale) return locale;
+  }
+  return "ru";
+}
+
 export function browserLocale(language: string | undefined): Locale {
-  return (language ?? "").toLowerCase().startsWith("he") ? "he" : "ru";
+  return localeFromTag(language ?? "") ?? "ru";
 }
 
 export function readStoredLocale(storage: Pick<Storage, "getItem"> | null): Locale | null {
@@ -26,9 +45,16 @@ export function readStoredLocale(storage: Pick<Storage, "getItem"> | null): Loca
   }
 }
 
-/** Stored choice, otherwise the browser language. */
+/** Stored choice, otherwise the browser language list in order. */
 export function detectLocale(language?: string, storage: Pick<Storage, "getItem"> | null = safeStorage()): Locale {
-  return readStoredLocale(storage) ?? browserLocale(language ?? (typeof navigator !== "undefined" ? navigator.language : ""));
+  const stored = readStoredLocale(storage);
+  if (stored) return stored;
+  if (language !== undefined) return browserLocale(language);
+  const languages = typeof navigator !== "undefined" ? navigator.languages : undefined;
+  const list = languages?.length
+    ? languages
+    : [typeof navigator !== "undefined" ? navigator.language : ""];
+  return localeFromLanguages(list);
 }
 
 export function dirFor(locale: Locale): "rtl" | "ltr" {
