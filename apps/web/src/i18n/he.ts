@@ -7,6 +7,7 @@
  * button and place wording; a native speaker still has to review them.
  *
  * Review table and how to add a key: docs/i18n.md
+ * Each top-level section is marked draft or reviewed in heStatus.ts. The screen does not show that mark.
  */
 import type { Catalog } from "./ru";
 

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { applyDocumentLocale, detectLocale } from "./i18n/locale";
 import "./theme/levex-x.css";
 import "./theme/levex-scene18.css";
 import "./theme/levex-empty.css";
@@ -17,6 +18,10 @@ import "./workshop/workshop.css";
 // scene19 «Строгий вид» (P3): токены и правила поверх всего остального, поэтому последним.
 // rtl.css is earlier; its Hebrew rules use html:lang(he), which outranks :root.
 import "./theme/levex-pro.css";
+
+// The inline script in index.html already set lang and dir. Set them again
+// before React paints, so a saved Hebrew choice does not flash left-to-right.
+applyDocumentLocale(detectLocale());
 
 const root = document.getElementById("root");
 if (!root) throw new Error("root missing");

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -26,13 +27,36 @@ import { he } from "./he";
 import { ru, type Catalog } from "./ru";
 import { dailyCap, marksLine, noXpText, paceLine, pinLimit, placeLocked, xpDone, xpPromise } from "./catalog";
 import { pluralCategory } from "./format";
-import { applyDocumentLocale, browserLocale, LOCALE_STORAGE_KEY } from "./locale";
+import { HE_STATUS, heReleaseExitCode, unreviewedSections } from "./heStatus";
+import { applyDocumentLocale, browserLocale, detectLocale, localeFromLanguages, LOCALE_STORAGE_KEY } from "./locale";
 import { getLocale, setLocale } from "./useI18n";
+
+const PLURAL_KEYS = ["one", "two", "few", "many", "other"] as const;
 
 function leaves(value: unknown, path = ""): Array<[string, string]> {
   if (typeof value === "string") return [[path, value]];
   if (!value || typeof value !== "object") return [];
   return Object.entries(value).flatMap(([key, child]) => leaves(child, path ? `${path}.${key}` : key));
+}
+
+function placeholders(text: string): string[] {
+  return [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? "").sort();
+}
+
+function incompletePlurals(value: unknown, path = ""): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const missing: string[] = [];
+  if (keys.includes("other") && keys.some((key) => (PLURAL_KEYS as readonly string[]).includes(key))) {
+    for (const key of PLURAL_KEYS) {
+      if (typeof record[key] !== "string") missing.push(path ? `${path}.${key}` : key);
+    }
+  }
+  return [
+    ...missing,
+    ...Object.entries(record).flatMap(([key, child]) => incompletePlurals(child, path ? `${path}.${key}` : key)),
+  ];
 }
 
 function json(body: unknown, status = 200) {
@@ -73,6 +97,27 @@ describe("catalog", () => {
     }
   });
 
+  it("uses the same placeholders in both languages, and every plural has all five forms", () => {
+    const russian = leaves(ru);
+    const hebrew = new Map(leaves(he));
+    for (const [key, text] of russian) {
+      const left = placeholders(text);
+      const right = placeholders(hebrew.get(key) ?? "");
+      // «one» / «two» may spell the count («יום אחד», «יומיים») and omit {n}. Every other placeholder stays.
+      const spelled = key.endsWith(".one") || key.endsWith(".two");
+      const rest = (items: string[]) => (spelled ? items.filter((item) => item !== "n") : items);
+      expect(rest(right), key).toEqual(rest(left));
+    }
+    expect(incompletePlurals(ru)).toEqual([]);
+    expect(incompletePlurals(he)).toEqual([]);
+  });
+
+  it("keeps the existing Hebrew strings", () => {
+    const body = leaves(he).map(([key, text]) => `${key}\n${text}`).join("\n");
+    const hash = createHash("sha256").update(body).digest("hex");
+    expect(hash).toBe("c3760e8106162df0a3a3b4edbec0bea44d0a34c390aab1e348c942c39d9c5ecf");
+  });
+
   it("picks plural forms with Intl.PluralRules", () => {
     expect(pluralCategory(1, "ru")).toBe("one");
     expect(pluralCategory(2, "ru")).toBe("few");
@@ -95,6 +140,32 @@ describe("catalog", () => {
     expect(browserLocale("ru-RU")).toBe("ru");
     expect(browserLocale("en-US")).toBe("ru");
     expect(browserLocale("")).toBe("ru");
+  });
+
+  it("reads languages in order, maps iw to he, and stays Russian when neither language is listed", () => {
+    expect(localeFromLanguages(["en-US", "he-IL"])).toBe("he");
+    expect(localeFromLanguages(["ru", "he"])).toBe("ru");
+    expect(localeFromLanguages(["iw"])).toBe("he");
+    expect(localeFromLanguages(["iw-IL", "en"])).toBe("he");
+    expect(localeFromLanguages(["fr", "de"])).toBe("ru");
+    expect(localeFromLanguages([])).toBe("ru");
+  });
+
+  it("keeps a saved choice ahead of the browser list", () => {
+    const storage = { getItem: () => "he" };
+    expect(detectLocale("en-US", storage)).toBe("he");
+    expect(detectLocale(undefined, { getItem: () => "ru" })).toBe("ru");
+    expect(detectLocale("iw", { getItem: () => null })).toBe("he");
+  });
+});
+
+describe("Hebrew review marks", () => {
+  it("marks every catalog section and does not treat a draft as reviewed", () => {
+    expect(Object.keys(HE_STATUS).sort()).toEqual(Object.keys(ru).sort());
+    expect(unreviewedSections().length).toBeGreaterThan(0);
+    expect(heReleaseExitCode({ LEVEX_RELEASE: "1" })).toBe(1);
+    expect(heReleaseExitCode({})).toBe(0);
+    expect(heReleaseExitCode({ LEVEX_RELEASE: "1" }, { locale: "reviewed" })).toBe(0);
   });
 });
 
