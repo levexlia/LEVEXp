@@ -13,8 +13,8 @@ import {
  * the matched text or the phrase that matched.
  *
  * Normalization is the scheme in docs/safety-assistant.md.
- * Non-PII patterns get one tolerant copy: a literal letter becomes L+ or L{2,},
- * with a (?<!L) guard so the scan cannot start inside a run. That copy is matched
+ * Non-PII patterns get one elastic copy: each literal letter becomes L+, and a
+ * (?![letters]) guard sits in front of every lookahead. That copy is matched
  * against 3+→2 text. PII regexes stay on the raw pass.
  */
 
@@ -255,126 +255,108 @@ export function inspectRegexLiterals(source: string): RegexShape {
   return { doubledOutside, doubledInside, lookSource: out };
 }
 
-/** Letter-only class such as [םמ]. A range or a negated class is not one. */
-function isLetterClass(cls: string): boolean {
-  const body = cls.slice(1, -1);
-  return body.length > 0 && !body.startsWith("^") && !body.includes("-") && [...body].every((ch) => isLetter(ch));
-}
-
-function tolerantQuantifier(quant: string): string {
-  if (!quant) return "+";
-  const lazy = quant.endsWith("?") && quant.length > 1;
-  const body = lazy ? quant.slice(0, -1) : quant;
-  if (body === "?") return "*";
-  if (body === "+" || body === "*") return body;
-  const counted = /^\{(\d+)(?:,\d*)?\}$/.exec(body);
-  return counted ? `{${counted[1]},}` : body;
-}
-
 /**
- * Stretch-tolerant copy of a non-PII regex.
- * A single literal letter becomes L+. A doubled literal becomes L{2,}, so it still
- * needs at least two. The first letter of the pattern and of each alternative gets
- * (?<!L), so a search cannot start in the middle of a run.
- * Inside lookaround every run is L+ (one or more): a doubled idiom letter still
- * matches when it is written once or stretched.
- * An unquantified letter class is copied and quantified the same way.
- * Escapes, existing quantifiers, and group openers stay as syntax.
+ * Elastic copy of a non-PII regex. Each unquantified literal letter becomes L+,
+ * so a doubled letter is L+L+ and still needs two. An unquantified class gets +.
+ * Before `(?!` and `(?=`, a `(?![tail])` guard lists the letters the previous
+ * atom can end on. Backtracking cannot hand one of those letters past the
+ * exclusion: «למותתת מעייפות» stays excluded.
  */
-export function tolerantRegexSource(source: string): string {
+export function elasticRegexSource(source: string): string {
   let i = 0;
   let out = "";
-  const stack: Array<{ look: boolean; leading: boolean }> = [];
-  const inLook = () => stack.some((frame) => frame.look);
-  let leading = true;
-  const guard = (atom: string) => (leading && !inLook() ? `(?<!${atom})` : "");
+  let tail = "";
+  const frames: Array<{ alt: string; before: string }> = [];
   while (i < source.length) {
     const ch = source[i]!;
     if (ch === "\\") {
       const esc = readEscape(source, i);
       out += esc;
       i += esc.length;
-      leading = false;
+      tail = "";
       continue;
     }
     if (ch === "[") {
       const cls = readClass(source, i);
+      out += cls;
       i += cls.length;
-      if (isLetterClass(cls)) {
-        const quant = readQuantifier(source, i);
-        out += `${guard(cls)}${cls}${tolerantQuantifier(quant)}`;
+      const quant = readQuantifier(source, i);
+      if (quant) {
+        out += quant;
         i += quant.length;
+        tail = "";
       } else {
-        out += cls;
+        out += "+";
+        const body = cls.slice(1, -1);
+        tail = !body.startsWith("^") && [...body].every((letter) => isLetter(letter)) ? body : "";
       }
-      leading = false;
       continue;
     }
     if (ch === "(") {
       const group = readGroupSyntax(source, i);
       const opener = group || "(";
+      if ((opener === "(?!" || opener === "(?=") && tail) out += `(?![${tail}])`;
       out += opener;
       i += opener.length;
-      stack.push({ look: LOOKAROUND_OPEN.has(opener), leading });
-      continue;
-    }
-    if (ch === ")") {
-      out += ch;
-      i += 1;
-      stack.pop();
-      leading = false;
+      frames.push({ alt: "", before: tail });
+      tail = "";
       continue;
     }
     if (ch === "|") {
+      const frame = frames[frames.length - 1];
+      if (frame) frame.alt += tail;
+      tail = "";
       out += ch;
       i += 1;
-      leading = stack.length === 0 ? true : stack[stack.length - 1]!.leading;
+      continue;
+    }
+    if (ch === ")") {
+      const frame = frames.pop();
+      out += ch;
+      i += 1;
+      const quant = readQuantifier(source, i);
+      const union = frame ? frame.alt + tail : tail;
+      if (quant) {
+        out += quant;
+        i += quant.length;
+        tail = /^\?|^\*|^\{0/.test(quant) && frame ? union + frame.before : union;
+      } else {
+        tail = union;
+      }
+      tail = [...new Set(tail)].join("");
       continue;
     }
     if (isLetter(ch)) {
-      let j = i + 1;
-      while (j < source.length && source[j] === ch) j += 1;
-      const run = j - i;
-      const quant = readQuantifier(source, j);
-      i = j + quant.length;
+      const quant = readQuantifier(source, i + 1);
       if (quant) {
-        out += run > 1 ? `${ch}{${run - 1},}` : "";
-        out += ch + tolerantQuantifier(quant);
-      } else if (inLook()) {
-        out += `${ch}+`;
+        out += ch + quant;
+        i += 1 + quant.length;
+        tail = "";
       } else {
-        out += guard(ch) + (run > 1 ? `${ch}{${run},}` : `${ch}+`);
+        out += `${ch}+`;
+        i += 1;
+        tail = ch;
       }
-      leading = false;
+      continue;
+    }
+    const quant = readQuantifier(source, i);
+    if (quant) {
+      out += quant;
+      i += quant.length;
+      tail = "";
       continue;
     }
     out += ch;
     i += 1;
-    if (ch !== " ") leading = false;
+    tail = "";
   }
   return out;
 }
 
-/** Tolerant copy of a normalized word or substring phrase. Same letter rule as a regex. */
-export function tolerantPhraseSource(phrase: string): string {
+/** Elastic copy of a normalized word or substring phrase. Each letter becomes L+. */
+export function elasticPhraseSource(phrase: string): string {
   let out = "";
-  let leading = true;
-  const chars = [...phrase];
-  for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i]!;
-    if (!isLetter(ch)) {
-      out += escapeLiteral(ch);
-      if (ch !== " ") leading = false;
-      continue;
-    }
-    let j = i + 1;
-    while (j < chars.length && chars[j] === ch) j += 1;
-    const run = j - i;
-    const atom = run > 1 ? `${ch}{${run},}` : `${ch}+`;
-    out += (leading ? `(?<!${escapeLiteral(ch)})` : "") + atom;
-    leading = false;
-    i = j - 1;
-  }
+  for (const ch of phrase) out += isLetter(ch) ? `${ch}+` : escapeLiteral(ch);
   return out;
 }
 
@@ -445,7 +427,7 @@ function regexHit(phrase: PrefilterPhrase, forms: TextForms): boolean {
   if (!re) return false;
   // PII stays on the raw uncollapsed text. Its source has no L+ runs.
   if (phrase.category === "pii") return once(re, forms.raw);
-  // One tolerant copy, on text whose letter runs are at most 2.
+  // One elastic copy, on text whose letter runs are at most 2.
   return phrase.reElastic ? once(phrase.reElastic, forms.c32) : false;
 }
 
@@ -528,13 +510,13 @@ function parsePhrase(entry: unknown, index: number, seen: Set<string>): Prefilte
     try {
       const source = category === "pii" ? piiLinearSource(phrase) : phrase;
       parsed.re = new RegExp(source, "u");
-      if (category !== "pii") parsed.reElastic = new RegExp(tolerantRegexSource(phrase), "u");
+      if (category !== "pii") parsed.reElastic = new RegExp(elasticRegexSource(phrase), "u");
     } catch {
       fail(`phrases[${index}] regex does not compile`);
     }
   } else {
     try {
-      const body = tolerantPhraseSource(parsed.phrase);
+      const body = elasticPhraseSource(parsed.phrase);
       const source = match === "word" ? `(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])` : body;
       parsed.reElastic = new RegExp(source, "u");
     } catch {
