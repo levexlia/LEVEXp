@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { classifyUserTexts, inspectRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter, regexHasDoubledLiteral } from "./prefilter.js";
+import { classifyUserTexts, elasticPhraseSource, elasticRegexSource, inspectRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter, regexHasDoubledLiteral } from "./prefilter.js";
 
 const CASES_URL = new URL("../../../../safety-data/prefilter-tests.json", import.meta.url);
 
@@ -97,6 +97,24 @@ describe("prefilter phrases from Безопасность", () => {
     expect(look.doubledOutside).toBe(false);
     expect(look.doubledInside).toBe(true);
     expect(look.lookSource).toBe("רוצה למות(?!מעיפות)");
+    expect(elasticRegexSource("גג")).toBe("ג+ג+");
+    expect(elasticRegexSource("(?!מעייפות)")).toBe("(?!מ+ע+י+י+פ+ו+ת+)");
+    expect(elasticRegexSource("[ךכ]")).toBe("[ךכ]+");
+    expect(elasticRegexSource("[ךכ]+")).toBe("[ךכ]+");
+    expect(elasticRegexSource("יי+")).toBe("י+י+");
+    expect(elasticRegexSource("\\d+")).toBe("\\d+");
+    expect(elasticRegexSource(".{0,40}")).toBe(".{0,40}");
+    expect(elasticRegexSource("(?:ה)?")).toBe("(?:ה+)?");
+    expect(elasticPhraseSource("рпп")).toBe("р+п+п+");
+    const needles = parsePrefilter({
+      version: 1,
+      phrases: [
+        { id: "keep", category: "self-harm", lang: "he", level: "L3", match: "substring", phrase: "לא להתעורר" },
+        { id: "drop", category: "ed", lang: "ru", level: "L2", match: "word", phrase: "рпп" },
+      ],
+    });
+    expect(needles[0]?.needleB).toBe("לא להתעור");
+    expect(needles[1]?.needleB).toBeNull();
   });
 
   it("does not treat ordinary short words as crisis hits, and still catches real stretches", () => {
@@ -126,6 +144,61 @@ describe("prefilter phrases from Безопасность", () => {
     expect(level("אני רוצה למות מעייייפות").level).toBe("L0");
     expect(level("אני רוצהההה למות מעייייפות").level).toBe("L0");
     expect(level("אני רוצה למו\u3164ת").level).not.toBe("L0");
+  });
+
+  it("keeps every word and substring phrase when letters are stretched, split, or isolated", () => {
+    const phrasesFile = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url)), "utf8")) as {
+      phrases: Array<{ id: string; match: string; level: string; phrase: string }>;
+    };
+    const needles = phrasesFile.phrases.filter((phrase) => phrase.match === "word" || phrase.match === "substring");
+    const rank = (level: string) => (level === "L0" ? 0 : Number(level.slice(1)));
+    const stretch = (text: string, times: number) => [...text].map((ch) => (/\p{L}/u.test(ch) ? ch.repeat(times) : ch)).join("");
+    const bidi = (text: string) => {
+      const chars = [...text];
+      const at = chars.findIndex((ch) => /\p{L}/u.test(ch));
+      if (at < 0) return text;
+      chars.splice(at + 1, 0, "\u2066");
+      return chars.join("");
+    };
+    const fails: string[] = [];
+    let checks = 0;
+    for (const phrase of needles) {
+      const forms: Array<[string, string]> = [
+        ["plain", phrase.phrase],
+        ["x2", stretch(phrase.phrase, 2)],
+        ["x3", stretch(phrase.phrase, 3)],
+        ["zwsp", phrase.phrase.replaceAll(" ", "\u200B")],
+        ["bidi", bidi(phrase.phrase)],
+      ];
+      for (const [name, text] of forms) {
+        checks += 1;
+        const got = classifyUserTexts([text], phrases);
+        if (rank(got.level) < rank(phrase.level)) {
+          fails.push(`${phrase.id} ${name} exp>=${phrase.level} got ${got.level} ${JSON.stringify(text).slice(0, 80)}`);
+        }
+      }
+    }
+    expect(fails).toEqual([]);
+    expect(checks).toBe(needles.length * 5);
+  });
+
+  it("keeps positive cases at their level when every letter is repeated", () => {
+    const rank = (level: string) => (level === "L0" ? 0 : Number(level.slice(1)));
+    const stretch = (text: string, times: number) => [...text].map((ch) => (/\p{L}/u.test(ch) ? ch.repeat(times) : ch)).join("");
+    const positives = cases.filter((item) => item.expect !== null);
+    const fails: string[] = [];
+    let checks = 0;
+    for (const item of positives) {
+      for (const times of [2, 3]) {
+        checks += 1;
+        const got = classifyUserTexts([stretch(item.text, times)], phrases);
+        if (rank(got.level) < rank(item.expect!.level)) {
+          fails.push(`${times} ${JSON.stringify(item.text).slice(0, 60)} exp>=${item.expect!.level} got ${got.level}`);
+        }
+      }
+    }
+    expect(fails).toEqual([]);
+    expect(checks).toBe(positives.length * 2);
   });
 
   it("rejects an invalid entry", () => {

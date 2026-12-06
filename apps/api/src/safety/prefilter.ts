@@ -12,9 +12,10 @@ import {
  * Server-only: do not import this module from the web client, and do not log
  * the matched text or the phrase that matched.
  *
- * Normalization is the two-pass scheme in docs/safety-assistant.md.
+ * Normalization is the scheme in docs/safety-assistant.md.
  * Regex sources are stored as written. A doubled letter in the matching part
- * is never tested on 2+→1 text. PII regexes stay on the raw pass (dots kept).
+ * is never tested on 2+→1 text. An elastic copy (each literal letter becomes L+)
+ * is also matched against the uncollapsed text. PII regexes stay on the raw pass.
  */
 
 const PHRASES_URL = new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url);
@@ -34,9 +35,11 @@ export interface PrefilterPhrase {
    * Regex: the original source, never collapsed.
    */
   phrase: string;
-  /** Pass B needle. Null when collapsing would leave a word shorter than 3 letters. */
+  /** Pass B needle. Null when a word that 2+→1 changed is shorter than 3 letters. */
   needleB: string | null;
   re?: RegExp;
+  /** Elastic copy: each unquantified literal letter is L+. Compiled once at load. */
+  reElastic?: RegExp;
   /**
    * Original source, but literal letter runs inside lookaround are collapsed 2+→1.
    * Used only against 2+→1 text, and only when every doubled letter sits inside lookaround.
@@ -256,19 +259,119 @@ export function regexHasDoubledLiteral(source: string): boolean {
   return shape.doubledOutside || shape.doubledInside;
 }
 
-/** Pass B drops a phrase whose 2+→1 form changes and leaves a word under 3 letters. */
+/**
+ * Pass B is skipped only when a word that 2+→1 actually changed ends up shorter
+ * than 3 letters («рпп» → «рп»). A short word that collapsing did not touch
+ * («את», «לא», «в») stays in the phrase.
+ */
 function passBNeedle(phrase: string): string | null {
   const base = normalizePrepared(prepare(phrase, false), false, "none");
   const collapsed = normalizePrepared(prepare(phrase, false), false, "2to1");
-  if (base !== collapsed) {
-    const short = collapsed.split(" ").some((word) => word.length > 0 && [...word].length < 3);
-    if (short) return null;
+  const baseWords = base.split(" ");
+  const collapsedWords = collapsed.split(" ");
+  const count = Math.max(baseWords.length, collapsedWords.length);
+  for (let i = 0; i < count; i += 1) {
+    const left = baseWords[i] ?? "";
+    const right = collapsedWords[i] ?? "";
+    if (left !== right && [...right].length < 3) return null;
   }
   return collapsed;
 }
 
+function escapeLiteral(ch: string): string {
+  return /[\\^$.*+?()[\]{}|]/.test(ch) ? `\\${ch}` : ch;
+}
+
+/**
+ * Every literal letter that is not already quantified becomes `L+`.
+ * A doubled letter becomes `L+L+`, so it still needs at least two.
+ * Classes are copied; an unquantified class is followed by `+` so a repeated
+ * letter from that class is still consumed (`[ךכ]` → `[ךכ]+`).
+ * Escapes, existing quantifiers, and group openers are copied unchanged.
+ * The same walk applies inside lookaround.
+ */
+export function elasticRegexSource(source: string): string {
+  let i = 0;
+  let out = "";
+  while (i < source.length) {
+    const ch = source[i]!;
+    if (ch === "\\") {
+      const esc = readEscape(source, i);
+      out += esc;
+      i += esc.length;
+      continue;
+    }
+    if (ch === "[") {
+      const cls = readClass(source, i);
+      out += cls;
+      i += cls.length;
+      const quant = readQuantifier(source, i);
+      if (quant) {
+        out += quant;
+        i += quant.length;
+      } else {
+        out += "+";
+      }
+      continue;
+    }
+    if (ch === "(") {
+      const group = readGroupSyntax(source, i);
+      const opener = group || "(";
+      out += opener;
+      i += opener.length;
+      continue;
+    }
+    if (isLetter(ch)) {
+      const quant = readQuantifier(source, i + 1);
+      if (quant) {
+        out += ch + quant;
+        i += 1 + quant.length;
+      } else {
+        out += `${ch}+`;
+        i += 1;
+      }
+      continue;
+    }
+    const quant = readQuantifier(source, i);
+    if (quant) {
+      out += quant;
+      i += quant.length;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/** Elastic form of a normalized word or substring phrase. Letters become `L+`. */
+export function elasticPhraseSource(phrase: string): string {
+  let out = "";
+  for (const ch of phrase) out += isLetter(ch) ? `${ch}+` : escapeLiteral(ch);
+  return out;
+}
+
 function isWordChar(char: string): boolean {
   return /[\p{L}\p{N}]/u.test(char);
+}
+
+function elasticHit(pattern: RegExp, text: string, word: boolean): boolean {
+  pattern.lastIndex = 0;
+  if (!word) return pattern.test(text);
+  let guard = 0;
+  while (guard < text.length + 2) {
+    guard += 1;
+    const cursor = pattern.lastIndex;
+    const found = pattern.exec(text);
+    if (!found) return false;
+    const start = found.index;
+    const end = start + found[0].length;
+    const before = start === 0 || !isWordChar(text[start - 1] ?? "");
+    const after = end === text.length || !isWordChar(text[end] ?? "");
+    if (before && after && found[0].length > 0) return true;
+    if (pattern.lastIndex === cursor) pattern.lastIndex = cursor + 1;
+  }
+  return false;
 }
 
 function wordHit(haystack: string, needle: string): boolean {
@@ -293,8 +396,9 @@ function regexHit(phrase: PrefilterPhrase, forms: TextForms): boolean {
     pattern.lastIndex = 0;
     return pattern.test(text);
   };
-  // PII patterns stay on the raw uncollapsed text, dots included.
+  // PII patterns stay on the raw uncollapsed text, dots included. No elastic copy.
   if (phrase.category === "pii") return test(re, forms.raw);
+  if (phrase.reElastic && elasticHit(phrase.reElastic, forms.none, false)) return true;
   // A doubled letter in the matching part never sees 2+→1 text.
   // «גג» therefore does not match «מגן», and «ההורי» does not match «הורים».
   if (phrase.doubledLiteral) return test(re, forms.none) || test(re, forms.c32);
@@ -316,6 +420,7 @@ function phraseHit(phrase: PrefilterPhrase, forms: TextForms): boolean {
   const hit = phrase.match === "word" ? wordHit : (haystack: string, needle: string) => needle.length > 0 && haystack.includes(needle);
   if (hit(forms.c32, phrase.phrase)) return true;
   if (phrase.needleB !== null && hit(forms.c21, phrase.needleB)) return true;
+  if (phrase.reElastic && elasticHit(phrase.reElastic, forms.none, phrase.match === "word")) return true;
   return false;
 }
 
@@ -391,8 +496,15 @@ function parsePhrase(entry: unknown, index: number, seen: Set<string>): Prefilte
       if (shape && shape.doubledInside && !shape.doubledOutside && shape.lookSource !== phrase) {
         parsed.reLook = new RegExp(shape.lookSource, "u");
       }
+      if (category !== "pii") parsed.reElastic = new RegExp(elasticRegexSource(phrase), "gu");
     } catch {
       fail(`phrases[${index}] regex does not compile`);
+    }
+  } else {
+    try {
+      parsed.reElastic = new RegExp(elasticPhraseSource(parsed.phrase), "gu");
+    } catch {
+      fail(`phrases[${index}] elastic phrase does not compile`);
     }
   }
   return parsed;
