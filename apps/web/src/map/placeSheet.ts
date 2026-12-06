@@ -130,7 +130,8 @@ export function placeSheet(input: {
       }
       : null,
     disabledWhy: locked ? `Войти можно с уровня ${node.unlockLevel}` : null,
-    actions: ACTIONS[input.state],
+    // A finished creativity mission marks the place done, but the bench can still hold an active project.
+    actions: input.id === "workshop" && input.state === "done" ? ["repeat", "enter"] : ACTIONS[input.state],
     primaryDisabled: locked,
   };
 }

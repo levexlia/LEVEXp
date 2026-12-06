@@ -112,10 +112,12 @@ export function WorkshopScreen({
             onFinish={() => { setMenu(false); setView("result"); }}
             onError={setError}
             doneCount={done.length}
+            parkedCount={parked.length}
+            onParked={() => setView("parked")}
             capLedger={capLedger}
           />
         ) : (
-          <Empty onCreate={() => setView("new")} onShelf={() => setView("shelf")} onQuickProof={onQuickProof} doneCount={done.length} />
+          <Empty onCreate={() => setView("new")} onShelf={() => setView("shelf")} onParked={() => setView("parked")} parkedCount={parked.length} onQuickProof={onQuickProof} doneCount={done.length} />
         )
       ) : null}
       {view === "new" ? (
@@ -182,7 +184,7 @@ function safeStorage(): Storage | null {
   }
 }
 
-function Empty({ onCreate, onShelf, onQuickProof, doneCount }: { onCreate: () => void; onShelf: () => void; onQuickProof: () => void; doneCount: number }) {
+function Empty({ onCreate, onShelf, onParked, parkedCount, onQuickProof, doneCount }: { onCreate: () => void; onShelf: () => void; onParked: () => void; parkedCount: number; onQuickProof: () => void; doneCount: number }) {
   return (
     <div data-workshop-view="empty">
       <div className="ws-room" style={{ ["--ws-tint" as string]: "var(--lx-place-workshop)" }}>
@@ -190,7 +192,7 @@ function Empty({ onCreate, onShelf, onQuickProof, doneCount }: { onCreate: () =>
       </div>
       <h3>{WS.emptyTitle}</h3>
       <button type="button" className="lx-btn lx-btn--primary" onClick={onCreate}>{WS.ownIdea}</button>
-      <Footer doneCount={doneCount} onShelf={onShelf} onQuickProof={onQuickProof} />
+      <Footer doneCount={doneCount} parkedCount={parkedCount} onShelf={onShelf} onParked={onParked} onQuickProof={onQuickProof} />
     </div>
   );
 }
@@ -214,6 +216,8 @@ function Bench({
   onFinish,
   onError,
   doneCount,
+  parkedCount,
+  onParked,
   capLedger,
 }: {
   project: Project;
@@ -234,6 +238,8 @@ function Bench({
   onFinish: () => void;
   onError: (message: string) => void;
   doneCount: number;
+  parkedCount: number;
+  onParked: () => void;
   capLedger?: DailyLedger;
 }) {
   const stage = drawnStage(project);
@@ -311,15 +317,28 @@ function Bench({
           </div>
         ) : null}
       </div>
-      <Footer doneCount={doneCount} onShelf={onShelf} onQuickProof={onQuickProof} />
+      <Footer doneCount={doneCount} parkedCount={parkedCount} onShelf={onShelf} onParked={onParked} onQuickProof={onQuickProof} />
     </div>
   );
 }
 
-function Footer({ doneCount, onShelf, onQuickProof }: { doneCount: number; onShelf: () => void; onQuickProof: () => void }) {
+function Footer({
+  doneCount,
+  parkedCount,
+  onShelf,
+  onParked,
+  onQuickProof,
+}: {
+  doneCount: number;
+  parkedCount: number;
+  onShelf: () => void;
+  onParked: () => void;
+  onQuickProof: () => void;
+}) {
   return (
     <div className="ws-foot">
       <button type="button" className="ws-shelf-btn" onClick={onShelf}>{WS.shelf}{doneCount > 0 ? ` (${doneCount})` : ""}</button>
+      <button type="button" className="ws-link" onClick={onParked}>{WS.aside}{parkedCount > 0 ? ` (${parkedCount})` : ""}</button>
       <button type="button" className="ws-link" onClick={onQuickProof}>{WS.quick}</button>
     </div>
   );
@@ -342,7 +361,7 @@ function NewProject({
   const [sphere, setSphere] = useState<LifeSphereId>("creativity");
   const [steps, setSteps] = useState<string[]>([""]);
   return (
-    <form data-workshop-view="new" onSubmit={(event) => {
+    <form className="ws-form" data-workshop-view="new" onSubmit={(event) => {
       event.preventDefault();
       const filled = steps.map((item) => item.trim()).filter(Boolean);
       onSubmit({ title: title.trim(), idea: idea.trim() || undefined, sphere, steps: filled.map((item) => ({ title: item })) });
@@ -354,8 +373,8 @@ function NewProject({
         ))}
       </ol>
       <p className="ws-step__meta">{WS.firstOnBench}</p>
-      <label>{WS.name}<input value={title} maxLength={60} required onChange={(event) => setTitle(event.target.value)} /></label>
-      <label>{WS.idea} <small>{WS.ideaHint}</small><textarea value={idea} maxLength={200} onChange={(event) => setIdea(event.target.value)} /></label>
+      <label className="ws-field"><span>{WS.name}</span><input value={title} maxLength={60} required onChange={(event) => setTitle(event.target.value)} /></label>
+      <label className="ws-field"><span>{WS.idea}</span><small>{WS.ideaHint}</small><textarea value={idea} maxLength={200} onChange={(event) => setIdea(event.target.value)} /></label>
       <fieldset>
         <legend>{WS.steps}</legend>
         <p className="ws-step__meta">{WS.stepHint}</p>
@@ -374,7 +393,7 @@ function NewProject({
           ))}
         </div>
       </fieldset>
-      <button type="submit" className="lx-btn lx-btn--primary" disabled={busy}>{WS.begin}</button>
+      <button type="submit" className="lx-btn lx-btn--primary ws-form__submit" disabled={busy}>{WS.begin}</button>
     </form>
   );
 }

@@ -1772,7 +1772,9 @@ function parseStep(file: string, value: unknown, projectIndex: number, index: nu
   }
   const raw = value as Record<string, unknown>;
   if (typeof raw.id !== "string" || raw.id.length === 0) throw storeError(file, `project ${projectIndex} step ${index} missing id`);
-  if (typeof raw.title !== "string" || raw.title.trim().length === 0) throw storeError(file, `project ${projectIndex} step ${index} missing title`);
+  if (typeof raw.title !== "string" || raw.title.trim().length === 0 || raw.title.trim().length > 80) {
+    throw storeError(file, `project ${projectIndex} step ${index} has invalid title`);
+  }
   if (raw.status !== "todo" && raw.status !== "doing" && raw.status !== "done" && raw.status !== "skipped") {
     throw storeError(file, `project ${projectIndex} step ${index} has invalid status`);
   }

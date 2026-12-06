@@ -54,7 +54,9 @@ describe("projects", () => {
     expect(goal?.templateId).toBeUndefined();
 
     expect((await post("/projects", { title: " ", steps: [{ title: "А" }] })).statusCode).toBe(400);
-    expect((await post("/projects", { title: "а".repeat(61), steps: [{ title: "А" }] })).json().error).toMatch(/60/);
+    const tooLong = await post("/projects", { title: "а".repeat(61), steps: [{ title: "А" }] });
+    expect(tooLong.statusCode).toBe(400);
+    expect(JSON.stringify(tooLong.json())).toMatch(/60/);
     expect((await post("/projects", { title: "Много", steps: Array.from({ length: 13 }, () => ({ title: "Шаг" })) })).statusCode).toBe(400);
     expect((await create(["Один"], { idea: "з".repeat(201) })).statusCode).toBe(400);
   });
@@ -453,5 +455,28 @@ describe("projects", () => {
     } finally {
       delete process.env.LEVEX_PHOTOS;
     }
+  });
+
+  it("a very long id is a 400, and a stored step title over 80 does not load", async () => {
+    const huge = "a".repeat(500);
+    const res = await app().inject({ method: "DELETE", url: `/projects/${huge}` });
+    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).not.toBe(414);
+    const file = tempFile();
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      player: { id: "p", nickname: "Игрок", createdAt: "2026-12-01T00:00:00.000Z", progression: { level: 1, totalXp: 0, xpBySphere: {} } },
+      goals: [],
+      projects: [{
+        id: "p1",
+        title: "Фонарь",
+        sphere: "creativity",
+        status: "active",
+        stage: 0,
+        createdAt: "2026-12-06T08:00:00.000Z",
+        steps: [{ id: "s1", title: "я".repeat(81), status: "todo" }],
+      }],
+    }));
+    expect(() => openStore(file)).toThrow(/invalid title/);
   });
 });

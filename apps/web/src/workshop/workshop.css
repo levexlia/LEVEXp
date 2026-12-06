@@ -70,6 +70,14 @@
 .ws-idea small { display: block; font: 400 var(--lx-fs-meta)/1.4 var(--lx-font-text); color: var(--lx-text-muted); }
 .ws-idea svg { width: 40px; height: 40px; }
 
+/* E2: the label sits above the field. The primary action stays on screen. */
+.ws-form { display: grid; gap: 12px; }
+.ws-form label, .ws-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: start; }
+.ws-form input, .ws-form textarea, .ws-show input, .ws-show textarea {
+  box-sizing: border-box; width: 100%; min-height: 44px; margin: 0;
+}
+.ws-form__submit { position: sticky; inset-block-end: 8px; z-index: 1; }
+
 /* ---------- полка (E5) ---------- */
 .ws-shelf { display: block; width: 100%; max-width: 360px; aspect-ratio: 360 / 230; margin-inline: auto; }
 .ws-thing { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px;
@@ -89,6 +97,7 @@
 .ws-show__title { margin: 0; font: 700 26px/1.25 var(--lx-font-display); color: var(--lx-text); }
 .ws-show__note { margin: 0; font: 400 18px/1.5 var(--lx-font-text); color: var(--lx-text); }
 .ws-show__meta { margin: 0; font: 500 var(--lx-fs-meta)/1.5 var(--lx-font-text); color: var(--lx-text-2); }
+.ws-show .lx-btn { justify-self: stretch; }
 
 /* ---------- E4 момент «вещь готова» (как Milestone: ≤2 с, касание/Esc, не блокирует) ---------- */
 .ws-moment { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center;
