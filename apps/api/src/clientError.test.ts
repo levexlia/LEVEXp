@@ -135,4 +135,43 @@ describe("one 4xx shape", () => {
     expect(method.body).not.toContain(PHRASE);
     expect(method.body).not.toContain("/spheres/");
   });
+
+  it("a very deep or very wide chat body is a calm 400, not a stack overflow", async () => {
+    const lines: string[] = [];
+    const app = buildApp({ logger: { stream: { write(line: string) { lines.push(line); } } } });
+    const hidden = JSON.stringify({ message: `  ${PHRASE}  ` });
+    const json = (payload: string) => app.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      headers: { "content-type": "application/json" },
+      payload,
+    });
+
+    const deepArray = await json(`${"[".repeat(5000)}${hidden}${"]".repeat(5000)}`);
+    expect(deepArray.statusCode).toBe(400);
+    shape(deepArray.json());
+    expect(deepArray.body).not.toContain(PHRASE);
+    expect(deepArray.body).not.toMatch(/Maximum call stack|trimKnownText|\/apps\/api/);
+
+    const deep = await json(`${'{"nest":'.repeat(5000)}${hidden}${"}".repeat(5000)}`);
+    expect(deep.statusCode).toBe(400);
+    shape(deep.json());
+    expect(deep.body).not.toContain(PHRASE);
+    expect(deep.body).not.toMatch(/Maximum call stack|trimKnownText|\/apps\/api/);
+
+    let wide = "{";
+    for (let i = 0; i < 100_000; i += 1) wide += `${i === 0 ? "" : ","}"${i}":0`;
+    wide += "}";
+    const started = Date.now();
+    const broad = await json(wide);
+    const elapsed = Date.now() - started;
+    expect(broad.statusCode).toBe(400);
+    shape(broad.json());
+    expect(broad.body).not.toMatch(/Maximum call stack|trimKnownText|\/apps\/api/);
+    expect(elapsed).toBeLessThan(5_000);
+
+    const log = lines.join("\n");
+    expect(log).not.toMatch(/Maximum call stack|trimKnownText/);
+    expect(log).not.toContain(PHRASE);
+  });
 });
