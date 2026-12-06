@@ -1,4 +1,4 @@
-import { DAILY_AWARD_CAP, MAP_NODES, XP_PER_LEVEL, XP_REWARD_STANDARD, dailyLedger, grantedXp, noXpTodayReason, playerDay, playerDdMm, type MapNodeId, type MapNodeState } from "@levex/domain";
+import { DAILY_AWARD_CAP, MAP_NODES, XP_PER_LEVEL, XP_REWARD_STANDARD, dailyLedger, grantedXp, noXpTodayReason, playerDay, playerDdMm, type DailyLedger, type MapNodeId, type MapNodeState } from "@levex/domain";
 import type { Goal } from "../api";
 import { lockedHint } from "./spots";
 
@@ -78,9 +78,11 @@ export function placeSheet(input: {
   level: number;
   xp: number;
   now?: Date;
+  /** Awards ledger. When a goal was deleted, this still holds the cap the server will enforce. */
+  ledger?: DailyLedger;
 }): PlaceSheetModel {
   const now = input.now ?? new Date();
-  const ledger = dailyLedger(input.goals, now);
+  const ledger = input.ledger ?? dailyLedger(input.goals, now);
   const today = playerDay(now);
   const index = MAP_NODES.findIndex((node) => node.id === input.id);
   const node = MAP_NODES[index];

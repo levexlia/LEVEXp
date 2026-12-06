@@ -13,6 +13,9 @@ import {
   type ProjectStage,
 } from "@levex/domain";
 import type { Goal } from "../api";
+import { mergeCapLedger } from "../capLedger";
+
+export { mergeCapLedger };
 
 export { THINGS_FILENAME };
 export const READY_SEEN_KEY = "levex.workshop.ready";
@@ -57,32 +60,6 @@ export function stepXpLabel(
   };
   const decision = awardDecision(probe, ledger ?? dailyLedger(goals, now));
   return decision.award ? { text: "+10 XP", quiet: false } : { text: "без XP", quiet: true };
-}
-
-/**
- * Cap the screen may show. Counts already stored on the server are kept even when the goals
- * that earned them were deleted. Goal rows can only add a count, never lower the server's.
- */
-export function mergeCapLedger(
-  goals: readonly Goal[],
-  now: Date,
-  today?: { awarded: number; awardCap: number; ownAwarded: number; ownAwardCap: number; templates?: readonly string[]; goalIds?: readonly string[] } | null,
-): DailyLedger {
-  const fromGoals = dailyLedger(goals, now);
-  if (!today) return fromGoals;
-  const templates = new Set(fromGoals.templates);
-  for (const key of today.templates ?? []) templates.add(key);
-  const goalIds = new Set(fromGoals.goalIds);
-  for (const id of today.goalIds ?? []) goalIds.add(id);
-  return {
-    day: fromGoals.day,
-    awarded: Math.max(fromGoals.awarded, today.awarded),
-    ownAwarded: Math.max(fromGoals.ownAwarded, today.ownAwarded),
-    awardCap: today.awardCap || fromGoals.awardCap,
-    ownAwardCap: today.ownAwardCap || fromGoals.ownAwardCap,
-    templates,
-    goalIds,
-  };
 }
 
 export function projectMinutes(project: Project, goals: readonly Goal[]): number {

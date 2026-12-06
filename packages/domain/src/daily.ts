@@ -287,6 +287,17 @@ export function awardsFromGoals(goals: readonly DailyGoal[], now: Date): XpAward
   return awards;
 }
 
+/**
+ * Drop awards older than yesterday (player days in Asia/Jerusalem).
+ * Today's cap only reads today, and «Отменить» only reads today. Two days stay
+ * so a day change mid-write does not erase the day that just ended.
+ */
+export function pruneAwards(awards: readonly XpAward[], now: Date): XpAward[] {
+  const today = playerDay(now);
+  const keep = new Set([today, shiftDay(today, -1)]);
+  return awards.filter((award) => keep.has(award.day));
+}
+
 /** Cap for `now`, counted only from persisted awards. Goals are not read. */
 export function ledgerFromAwards(awards: readonly XpAward[], now: Date): DailyLedger {
   const day = playerDay(now);

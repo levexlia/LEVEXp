@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CARD_L3, formatThingsFile } from "@levex/domain";
+import { CARD_L3, LENGTH_LIMIT_TEXT, formatThingsFile } from "@levex/domain";
 import { buildApp } from "./app.js";
 import { systemPrompt } from "./assistant/prompt.js";
 import { readPlayerContext } from "./assistant/context.js";
@@ -478,5 +478,63 @@ describe("projects", () => {
       }],
     }));
     expect(() => openStore(file)).toThrow(/invalid title/);
+  });
+
+  it("answers length limits with a calm code and does not keep a cut-down project", async () => {
+    const before = listGoals().length;
+    const title = await post("/projects", { title: "а".repeat(61), steps: [{ title: "А" }] });
+    expect(title.statusCode).toBe(400);
+    expect(title.json()).toMatchObject({ error: "title_too_long", message: LENGTH_LIMIT_TEXT.title_too_long });
+    const idea = await create(["А"], { idea: "з".repeat(201) });
+    expect(idea.json().error).toBe("idea_too_long");
+    const steps = await post("/projects", { title: "Много", steps: Array.from({ length: 13 }, () => ({ title: "Шаг" })) });
+    expect(steps.json().error).toBe("too_many_steps");
+    const step = await post("/projects", { title: "Фонарь", steps: [{ title: "я".repeat(81) }] });
+    expect(step.json().error).toBe("step_too_long");
+    const made = await create(["Один"]);
+    const result = await post(`/projects/${made.json().id}/finish`, { resultNote: "я".repeat(141) });
+    expect(result.statusCode).toBe(400);
+    expect(result.json().error).toBe("result_too_long");
+    expect(listGoals()).toHaveLength(before + 1);
+    for (const body of [title.json(), idea.json(), steps.json(), step.json(), result.json()] as Array<{ message: string }>) {
+      expect(body.message).not.toMatch(/must NOT|Bad Request|ты |ошибк|срочно/i);
+    }
+  });
+
+  it("a very long id is 400 on project and goal routes, and 414 elsewhere", async () => {
+    const huge = "b".repeat(500);
+    const project = await app().inject({ method: "DELETE", url: `/projects/${huge}` });
+    expect(project.statusCode).toBe(400);
+    expect(project.json()).toMatchObject({ error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
+    const mid = "c".repeat(90);
+    const schema = await app().inject({ method: "DELETE", url: `/projects/${mid}` });
+    expect(schema.statusCode).toBe(400);
+    expect(schema.json().error).toBe("id_too_long");
+    const goal = await app().inject({ method: "DELETE", url: `/goals/${huge}` });
+    expect(goal.statusCode).toBe(400);
+    expect(goal.json().error).toBe("id_too_long");
+    const sphere = await app().inject({ method: "GET", url: `/spheres/${huge}` });
+    expect(sphere.statusCode).toBe(414);
+  });
+
+  it("drops awards older than yesterday on the next save and keeps yesterday", async () => {
+    const file = tempFile();
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      awards: [
+        { goalId: "old", day: "2026-12-04", xp: 10, templateKey: null },
+        { goalId: "y", day: "2026-12-05", xp: 10, templateKey: "seed-walk" },
+        { goalId: "t", day: "2026-12-06", xp: 10, templateKey: null },
+      ],
+      player: { id: "p", nickname: "Игрок", createdAt: "2026-12-01T00:00:00.000Z", progression: { level: 1, totalXp: 30, xpBySphere: { health: 30 } } },
+      goals: [],
+      artifacts: [],
+      room: { placements: [] },
+    }));
+    openStore(file);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(1);
+    expect((await post("/goals", { title: "Новая", sphere: "health" })).statusCode).toBe(201);
+    const saved = JSON.parse(readFileSync(file, "utf8")) as { awards: Array<{ goalId: string; day: string }> };
+    expect(saved.awards.map((award) => award.goalId).sort()).toEqual(["t", "y"]);
   });
 });

@@ -257,6 +257,8 @@ h1, h2, h3 { letter-spacing: 0; }
 .mission__meta, .mission__refl, .mission__also { font: 400 var(--lx-fs-meta)/1.35 var(--lx-font-text); letter-spacing: 0; color: var(--lx-text-muted); }
 .mission__st, .mission.is-own .mission__st { font-weight: 500; letter-spacing: 0; color: var(--lx-text-2); }
 .mission__xp, .mission.is-b2 .mission__xp { font: 600 var(--lx-fs-meta) var(--lx-font-text); color: var(--lx-gold); }
+.mission__xp.is-quiet, .mission.is-b2 .mission__xp.is-quiet { color: var(--lx-text-2); }
+.ps-missions .xpv.is-quiet { color: var(--lx-text-2); }
 .mission__from { font: 500 var(--lx-fs-meta) var(--lx-font-text); letter-spacing: 0; }
 .mission__del, .mission.is-own .mission__confirm .mission__del, .mission__ask, .mission.is-own .mission__ask { font-size: 14px; }
 .own-missions__count { padding: 3px 8px; border-color: var(--lx-line-strong); font: 500 var(--lx-fs-meta) var(--lx-font-mono); letter-spacing: 0; color: var(--lx-text); }

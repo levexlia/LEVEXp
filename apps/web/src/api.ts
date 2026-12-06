@@ -1,4 +1,4 @@
-import type { AssistantReply, AssistantTurn, AvatarConfig, LifeSphereId, NoXpReason, Project, Reflection, ReflectionFeeling } from "@levex/domain";
+import { lengthLimitText, type AssistantReply, type AssistantTurn, type AvatarConfig, type LifeSphereId, type NoXpReason, type Project, type Reflection, type ReflectionFeeling } from "@levex/domain";
 
 export type { Project };
 
@@ -122,12 +122,15 @@ export class ApiError extends Error {
   readonly status: number;
   /** No answer from the game server itself: a network failure, or a 5xx without the server's own error (proxy). */
   readonly unreachable: boolean;
+  /** Stable code when the server rejected a length (`message_too_long`, `title_too_long`, …). */
+  readonly code?: string;
 
-  constructor(message: string, status: number, unreachable = false) {
+  constructor(message: string, status: number, unreachable = false, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.unreachable = unreachable;
+    this.code = code;
   }
 }
 
@@ -370,18 +373,24 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     const own = readError(payload);
     // A 5xx without the server's own error is the dev proxy (or a gateway) saying the API is not there.
     if (!own && response.status >= 500) throw new ApiError(NO_CONNECTION, response.status, true);
-    throw new ApiError(translate(own ?? "Запрос не выполнен"), response.status);
+    throw new ApiError(translate(own?.text ?? "Запрос не выполнен"), response.status, false, own?.code);
   }
   return payload as T;
 }
 
-function readError(payload: unknown): string | null {
+function readError(payload: unknown): { text: string; code?: string } | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
+  if (typeof record.error === "string") {
+    const calm = lengthLimitText(record.error);
+    if (calm) return { text: calm, code: record.error };
+  }
   // cycle2: the server sends a code plus a ready Russian message for a copy that is not due yet.
-  if ((record.error === "not_yet" || record.error === "pin_limit") && typeof record.message === "string") return record.message;
-  if (typeof record.error === "string" && record.error !== "Bad Request") return record.error;
-  if (typeof record.message === "string") return record.message;
+  if ((record.error === "not_yet" || record.error === "pin_limit") && typeof record.message === "string") {
+    return { text: record.message, code: record.error };
+  }
+  if (typeof record.error === "string" && record.error !== "Bad Request") return { text: record.error };
+  if (typeof record.message === "string") return { text: record.message };
   return null;
 }
 

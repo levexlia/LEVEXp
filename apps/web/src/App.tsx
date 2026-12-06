@@ -4,9 +4,9 @@ import {
   NICKNAME_MAX_LENGTH,
   PIN_LIMIT_MESSAGE,
   PINS_PER_DAY,
+  isLengthLimitMessage,
   XP_PER_LEVEL,
   MARK_WINDOW_DAYS,
-  dailyLedger,
   markWindow,
   lockedPlaceFor,
   playerDay,
@@ -57,7 +57,7 @@ import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
 import { Check, PhotoPick, Toast } from "./Controls";
 import { HomeMap, mapStates } from "./HomeMap";
 import { WorkshopScreen } from "./workshop/WorkshopScreen";
-import { mergeCapLedger } from "./workshop/model";
+import { mergeCapLedger } from "./capLedger";
 import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Missions";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
 import { availableOn, planChips, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
@@ -200,9 +200,9 @@ export function App() {
     return title ? { ...goal, benchLabel: `Верстак: ${title}` } : goal;
   });
   const now = new Date();
-  const plan = planChips(goals, level, now, player?.progress.xpBySphere ?? {});
-  const ledger = dailyLedger(goals, now);
-  const todayNow = todayBoard(goals, now);
+  const ledger = mergeCapLedger(goals, now, player?.today);
+  const plan = planChips(goals, level, now, player?.progress.xpBySphere ?? {}, undefined, ledger);
+  const todayNow = todayBoard(goals, now, 3, ledger);
   // Assistant hints (scene17): only once the room is loaded, so an empty first render does not count.
   const { hint, dismiss: dismissHint } = useAssistantHint(
     {
@@ -601,7 +601,7 @@ export function App() {
 
       <main>
         {error ? (
-          <p className="banner bad" role="alert">
+          <p className={isLengthLimitMessage(error) ? "banner calm" : "banner bad"} role={isLengthLimitMessage(error) ? "status" : "alert"}>
             <span className="lx-plain" dir="auto">{error}</span>
             <button type="button" className="quiet" onClick={() => setError(null)}>Скрыть</button>
           </p>
@@ -684,7 +684,7 @@ export function App() {
             onActivity={setActivity}
             onComplete={(id) => void finish(id)}
             onQuickProof={() => setProof({ goal: null })}
-            capLedger={mergeCapLedger(shownGoals, new Date(), player?.today)}
+            capLedger={ledger}
           />
         ) : null}
         {!loading && !building && tab === "map" && !bench ? (
@@ -738,6 +738,7 @@ export function App() {
               onAll={() => openMissions(null)}
               plan={plan}
               today={player?.today}
+              ledger={ledger}
               onPlan={addFromPlan}
             />
           </div>
@@ -752,6 +753,7 @@ export function App() {
             onTemplate={(templateId) => void addFromPlan({ key: templateId, title: "", place: null, kind: "new", templateId })}
             actions={{ ...actions, onDelete: (goal) => void removeGoal(goal.id, `Миссия «${goal.title}» удалена`) }}
             reducedMotion={reducedMotion}
+            ledger={ledger}
           />
         ) : null}
         {!loading && !building && tab === "resources" ? <Resources player={player} reducedMotion={reducedMotion} /> : null}
@@ -802,6 +804,7 @@ export function App() {
           busy={busy}
           reducedMotion={reducedMotion}
           hint={xpHint(states, goals)}
+          ledger={ledger}
           onClose={() => setNodeId(null)}
           onEnter={enterPlace}
           onMissions={openMissions}

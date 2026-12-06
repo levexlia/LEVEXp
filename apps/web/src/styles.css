@@ -231,6 +231,7 @@ button { cursor: pointer; }
 
 .banner { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0.4rem 0; padding: 0.45rem 0.6rem; border: 1px solid; font-size: 0.85rem; }
 .banner.bad { border-color: #7f1d4a; background: #1e0a1c; color: #fecdd3; }
+.banner.calm { border-color: #2a3360; background: transparent; color: var(--lx-text-2); }
 .banner.good { border-color: #0e5c6e; background: #04202a; color: #a5f3fc; font-family: var(--lx-font-mono); }
 .quiet { background: none; border: 0; color: var(--lx-violet); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; }
 
@@ -337,6 +338,7 @@ button { cursor: pointer; }
 .ps-missions li > img { flex: none; }
 .ps-missions .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ps-missions .xpv { margin-inline-start: auto; font: 600 11px var(--lx-font-mono); color: var(--lx-gold); white-space: nowrap; }
+.ps-missions .xpv.is-quiet { color: var(--lx-text-2); }
 .ps-missions li.is-done { color: #bfe9ff; border-color: #1c3f66; }
 .ps-missions li.is-done .xpv { color: #7fdcff; }
 .ps-missions li.is-hidden { color: var(--lx-text-disabled); border-style: dashed; border-color: #2a3360; background: rgba(8, 12, 34, 0.6); }
@@ -429,6 +431,19 @@ button { cursor: pointer; }
   border-radius: 10px;
   background: rgba(244, 63, 94, 0.14);
   border: 1px solid rgba(244, 63, 94, 0.5);
+  font-size: 0.88rem;
+}
+.chat-limit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid var(--lx-line, #2a3360);
+  color: var(--lx-text-2);
   font-size: 0.88rem;
 }
 
@@ -525,6 +540,7 @@ button { cursor: pointer; }
 .mission__st { font-weight: 700; color: #c9d2ff; text-transform: uppercase; letter-spacing: 0.1em; }
 .mission__act { display: grid; justify-items: end; gap: 4px; }
 .mission__xp { font: 600 11px var(--lx-font-mono); color: var(--lx-gold); white-space: nowrap; }
+.mission__xp.is-quiet { color: var(--lx-text-2); }
 .mission__act .lx-btn--sm { height: 30px; }
 .mission__act .lx-btn--sm img { margin-inline-end: -4px; }
 .mission.is-done { border-inline-start-color: var(--lx-state-done); background: rgba(6, 22, 40, 0.6); }

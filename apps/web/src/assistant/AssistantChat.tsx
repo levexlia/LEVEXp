@@ -8,6 +8,7 @@ import {
   type AssistantReply,
   type AssistantTurn,
   type HelpCardId,
+  isLengthLimitMessage,
 } from "@levex/domain";
 import {
   useEffect,
@@ -274,7 +275,7 @@ export function AssistantChat({
           </div>
 
           {error ? (
-            <div className="chat-error" role="alert">
+            <div className={isLengthLimitMessage(error.text) ? "chat-limit" : "chat-error"} role={isLengthLimitMessage(error.text) ? "status" : "alert"}>
               <span>{error.text}</span>
               <button type="button" className="quiet" disabled={loading} onClick={() => void send(error.retry, lines.slice(0, -1))}>
                 Повторить

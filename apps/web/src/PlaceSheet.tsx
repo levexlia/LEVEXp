@@ -1,4 +1,4 @@
-import { XP_PER_LEVEL, type MapNodeId, type MapNodeState } from "@levex/domain";
+import { XP_PER_LEVEL, type DailyLedger, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect } from "react";
 import type { Goal } from "./api";
 import { PlaceWords } from "./HomeMap";
@@ -25,6 +25,7 @@ export function PlaceSheet({
   busy,
   reducedMotion,
   hint,
+  ledger,
   onClose,
   onEnter,
   onMissions,
@@ -40,6 +41,8 @@ export function PlaceSheet({
   reducedMotion: boolean;
   /** Locked places: a calm pointer to where XP comes from now (map/missions.ts xpHint). */
   hint?: { text: string; place: MapNodeId };
+  /** Awards ledger. Deleted goals still count toward «без XP сегодня». */
+  ledger?: DailyLedger;
   onClose: () => void;
   onEnter: (id: MapNodeId) => void;
   /** Opens the Missions tab filtered to a place. */
@@ -56,7 +59,7 @@ export function PlaceSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const { locale, t } = useI18n();
-  const sheet = placeSheet({ id, state, goals, level, xp });
+  const sheet = placeSheet({ id, state, goals, level, xp, ledger });
   const locked = state === "locked";
   const meta = fill(t.sheet.meta, { n: sheet.meta.replace(/\D/g, "") }, locale);
   const titleId = `sheet-title-${id}`;
@@ -150,7 +153,7 @@ export function PlaceSheet({
                   />
                   <span className="ttl lx-plain" dir="auto">{title}</span>
                   {mission.from && !mission.done ? null : (
-                    <MixedLine className="xpv" text={mission.done ? xpDone(mission.xp, locale, t) : xpPromise(mission.noXpToday, mission.xp, locale, t)} />
+                    <MixedLine className={mission.noXpToday ? "xpv is-quiet" : "xpv"} text={mission.done ? xpDone(mission.xp, locale, t) : xpPromise(mission.noXpToday, mission.xp, locale, t)} />
                   )}
                   {!mission.done && mission.from ? (
                     <span className="mission__from ps-from" data-from={mission.from} aria-label={fill(t.sheet.fromAria, { from: mission.from, title }, locale)}>

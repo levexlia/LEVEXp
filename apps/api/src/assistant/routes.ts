@@ -3,6 +3,7 @@ import {
   ASSISTANT_HISTORY_MAX_ITEMS,
   ASSISTANT_HISTORY_MAX_TOTAL,
   ASSISTANT_MESSAGE_MAX_LENGTH,
+  LENGTH_LIMIT_TEXT,
   CARD_L1_LINE,
   CARD_TEXT,
   cardFor,
@@ -102,7 +103,9 @@ export function registerAssistantRoutes(app: FastifyInstance, opts: AssistantOpt
       const message = req.body.message.trim();
       if (!message) return reply.code(400).send({ error: "message is empty" });
       const total = (req.body.history ?? []).reduce((sum, turn) => sum + turn.content.length, 0);
-      if (total > ASSISTANT_HISTORY_MAX_TOTAL) return reply.code(400).send({ error: "history is too long" });
+      if (total > ASSISTANT_HISTORY_MAX_TOTAL) {
+        return reply.code(400).send({ error: "history_too_long", message: LENGTH_LIMIT_TEXT.history_too_long });
+      }
     },
   }, async (req, reply) => {
     const history = req.body.history ?? [];

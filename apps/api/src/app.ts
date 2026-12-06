@@ -1,7 +1,9 @@
 import { createReadStream } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import {
+  LENGTH_LIMIT_TEXT,
   ARTIFACT_IMAGE_URL_MAX_LENGTH,
   ARTIFACT_KINDS,
   ARTIFACT_TITLE_MAX_LENGTH,
@@ -69,6 +71,7 @@ import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
 import { apiLoggerOptions, type LogStream } from "./logger.js";
 import { registerProjectRoutes } from "./projectRoutes.js";
+import { lengthLimitFromValidation } from "./lengthLimits.js";
 
 export function buildApp(opts: {
   /** `false` silences logs. An object supplies a stream (tests). Otherwise the API logger, which omits client IP. */
@@ -84,8 +87,9 @@ export function buildApp(opts: {
     logger: opts.logger === false ? false : apiLoggerOptions(typeof opts.logger === "object" ? opts.logger.stream : undefined),
     // Default Ajv removes unknown fields. Reject them so additionalProperties: false means 400.
     ajv: { customOptions: { removeAdditional: false } },
-    // Past the schema cap (80) but still routed, so a long id is 400 and not 414.
-    routerOptions: { maxParamLength: 2048 },
+    // The default param cap (100) stays for the whole app. Id routes answer 400
+    // themselves when a segment is longer than that, instead of a 414 for every route.
+    routerOptions: { onMaxParamLength: longIdOr414 },
   });
   const maxUploadBytes = opts.maxUploadBytes ?? UPLOAD_MAX_BYTES;
   // fastify-plugin: the multipart parser is visible to the routes on this instance.
@@ -105,6 +109,12 @@ export function buildApp(opts: {
 
   registerAssistantRoutes(app, opts.assistant);
   registerProjectRoutes(app);
+
+  app.setErrorHandler((error, _req, reply) => {
+    const limit = lengthLimitFromValidation(error);
+    if (limit) return reply.code(400).send(limit);
+    return reply.send(error);
+  });
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
 
@@ -393,6 +403,31 @@ function uploadError(err: unknown): string | null {
     return "expected multipart file";
   }
   return null;
+}
+
+/** Over-long ids on goal and project routes are a 400. Every other route keeps the 414. */
+function longIdOr414(path: string, _req: IncomingMessage, res: ServerResponse): void {
+  const url = path.split("?")[0] ?? path;
+  if (url.startsWith("/projects/") || url.startsWith("/goals/")) {
+    const body = JSON.stringify({ error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
+    res.writeHead(400, {
+      "content-type": "application/json; charset=utf-8",
+      "content-length": Buffer.byteLength(body),
+    });
+    res.end(body);
+    return;
+  }
+  const body = JSON.stringify({
+    error: "Bad Request",
+    code: "FST_ERR_MAX_PARAM_LENGTH",
+    message: `'${path}' is exceeding the max param length`,
+    statusCode: 414,
+  });
+  res.writeHead(414, {
+    "Content-Type": "application/json",
+    "Content-Length": Buffer.byteLength(body),
+  });
+  res.end(body);
 }
 
 function bodyHasXpReward(body: unknown): boolean {

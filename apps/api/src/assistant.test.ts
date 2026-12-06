@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSISTANT_MESSAGE_MAX_LENGTH } from "@levex/domain";
+import { ASSISTANT_MESSAGE_MAX_LENGTH, LENGTH_LIMIT_TEXT } from "@levex/domain";
 import { buildApp } from "./app.js";
 import { OPENROUTER_URL } from "./assistant/llm.js";
 import { OFFLINE_REPLY, TIMEOUT_ERROR, UPSTREAM_ERROR, type AssistantOptions } from "./assistant/routes.js";
@@ -177,6 +177,8 @@ describe("POST /assistant/chat", () => {
     const a = app({ env: { OPENROUTER_API_KEY: KEY }, fetchImpl: fetchMock });
     const long = await a.inject({ method: "POST", url: "/assistant/chat", payload: { message: "я".repeat(ASSISTANT_MESSAGE_MAX_LENGTH + 1) } });
     expect(long.statusCode).toBe(400);
+    expect(long.json()).toMatchObject({ error: "message_too_long", message: LENGTH_LIMIT_TEXT.message_too_long });
+    expect(long.json().message).not.toMatch(/must NOT|Bad Request/);
     const blank = await a.inject({ method: "POST", url: "/assistant/chat", payload: { message: "   " } });
     expect(blank.statusCode).toBe(400);
     const many = await a.inject({
@@ -191,6 +193,14 @@ describe("POST /assistant/chat", () => {
       payload: { message: "ок", history: Array.from({ length: 4 }, () => ({ role: "assistant", content: "б".repeat(1900) })) },
     });
     expect(heavy.statusCode).toBe(400);
+    expect(heavy.json()).toMatchObject({ error: "history_too_long", message: LENGTH_LIMIT_TEXT.history_too_long });
+    const item = await a.inject({
+      method: "POST",
+      url: "/assistant/chat",
+      payload: { message: "ок", history: [{ role: "user", content: "б".repeat(2001) }] },
+    });
+    expect(item.statusCode).toBe(400);
+    expect(item.json().error).toBe("history_item_too_long");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

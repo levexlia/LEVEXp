@@ -3,6 +3,7 @@ import {
   awardDecision,
   dailyCapHint,
   dailyLedger,
+  pruneAwards,
   lockedPlaceFor,
   noXpMessage,
   placeLockedMessage,
@@ -102,6 +103,18 @@ describe("R-XP-8 locked places", () => {
     expect(lockedPlaceFor("career", 1)).toBeUndefined();
     expect(lockedPlaceFor("health", 1)).toBeUndefined();
     expect(placeLockedMessage({ name: "Парк", unlockLevel: 2 })).toBe("Место «Парк» откроется на уровне 2");
+  });
+});
+
+describe("award pruning", () => {
+  it("keeps today and yesterday, and drops older days", () => {
+    const now = new Date("2026-12-06T08:00:00.000Z");
+    const kept = pruneAwards([
+      { goalId: "old", day: "2026-12-04", xp: 10, templateKey: null },
+      { goalId: "y", day: "2026-12-05", xp: 10, templateKey: "seed-walk" },
+      { goalId: "t", day: "2026-12-06", xp: 10, templateKey: null },
+    ], now);
+    expect(kept.map((award) => award.goalId)).toEqual(["y", "t"]);
   });
 });
 
