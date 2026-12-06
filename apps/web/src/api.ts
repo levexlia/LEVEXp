@@ -235,7 +235,7 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 export function createGoal(title: string, sphere = "creativity"): Promise<Goal> {
-  return sendJson<Goal>("/goals", { title, sphere });
+  return sendJson<Goal>("/goals", { title: title.trim(), sphere });
 }
 
 /** «Повторить завтра» (forTomorrow) or a plan chip for today: a copy of a goal. */
@@ -283,7 +283,7 @@ export function updateNickname(nickname: string): Promise<Player> {
   return request<Player>("/player", {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify({ nickname: nickname.trim() }),
   });
 }
 
@@ -378,18 +378,23 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   return payload as T;
 }
 
+const STABLE_CODE = /^[a-z][a-z0-9_]*$/;
+
 function readError(payload: unknown): { text: string; code?: string } | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
-  if (typeof record.error === "string") {
+  const code = typeof record.error === "string" && STABLE_CODE.test(record.error) ? record.error : undefined;
+  // The line the player reads is `message`. A stable code is never shown as the text.
+  if (typeof record.message === "string" && record.message.trim() && (code || record.error === "Bad Request" || record.error === "Payload Too Large" || record.error === "Not Found" || record.error === "Method Not Allowed")) {
+    const catalog = code ? lengthLimitText(code) : null;
+    return { text: catalog ?? record.message, code };
+  }
+  if (typeof record.error === "string" && record.error !== "Bad Request") {
     const calm = lengthLimitText(record.error);
     if (calm) return { text: calm, code: record.error };
+    if (STABLE_CODE.test(record.error)) return { text: "Запрос не выполнен", code: record.error };
+    return { text: record.error };
   }
-  // cycle2: the server sends a code plus a ready Russian message for a copy that is not due yet.
-  if ((record.error === "not_yet" || record.error === "pin_limit") && typeof record.message === "string") {
-    return { text: record.message, code: record.error };
-  }
-  if (typeof record.error === "string" && record.error !== "Bad Request") return { text: record.error };
   if (typeof record.message === "string") return { text: record.message };
   return null;
 }

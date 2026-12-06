@@ -4,6 +4,7 @@ import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import {
   LENGTH_LIMIT_TEXT,
+  ROUTE_TEXT,
   ARTIFACT_IMAGE_URL_MAX_LENGTH,
   ARTIFACT_KINDS,
   ARTIFACT_TITLE_MAX_LENGTH,
@@ -17,6 +18,8 @@ import {
   getLifeSphere,
   LIFE_SPHERE_IDS,
   listLifeSpheres,
+  GOAL_TITLE_MAX,
+  PROJECT_ID_MAX,
   NICKNAME_MAX_LENGTH,
   REFLECTION_FEELINGS,
   REFLECTION_NOTE_MAX,
@@ -71,6 +74,7 @@ import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
 import { apiLoggerOptions, type LogStream } from "./logger.js";
 import { registerProjectRoutes } from "./projectRoutes.js";
+import { fastifyClientError, normalize4xx } from "./clientError.js";
 import { lengthLimitFromValidation } from "./lengthLimits.js";
 
 export function buildApp(opts: {
@@ -78,6 +82,8 @@ export function buildApp(opts: {
   logger?: boolean | { stream?: LogStream };
   uploadsDir?: string;
   maxUploadBytes?: number;
+  /** Fastify body limit. Tests pass a small value to reach 413. */
+  bodyLimit?: number;
   avatarGenerator?: AvatarGenerator;
   avatarDailyLimit?: number;
   avatarCandidateCount?: number;
@@ -87,9 +93,14 @@ export function buildApp(opts: {
     logger: opts.logger === false ? false : apiLoggerOptions(typeof opts.logger === "object" ? opts.logger.stream : undefined),
     // Default Ajv removes unknown fields. Reject them so additionalProperties: false means 400.
     ajv: { customOptions: { removeAdditional: false } },
-    // The default param cap (100) stays for the whole app. Id routes answer 400
-    // themselves when a segment is longer than that, instead of a 414 for every route.
-    routerOptions: { onMaxParamLength: longIdOr414 },
+    // find-my-way has one maxParamLength for the whole router (the default, 100).
+    // A per-route 2048 is not available, so the cap stays here. Over-long ids on
+    // /projects and /goals are 400. Every other long param is 414. Neither body repeats the path.
+    routerOptions: {
+      onMaxParamLength: longIdOr414,
+      onBadUrl: badUrl,
+    },
+    ...(opts.bodyLimit ? { bodyLimit: opts.bodyLimit } : {}),
   });
   const maxUploadBytes = opts.maxUploadBytes ?? UPLOAD_MAX_BYTES;
   // fastify-plugin: the multipart parser is visible to the routes on this instance.
@@ -110,10 +121,35 @@ export function buildApp(opts: {
   registerAssistantRoutes(app, opts.assistant);
   registerProjectRoutes(app);
 
+  app.addHook("preValidation", async (req) => {
+    trimKnownText(req.body);
+  });
+
   app.setErrorHandler((error, _req, reply) => {
     const limit = lengthLimitFromValidation(error);
     if (limit) return reply.code(400).send(limit);
+    const mapped = fastifyClientError(error);
+    if (mapped) return reply.code(mapped.status).send(mapped.body);
     return reply.send(error);
+  });
+
+  app.addHook("onSend", async (_req, reply, payload) => {
+    const status = reply.statusCode;
+    if (status < 400 || status >= 500 || typeof payload !== "string" || !payload.startsWith("{")) return payload;
+    try {
+      const next = normalize4xx(status, JSON.parse(payload) as unknown);
+      if (!next) return payload;
+      const body = JSON.stringify(next);
+      reply.header("content-length", Buffer.byteLength(body));
+      return body;
+    } catch {
+      return payload;
+    }
+  });
+
+  // The default 404 copies method and URL into `message`. A phrase in the path must not come back.
+  app.setNotFoundHandler((_req, reply) => {
+    return reply.code(404).send({ error: "not_found", message: ROUTE_TEXT.not_found });
   });
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
@@ -170,10 +206,10 @@ export function buildApp(opts: {
         // A new mission needs a title; a repeat or a template copy takes it from its source.
         anyOf: [{ required: ["title"] }, { required: ["repeatOf"] }, { required: ["templateId"] }],
         properties: {
-          title: { type: "string", minLength: 1, maxLength: 200 },
+          title: { type: "string", minLength: 1, maxLength: GOAL_TITLE_MAX },
           sphere: { type: "string", enum: [...LIFE_SPHERE_IDS] },
-          templateId: { type: "string", minLength: 1, maxLength: 80 },
-          repeatOf: { type: "string", minLength: 1, maxLength: 80 },
+          templateId: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
+          repeatOf: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
           forTomorrow: { type: "boolean" },
         },
       },
@@ -405,27 +441,51 @@ function uploadError(err: unknown): string | null {
   return null;
 }
 
-/** Over-long ids on goal and project routes are a 400. Every other route keeps the 414. */
+/** Over-long ids on goal and project routes are a 400. Every other route keeps the 414. The path is not repeated. */
 function longIdOr414(path: string, _req: IncomingMessage, res: ServerResponse): void {
   const url = path.split("?")[0] ?? path;
   if (url.startsWith("/projects/") || url.startsWith("/goals/")) {
-    const body = JSON.stringify({ error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
-    res.writeHead(400, {
-      "content-type": "application/json; charset=utf-8",
-      "content-length": Buffer.byteLength(body),
-    });
-    res.end(body);
+    sendBare(res, 400, { error: "id_too_long", message: LENGTH_LIMIT_TEXT.id_too_long });
     return;
   }
-  const body = JSON.stringify({
-    error: "Bad Request",
-    code: "FST_ERR_MAX_PARAM_LENGTH",
-    message: `'${path}' is exceeding the max param length`,
-    statusCode: 414,
-  });
-  res.writeHead(414, {
-    "Content-Type": "application/json",
-    "Content-Length": Buffer.byteLength(body),
+  sendBare(res, 414, { error: "uri_too_long", message: ROUTE_TEXT.uri_too_long });
+}
+
+/** A broken percent-encoding is a 400. The raw path is not repeated. */
+function badUrl(_path: string, _req: IncomingMessage, res: ServerResponse): void {
+  sendBare(res, 400, { error: "bad_url", message: ROUTE_TEXT.bad_url });
+}
+
+/**
+ * Spaces do not count toward a length limit. Ids and links are left as sent.
+ * The walk stops past depth 6. Text the schema accepts sits at depth 0–2
+ * (a step or a chat turn). Deeper input is left as sent and rejected by validation,
+ * instead of growing the call stack.
+ */
+function trimKnownText(value: unknown, depth = 0): void {
+  if (depth > 6) return;
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) trimKnownText(item, depth + 1);
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of ["title", "idea", "resultNote", "nickname", "note", "message", "content"]) {
+    if (typeof record[key] !== "string") continue;
+    const trimmed = record[key].trim();
+    // A blank string stays blank so a nullable field is not turned into null by Ajv.
+    if (trimmed.length > 0) record[key] = trimmed;
+  }
+  for (const key of Object.keys(record)) {
+    if (record[key] && typeof record[key] === "object") trimKnownText(record[key], depth + 1);
+  }
+}
+
+function sendBare(res: ServerResponse, status: number, payload: { error: string; message: string }): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
   });
   res.end(body);
 }

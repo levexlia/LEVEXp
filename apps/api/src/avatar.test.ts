@@ -73,7 +73,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "true" }),
     });
     expect(missing.statusCode).toBe(400);
-    expect(missing.json()).toEqual({ error: "file is required" });
+    expect(missing.json()).toEqual({ error: "file_required", message: "Можно выбрать файл." });
 
     const text = await a.inject({
       method: "POST",
@@ -81,7 +81,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "true" }, { name: "note.txt", type: "text/plain", content: Buffer.from("hello") }),
     });
     expect(text.statusCode).toBe(400);
-    expect(text.json()).toEqual({ error: "file must be a png, jpeg, or webp image" });
+    expect(text.json()).toEqual({ error: "file_type", message: "Нужна картинка PNG, JPEG или WebP." });
 
     const gif = await a.inject({
       method: "POST",
@@ -89,7 +89,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "true" }, { name: "a.gif", type: "image/gif", content: GIF_1X1 }),
     });
     expect(gif.statusCode).toBe(400);
-    expect(gif.json()).toEqual({ error: "file must be a png, jpeg, or webp image" });
+    expect(gif.json()).toEqual({ error: "file_type", message: "Нужна картинка PNG, JPEG или WebP." });
 
     const empty = await a.inject({
       method: "POST",
@@ -97,7 +97,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "true" }, { name: "empty.png", type: "image/png", content: Buffer.alloc(0) }),
     });
     expect(empty.statusCode).toBe(400);
-    expect(empty.json()).toEqual({ error: "file is empty" });
+    expect(empty.json()).toEqual({ error: "file_empty", message: "Файл пустой. Можно выбрать другой." });
 
     const json = await a.inject({
       method: "POST",
@@ -106,7 +106,7 @@ describe("avatar from photo", () => {
       headers: { "content-type": "application/json" },
     });
     expect(json.statusCode).toBe(400);
-    expect(json.json().error).toMatch(/multipart/);
+    expect(json.json().message).toMatch(/файл/i);
 
     const big = await app({ maxUploadBytes: 32 }).inject({
       method: "POST",
@@ -114,7 +114,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "true" }, { name: "big.png", type: "image/png", content: PNG_1X1 }),
     });
     expect(big.statusCode).toBe(400);
-    expect(big.json()).toEqual({ error: "file is too large" });
+    expect(big.json()).toEqual({ error: "file_too_large", message: "Файл больше 5 МБ. Можно выбрать файл поменьше." });
 
     expect(storedUploads()).toEqual([]);
     expect((await a.inject({ method: "GET", url: "/avatar" })).json()).toMatchObject({ used: 0, remaining: 5 });
@@ -131,7 +131,7 @@ describe("avatar from photo", () => {
       ...multipart({ consent: "false" }, { name: "selfie.png", type: "image/png", content: PNG_1X1 }),
     });
     expect(denied.statusCode).toBe(400);
-    expect(denied.json()).toEqual({ error: "consent is required" });
+    expect(denied.json()).toEqual({ error: "consent_required", message: "Нужно согласие: на фото должен быть реальный человек." });
 
     const absent = await a.inject({
       method: "POST",
@@ -139,7 +139,7 @@ describe("avatar from photo", () => {
       ...multipart({}, { name: "selfie.png", type: "image/png", content: PNG_1X1 }),
     });
     expect(absent.statusCode).toBe(400);
-    expect(absent.json()).toEqual({ error: "consent is required" });
+    expect(absent.json()).toEqual({ error: "consent_required", message: "Нужно согласие: на фото должен быть реальный человек." });
     expect(storedUploads()).toEqual([]);
     expect(JSON.parse(readFileSync(file, "utf8")).avatar).toBeUndefined();
   });
@@ -244,7 +244,7 @@ describe("avatar from photo", () => {
     expect((await generate(a)).statusCode).toBe(201);
     const blocked = await generate(a);
     expect(blocked.statusCode).toBe(429);
-    expect(blocked.json()).toEqual({ error: "daily avatar limit reached", limit: 2, used: 2 });
+    expect(blocked.json()).toEqual({ error: "avatar_limit", message: "Лимит генераций на сегодня исчерпан.", limit: 2, used: 2 });
     expect(storedUploads()).toHaveLength(4);
 
     const disk = JSON.parse(readFileSync(file, "utf8"));
@@ -280,7 +280,7 @@ describe("avatar from photo", () => {
 
     const missing = await a.inject({ method: "POST", url: "/avatar/select", payload: { candidateId: "nope" } });
     expect(missing.statusCode).toBe(404);
-    expect(missing.json()).toEqual({ error: "candidate not found" });
+    expect(missing.json()).toEqual({ error: "candidate_not_found", message: "Этот вариант уже недоступен." });
     expect((await a.inject({ method: "POST", url: "/avatar/select", payload: {} })).statusCode).toBe(400);
     expect((await a.inject({
       method: "POST",

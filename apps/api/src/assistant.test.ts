@@ -220,7 +220,7 @@ describe("POST /assistant/chat", () => {
     const limited = await send();
     expect(limited.statusCode).toBe(429);
     expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
-    expect(limited.json().error).toMatch(/передохнём/);
+    expect(limited.json().message).toMatch(/передохнём/);
     expect((await send("10.0.0.2")).statusCode).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     now += 60_000;

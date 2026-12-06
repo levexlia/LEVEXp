@@ -107,7 +107,7 @@ describe("photo upload", () => {
       ...multipart("note.txt", "text/plain", Buffer.from("hello")),
     });
     expect(text.statusCode).toBe(400);
-    expect(text.json()).toEqual({ error: "file must be a png, jpeg, gif, or webp image" });
+    expect(text.json()).toEqual({ error: "file_type", message: "Нужна картинка PNG, JPEG, GIF или WebP." });
     expect(storedUploads()).toEqual([]);
 
     const json = await a.inject({
@@ -117,7 +117,7 @@ describe("photo upload", () => {
       headers: { "content-type": "application/json" },
     });
     expect(json.statusCode).toBe(400);
-    expect(json.json().error).toMatch(/multipart/);
+    expect(json.json().message).toMatch(/файл/i);
 
     expect((await a.inject({ method: "GET", url: "/uploads/not-a-uuid.png" })).statusCode).toBe(400);
     expect((await a.inject({
@@ -129,7 +129,7 @@ describe("photo upload", () => {
       url: "/uploads/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png",
     });
     expect(missing.statusCode).toBe(404);
-    expect(missing.json()).toEqual({ error: "upload not found" });
+    expect(missing.json()).toEqual({ error: "upload_not_found", message: "Такой файл не найден." });
   });
 
   it("rejects a file over the limit and does not keep the bytes", async () => {
@@ -142,7 +142,7 @@ describe("photo upload", () => {
       ...multipart("big.png", "image/png", PNG_1X1),
     });
     expect(posted.statusCode).toBe(400);
-    expect(posted.json()).toEqual({ error: "file is too large" });
+    expect(posted.json()).toEqual({ error: "file_too_large", message: "Файл больше 5 МБ. Можно выбрать файл поменьше." });
     expect(storedUploads()).toEqual([]);
   });
 });

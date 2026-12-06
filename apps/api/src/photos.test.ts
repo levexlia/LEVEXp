@@ -93,7 +93,7 @@ describe("photos off (teen default)", () => {
       ...multipart({ keepOriginal: "true" }, { name: "selfie.png", type: "image/png", content: PNG_1X1 }),
     });
     expect(generateRes.statusCode).toBe(404);
-    expect(generateRes.json()).toEqual({ error: "not found" });
+    expect(generateRes.json()).toEqual({ error: "not_found", message: "Такого адреса нет." });
 
     const uploadRes = await app.inject({
       method: "POST",
@@ -101,7 +101,7 @@ describe("photos off (teen default)", () => {
       ...multipart({}, { name: "photo.png", type: "image/png", content: PNG_1X1 }),
     });
     expect(uploadRes.statusCode).toBe(404);
-    expect(uploadRes.json()).toEqual({ error: "not found" });
+    expect(uploadRes.json()).toEqual({ error: "not_found", message: "Такого адреса нет." });
 
     const jsonBody = await app.inject({
       method: "POST",
@@ -143,7 +143,7 @@ describe("photos off (teen default)", () => {
     const app = buildApp({ logger: false });
     const hidden = await app.inject({ method: "GET", url: saved.url });
     expect(hidden.statusCode).toBe(404);
-    expect(hidden.json()).toEqual({ error: "not found" });
+    expect(hidden.json()).toEqual({ error: "not_found", message: "Такого адреса нет." });
     expect(String(hidden.headers["cache-control"] ?? "")).not.toMatch(/public/i);
     expect(existsSync(path.join(defaultUploadsDir(), saved.filename))).toBe(true);
   });
@@ -167,7 +167,7 @@ describe("photos off (teen default)", () => {
     for (const payload of payloads) {
       const created = await app.inject({ method: "POST", url: "/artifacts", payload });
       expect(created.statusCode).toBe(400);
-      expect(created.json()).toEqual({ error: "photos are disabled" });
+      expect(created.json()).toEqual({ error: "photos_disabled", message: "Фото сейчас выключены." });
     }
     expect((await app.inject({ method: "GET", url: "/artifacts" })).json()).toEqual([]);
     expect((await app.inject({ method: "GET", url: "/room" })).json().placements).toEqual([]);
@@ -193,7 +193,7 @@ describe("photos off (teen default)", () => {
       payload: { nickname: "Ася", avatarUrl: "https://example.com/a.png" },
     });
     expect(external.statusCode).toBe(400);
-    expect(external.json()).toEqual({ error: "avatarUrl is not accepted" });
+    expect(external.json()).toEqual({ error: "avatar_url_rejected", message: "Адрес картинки в этом виде не принимается." });
 
     const uploaded = await app.inject({
       method: "PATCH",
@@ -252,7 +252,7 @@ describe("photos off (teen default)", () => {
       payload: { candidateId },
     });
     expect(denied.statusCode).toBe(404);
-    expect(denied.json()).toEqual({ error: "not found" });
+    expect(denied.json()).toEqual({ error: "not_found", message: "Такого адреса нет." });
     expect((await app.inject({ method: "GET", url: "/player" })).json().avatarUrl).toBeUndefined();
 
     process.env.LEVEX_PHOTOS = "1";

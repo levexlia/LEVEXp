@@ -73,7 +73,7 @@ describe("POST /goals/:id/complete with focusMinutes", () => {
       const before = (await player()).progress.xp;
       const res = await complete(id, { focusMinutes: bad });
       expect(res.statusCode, JSON.stringify(bad)).toBe(400);
-      expect(res.json().error).toBe("focusMinutes must be a whole number from 1 to 240");
+      expect(res.json().error).toBe("focus_minutes");
       expect(goal(id).status).toBe("open");
       expect(goal(id).focusMinutes).toBeUndefined();
       expect((await player()).progress.xp).toBe(before);

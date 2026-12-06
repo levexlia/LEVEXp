@@ -90,7 +90,7 @@ describe("daily XP rules", () => {
   it("R-XP-8: Мастерская is open at level 1; Парк stays locked", async () => {
     const create = await post("/goals", { title: "Тёплый свет", sphere: "creativity" });
     expect(create.statusCode).toBe(201);
-    expect((await post("/goals", { title: "Медитация", sphere: "spirit" })).json().error).toBe("Место «Парк» откроется на уровне 2");
+    expect((await post("/goals", { title: "Медитация", sphere: "spirit" })).json().message).toBe("Место «Парк» откроется на уровне 2");
     expect(await xp()).toBe(0);
   });
 
@@ -110,7 +110,7 @@ describe("daily XP rules", () => {
     openStore(file);
     const closing = await complete("old-open");
     expect(closing.statusCode).toBe(400);
-    expect(closing.json().error).toBe("Место «Парк» откроется на уровне 2");
+    expect(closing.json().message).toBe("Место «Парк» откроется на уровне 2");
     const photo = await post("/artifacts", { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: "sketch" });
     expect(photo.statusCode).toBe(201);
     expect((await complete("old-done")).statusCode).toBe(200);
@@ -305,7 +305,7 @@ describe("active own missions limit and delete (playtest 24.11)", () => {
     for (let i = 1; i <= 20; i += 1) ids.push(await make({ title: `Своя ${i}`, sphere: "career" }));
     const extra = await post("/goals", { title: "Ещё одна", sphere: "career" });
     expect(extra.statusCode).toBe(409);
-    expect(extra.json().error).toBe("Активных своих миссий уже 20. Закрой или удали одну, чтобы добавить новую.");
+    expect(extra.json().message).toBe("Активных своих миссий уже 20. Закрой или удали одну, чтобы добавить новую.");
     // A template copy is still fine.
     await complete(seedId("seed-walk"));
     expect((await post("/goals", { repeatOf: seedId("seed-walk"), forTomorrow: true })).statusCode).toBe(201);

@@ -336,7 +336,7 @@ describe("projects", () => {
     expect(other.statusCode).toBe(201);
     const back = await app().inject({ method: "PATCH", url: `/projects/${project.id}`, payload: { status: "active" } });
     expect(back.statusCode).toBe(409);
-    expect(back.json().error).toMatch(/место/);
+    expect(back.json().message).toMatch(/место/);
   });
 
   async function checkThree(titles = ["А", "Б", "В", "Г"]) {

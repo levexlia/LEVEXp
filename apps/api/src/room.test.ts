@@ -129,7 +129,7 @@ describe("photo room", () => {
       payload: { artifactId: photo.id },
     });
     expect(relink.statusCode).toBe(409);
-    expect(relink.json()).toEqual({ error: "artifact is linked to another goal" });
+    expect(relink.json()).toEqual({ error: "artifact_linked", message: "Это фото уже привязано к другой цели." });
     expect((await a.inject({ method: "GET", url: "/progress" })).json().xp).toBe(15);
     expect((await a.inject({ method: "GET", url: "/goals" })).json().find(
       (item: { id: string }) => item.id === other.id,
@@ -160,7 +160,7 @@ describe("photo room", () => {
       payload: { title: "Nope", kind: "photo", goalId: health.id },
     });
     expect(linked.statusCode).toBe(400);
-    expect(linked.json().error).toMatch(/creativity/);
+    expect(linked.json().message).toMatch(/творчества/);
 
     const onComplete = await a.inject({
       method: "POST",
@@ -200,7 +200,7 @@ describe("photo room", () => {
         payload: { title: "Nope", kind: "photo", imageUrl },
       });
       expect(rejected.statusCode).toBe(400);
-      expect(rejected.json().error).toMatch(/imageUrl/);
+      expect(rejected.json().message).toMatch(/ссылка|адрес/i);
     }
     expect((await a.inject({ method: "GET", url: "/artifacts" })).json()).toHaveLength(0);
     expect((await a.inject({ method: "GET", url: "/room" })).json().placements).toHaveLength(0);
