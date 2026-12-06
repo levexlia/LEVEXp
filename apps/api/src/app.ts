@@ -456,11 +456,17 @@ function badUrl(_path: string, _req: IncomingMessage, res: ServerResponse): void
   sendBare(res, 400, { error: "bad_url", message: ROUTE_TEXT.bad_url });
 }
 
-/** Spaces do not count toward a length limit. Ids and links are left as sent. */
-function trimKnownText(value: unknown): void {
+/**
+ * Spaces do not count toward a length limit. Ids and links are left as sent.
+ * The walk stops past depth 6. Text the schema accepts sits at depth 0–2
+ * (a step or a chat turn). Deeper input is left as sent and rejected by validation,
+ * instead of growing the call stack.
+ */
+function trimKnownText(value: unknown, depth = 0): void {
+  if (depth > 6) return;
   if (!value || typeof value !== "object") return;
   if (Array.isArray(value)) {
-    for (const item of value) trimKnownText(item);
+    for (const item of value) trimKnownText(item, depth + 1);
     return;
   }
   const record = value as Record<string, unknown>;
@@ -471,7 +477,7 @@ function trimKnownText(value: unknown): void {
     if (trimmed.length > 0) record[key] = trimmed;
   }
   for (const key of Object.keys(record)) {
-    if (record[key] && typeof record[key] === "object") trimKnownText(record[key]);
+    if (record[key] && typeof record[key] === "object") trimKnownText(record[key], depth + 1);
   }
 }
 
