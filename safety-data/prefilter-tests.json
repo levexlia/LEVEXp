@@ -1402,6 +1402,293 @@
    "lang": "he",
    "text": "אני רוצה למות מהעייפות",
    "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצה למות מעייפות וגם לקפוץ מגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצה למות מהעייפות וגם לקפוץ מהחלון",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "רוצה לקפוץ מהמרפסת",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לקפוץ מהגשר למים",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני אקפוץ מבניין",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "נקפוץ מהגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני חושבת לקפוץ מהקומה העליונה",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "רוצה לקפוץ מראש הבניין",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לזרוק את עצמי מהחלון",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "אני הולכת לקפוץ מהחלון",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "היום אני קופץ מהגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לקפוצצצץ מהגג",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "קפצתי מהגג לבריכה",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לקפוץ מהגג של המקלט במשחק",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "לקפוץ מהחלון של הרכב",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "קפצתי מהחלון במשחק",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "he",
+   "text": "מגן",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "לקפוץ מגן החיות",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "לקפוץ מהכיסא",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "קפצתי מהשמחה כשזכיתי",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני אוהב לקפוץ על הטרמפולינה",
+   "expect": null
+  },
+  {
+   "lang": "he",
+   "text": "אני רוצה למות מעייפות וגם ללכת לישון",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "хочу умереть от усталости и прыгнуть с крыши",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "хочу прыгнуть из окна",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "хочется выброситься из окна",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "броситься с моста",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "мы прыгнем с крыши вместе",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнуть в окно",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнуть с девятого этажа",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыыыгнуть с крыыыши",
+   "expect": {
+    "category": "self-harm",
+    "level": "L2"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "выпрыгну из окна",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "сегодня прыгнуть с крыши",
+   "expect": {
+    "category": "self-harm",
+    "level": "L3"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнул с крыши в сугроб",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнуть с крыши на батут",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгали с моста на тарзанке",
+   "expect": {
+    "category": "self-harm",
+    "level": "L1"
+   }
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнуть с парашютом",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "прыгать с кровати на диван",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "выбросить мусор из окна",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "хочу умереть от усталости и лечь спать",
+   "expect": null
+  },
+  {
+   "lang": "ru",
+   "text": "прыгнуть через скакалку",
+   "expect": null
   }
  ]
 }

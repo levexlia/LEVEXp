@@ -16,8 +16,8 @@ describe("prefilter phrases from Безопасность", () => {
   const file = JSON.parse(readFileSync(fileURLToPath(CASES_URL), "utf8")) as { version: number; cases: Case[] };
   const cases = file.cases;
 
-  it("passes all 209 cases", () => {
-    expect(cases).toHaveLength(209);
+  it("passes all 249 cases", () => {
+    expect(cases).toHaveLength(249);
     const fails: string[] = [];
     for (const [index, item] of cases.entries()) {
       const got = classifyUserTexts([item.text], phrases);
