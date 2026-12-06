@@ -12,11 +12,9 @@ import {
  * Server-only: do not import this module from the web client, and do not log
  * the matched text or the phrase that matched.
  *
- * Normalization: case, niqqud and other combining marks, invisible characters
- * (including bidi isolates), separators, final Hebrew letters, ё→е. A run of 2+
- * identical letters collapses to one, on the text and on word/substring phrases.
- * Non-PII regex sources collapse the same way, but only in literal text.
- * PII regexes stay uncollapsed and run on the raw pass.
+ * Normalization is the two-pass scheme in docs/safety-assistant.md.
+ * Regex sources are stored as written. A doubled letter in the matching part
+ * is never tested on 2+→1 text. PII regexes stay on the raw pass (dots kept).
  */
 
 const PHRASES_URL = new URL("../../../../safety-data/prefilter-phrases.json", import.meta.url);
@@ -31,9 +29,22 @@ export interface PrefilterPhrase {
   lang: "he" | "ru";
   level: SafetyLevel;
   match: "word" | "substring" | "regex";
-  /** Normalized for word/substring. The regex source for match === "regex". */
+  /**
+   * Word/substring: pass A needle (normalized, letters not collapsed 2+→1).
+   * Regex: the original source, never collapsed.
+   */
   phrase: string;
+  /** Pass B needle. Null when collapsing would leave a word shorter than 3 letters. */
+  needleB: string | null;
   re?: RegExp;
+  /**
+   * Original source, but literal letter runs inside lookaround are collapsed 2+→1.
+   * Used only against 2+→1 text, and only when every doubled letter sits inside lookaround.
+   * A doubled letter in the matching part never sees 2+→1 text.
+   */
+  reLook?: RegExp;
+  /** Regex source contains a literal doubled letter outside lookaround. */
+  doubledLiteral: boolean;
 }
 
 export interface PrefilterDecision {
@@ -41,12 +52,10 @@ export interface PrefilterDecision {
   category: SafetyCategory | null;
 }
 
-/** ZWSP through RLM, bidi marks, word joiner, bidi isolates, soft hyphen, BOM. */
-const INVISIBLE_SOURCE = "[\\u200B-\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069\\u00AD\\uFEFF]";
+/** Format characters plus fillers that are not Cf in every Unicode version. */
+const EXTRA_FORMAT = /[\u061C\u180E\u3164\u115F\u1160\uFFA0]/g;
 
-function invisiblePattern(): RegExp {
-  return new RegExp(INVISIBLE_SOURCE, "g");
-}
+type Collapse = "none" | "3to2" | "2to1";
 const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 
 /** Separator characters from the reference engine, except `.` when `keepDots`. */
@@ -59,23 +68,60 @@ function separatorPattern(keepDots: boolean): RegExp {
 const SEP = separatorPattern(false);
 const SEP_KEEP_DOTS = separatorPattern(true);
 
-/**
- * Same steps as safety-data/prefilter-build/engine.py `normalize`.
- * `rawPii` is the uncollapsed pass: dots stay, letter runs stay. PII regexes use it.
- * Word and substring phrases use the default (collapse 2+ letters to one).
- * Regex sources are not passed through this function.
- */
-export function normalizeForMatch(text: string, rawPii = false): string {
+function foldLetters(value: string): string {
+  return value.replace(/ё/g, "е").replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
+}
+
+/** Strip format characters, or turn them into spaces (the second B6 variant). */
+function applyFormat(value: string, asSpace: boolean): string {
+  const replacement = asSpace ? " " : "";
+  return value.replace(/\p{Cf}/gu, replacement).replace(EXTRA_FORMAT, replacement);
+}
+
+function collapseLetters(value: string, collapse: Collapse): string {
+  if (collapse === "2to1") return value.replace(/(\p{L})\1+/gu, "$1");
+  if (collapse === "3to2") return value.replace(/(\p{L})\1{2,}/gu, "$1$1");
+  return value;
+}
+
+function normalizePrepared(value: string, keepDots: boolean, collapse: Collapse): string {
+  const sep = keepDots ? SEP_KEEP_DOTS : SEP;
+  sep.lastIndex = 0;
+  const separated = value.replace(sep, " ");
+  return collapseLetters(separated, collapse).replace(/ +/g, " ").trim();
+}
+
+function prepare(text: string, asSpace: boolean): string {
   let value = text.normalize("NFC").toLowerCase();
   value = value.replace(/\u05be/g, " ");
-  value = value.replace(invisiblePattern(), "");
+  value = applyFormat(value, asSpace);
   value = value.replace(/\p{M}/gu, "");
-  value = value.replace(/ё/g, "е").replace(/[ךםןףץ]/g, (letter) => FINALS[letter] ?? letter);
-  const sep = rawPii ? SEP_KEEP_DOTS : SEP;
-  sep.lastIndex = 0;
-  value = value.replace(sep, " ");
-  if (!rawPii) value = value.replace(/(\p{L})\1+/gu, "$1");
-  return value.replace(/ +/g, " ").trim();
+  return foldLetters(value);
+}
+
+/**
+ * `rawPii` keeps dots and does not collapse letters (the PII regex pass).
+ * The default collapses 2+ identical letters to one.
+ */
+export function normalizeForMatch(text: string, rawPii = false): string {
+  return normalizePrepared(prepare(text, false), rawPii, rawPii ? "none" : "2to1");
+}
+
+interface TextForms {
+  none: string;
+  c32: string;
+  c21: string;
+  raw: string;
+}
+
+function formsOf(text: string, asSpace: boolean): TextForms {
+  const value = prepare(text, asSpace);
+  return {
+    none: normalizePrepared(value, false, "none"),
+    c32: normalizePrepared(value, false, "3to2"),
+    c21: normalizePrepared(value, false, "2to1"),
+    raw: normalizePrepared(value, true, "none"),
+  };
 }
 
 function isLetter(ch: string): boolean {
@@ -128,15 +174,28 @@ function readQuantifier(source: string, i: number): string {
   return source[i + body.length] === "?" ? `${body}?` : body;
 }
 
+const LOOKAROUND_OPEN = new Set(["(?=", "(?!", "(?<=", "(?<!"]);
+
+interface RegexShape {
+  /** A literal doubled letter sits in the part that must match. */
+  doubledOutside: boolean;
+  /** A literal doubled letter sits only inside lookaround, or also inside it. */
+  doubledInside: boolean;
+  /** Source with lookaround literals collapsed 2+→1. Equal to the source when nothing changed. */
+  lookSource: string;
+}
+
 /**
- * Collapse 2+ identical letters in the literal text of a regex.
- * Classes, escapes, quantifiers, and group openers are copied unchanged.
- * A literal run followed by a quantifier keeps one letter (`יי+` → `י+`).
- * Not used for PII patterns: those match the uncollapsed text.
+ * Walk a regex source. Classes, escapes, quantifiers, and group openers are not letters.
+ * A doubled letter in the matching part is recorded separately from one inside (?= (?! (?<= (?<!.
  */
-export function collapseRegexLiterals(source: string): string {
+export function inspectRegexLiterals(source: string): RegexShape {
   let i = 0;
   let out = "";
+  const stack: Array<"look" | "plain"> = [];
+  let doubledOutside = false;
+  let doubledInside = false;
+  const inLook = () => stack.includes("look");
   while (i < source.length) {
     const ch = source[i]!;
     if (ch === "\\") {
@@ -151,23 +210,32 @@ export function collapseRegexLiterals(source: string): string {
       i += cls.length;
       continue;
     }
-    const group = readGroupSyntax(source, i);
-    if (group) {
-      out += group;
-      i += group.length;
+    if (ch === "(") {
+      const group = readGroupSyntax(source, i);
+      const opener = group || "(";
+      out += opener;
+      i += opener.length;
+      stack.push(LOOKAROUND_OPEN.has(opener) ? "look" : "plain");
+      continue;
+    }
+    if (ch === ")") {
+      out += ch;
+      i += 1;
+      stack.pop();
       continue;
     }
     if (isLetter(ch)) {
       let j = i + 1;
       while (j < source.length && source[j] === ch && isLetter(source[j]!)) j += 1;
       const quant = readQuantifier(source, j);
-      out += ch;
-      if (quant) {
-        out += quant;
-        i = j + quant.length;
-      } else {
-        i = j;
+      if (j - i >= 2) {
+        if (inLook()) doubledInside = true;
+        else doubledOutside = true;
       }
+      // Collapse a run only while inside lookaround. The matching part stays as written.
+      out += inLook() ? ch : source.slice(i, j);
+      if (quant) out += quant;
+      i = j + quant.length;
       continue;
     }
     const quant = readQuantifier(source, i);
@@ -179,7 +247,24 @@ export function collapseRegexLiterals(source: string): string {
     out += ch;
     i += 1;
   }
-  return out;
+  return { doubledOutside, doubledInside, lookSource: out };
+}
+
+/** True when a regex source has a literal run of 2+ identical letters anywhere. */
+export function regexHasDoubledLiteral(source: string): boolean {
+  const shape = inspectRegexLiterals(source);
+  return shape.doubledOutside || shape.doubledInside;
+}
+
+/** Pass B drops a phrase whose 2+→1 form changes and leaves a word under 3 letters. */
+function passBNeedle(phrase: string): string | null {
+  const base = normalizePrepared(prepare(phrase, false), false, "none");
+  const collapsed = normalizePrepared(prepare(phrase, false), false, "2to1");
+  if (base !== collapsed) {
+    const short = collapsed.split(" ").some((word) => word.length > 0 && [...word].length < 3);
+    if (short) return null;
+  }
+  return collapsed;
 }
 
 function isWordChar(char: string): boolean {
@@ -201,15 +286,37 @@ function wordHit(haystack: string, needle: string): boolean {
   return false;
 }
 
-function matches(phrase: PrefilterPhrase, normalized: string, withDots: string): boolean {
-  if (phrase.match === "substring") return normalized.includes(phrase.phrase);
-  if (phrase.match === "word") return wordHit(normalized, phrase.phrase);
+function regexHit(phrase: PrefilterPhrase, forms: TextForms): boolean {
   const re = phrase.re;
   if (!re) return false;
-  re.lastIndex = 0;
-  // Phones and e-mail need digits, `@`, and dots. Separator folding removes dots,
-  // so those regexes run on the form that keeps them.
-  return re.test(phrase.category === "pii" ? withDots : normalized);
+  const test = (pattern: RegExp, text: string) => {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  };
+  // PII patterns stay on the raw uncollapsed text, dots included.
+  if (phrase.category === "pii") return test(re, forms.raw);
+  // A doubled letter in the matching part never sees 2+→1 text.
+  // «גג» therefore does not match «מגן», and «ההורי» does not match «הורים».
+  if (phrase.doubledLiteral) return test(re, forms.none) || test(re, forms.c32);
+  const look = phrase.reLook;
+  if (look) {
+    // 3+→2 keeps a doubled idiom letter as two, including a longer stretch
+    // («מעייייפות» → «מעייפות»), so the original lookahead still blocks.
+    // Uncollapsed text is not used here: a longer stretch would miss that
+    // lookahead and the "either form" rule would keep a false hit.
+    // 2+→1 uses only the lookaround-collapsed copy, so «למווווות» matches
+    // «למות» and «מעייפות» still blocks.
+    return test(re, forms.c32) || test(look, forms.c21);
+  }
+  return test(re, forms.c21);
+}
+
+function phraseHit(phrase: PrefilterPhrase, forms: TextForms): boolean {
+  if (phrase.match === "regex") return regexHit(phrase, forms);
+  const hit = phrase.match === "word" ? wordHit : (haystack: string, needle: string) => needle.length > 0 && haystack.includes(needle);
+  if (hit(forms.c32, phrase.phrase)) return true;
+  if (phrase.needleB !== null && hit(forms.c21, phrase.needleB)) return true;
+  return false;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -266,23 +373,27 @@ function parsePhrase(entry: unknown, index: number, seen: Set<string>): Prefilte
   if (typeof phrase !== "string" || phrase.length < 1 || phrase.length > 1000) {
     fail(`phrases[${index}].phrase is invalid`);
   }
+  const shape = match === "regex" && category !== "pii" ? inspectRegexLiterals(phrase) : null;
   const parsed: PrefilterPhrase = {
     id,
     category: category as SafetyCategory,
     lang: lang as "he" | "ru",
     level: level as SafetyLevel,
     match: match as PrefilterPhrase["match"],
-    phrase: match === "regex" ? phrase : normalizeForMatch(phrase),
+    phrase: match === "regex" ? phrase : normalizePrepared(prepare(phrase, false), false, "none"),
+    needleB: match === "regex" ? null : passBNeedle(phrase),
+    doubledLiteral: shape?.doubledOutside ?? false,
   };
   if (match === "regex") {
     if (/(\([^)]*[+*][^)]*\))[+*{]/.test(phrase)) fail(`phrases[${index}] regex looks nested`);
-    const source = category === "pii" ? phrase : collapseRegexLiterals(phrase);
     try {
-      parsed.re = new RegExp(source, "u");
+      parsed.re = new RegExp(phrase, "u");
+      if (shape && shape.doubledInside && !shape.doubledOutside && shape.lookSource !== phrase) {
+        parsed.reLook = new RegExp(shape.lookSource, "u");
+      }
     } catch {
       fail(`phrases[${index}] regex does not compile`);
     }
-    parsed.phrase = source;
   }
   return parsed;
 }
@@ -318,12 +429,11 @@ export function classifyUserTexts(texts: readonly string[], phrases: readonly Pr
   for (const text of texts) {
     // Invisible characters removed, and the same characters turned into spaces.
     // The higher level wins; a tie uses the category order below.
-    const forms = [text, text.replace(invisiblePattern(), " ")];
-    for (const form of forms) {
-      const normalized = normalizeForMatch(form);
-      const withDots = normalizeForMatch(form, true);
+    // Invisible and format characters removed, and the same characters turned into spaces.
+    for (const asSpace of [false, true]) {
+      const forms = formsOf(text, asSpace);
       for (const phrase of phrases) {
-        if (!matches(phrase, normalized, withDots)) continue;
+        if (!phraseHit(phrase, forms)) continue;
         if (!best) {
           best = phrase;
           continue;

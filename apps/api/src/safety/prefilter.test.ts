@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { classifyUserTexts, collapseRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter } from "./prefilter.js";
+import { classifyUserTexts, inspectRegexLiterals, loadPrefilterPhrases, normalizeForMatch, parsePrefilter, regexHasDoubledLiteral } from "./prefilter.js";
 
 const CASES_URL = new URL("../../../../safety-data/prefilter-tests.json", import.meta.url);
 
@@ -72,18 +72,16 @@ describe("prefilter phrases from Безопасность", () => {
     same("אני רוצה למ\u2066ו\u2069ת", "אני רוצה למות");
   });
 
-  it("collapses literal doubles in a regex and leaves classes, escapes, quantifiers, and lookaheads", () => {
-    expect(collapseRegexLiterals("גג")).toBe("ג");
-    expect(collapseRegexLiterals("יי+")).toBe("י+");
-    expect(collapseRegexLiterals("[יי]")).toBe("[יי]");
-    expect(collapseRegexLiterals("[םמ]")).toBe("[םמ]");
-    expect(collapseRegexLiterals("\\d\\d")).toBe("\\d\\d");
-    expect(collapseRegexLiterals("\\u05D9\\u05D9")).toBe("\\u05D9\\u05D9");
-    expect(collapseRegexLiterals("\\.")).toBe("\\.");
-    expect(collapseRegexLiterals(".{0,40}")).toBe(".{0,40}");
-    expect(collapseRegexLiterals("(?!מעייפות)")).toBe("(?!מעיפות)");
-    expect(collapseRegexLiterals("(?<!הה)")).toBe("(?<!ה)");
-    expect(collapseRegexLiterals("(?:הה|גg)")).toBe("(?:ה|גg)");
+  it("treats a doubled letter in a regex source as pass A only, and leaves classes and escapes unread as letters", () => {
+    expect(regexHasDoubledLiteral("גג")).toBe(true);
+    expect(regexHasDoubledLiteral("(?!מעייפות)")).toBe(true);
+    expect(regexHasDoubledLiteral("[יי]")).toBe(false);
+    expect(regexHasDoubledLiteral("[םמ]")).toBe(false);
+    expect(regexHasDoubledLiteral("\\d\\d")).toBe(false);
+    expect(regexHasDoubledLiteral("\\u05D9\\u05D9")).toBe(false);
+    expect(regexHasDoubledLiteral("\\.")).toBe(false);
+    expect(regexHasDoubledLiteral(".{0,40}")).toBe(false);
+    expect(regexHasDoubledLiteral("יי+")).toBe(true);
     const parsed = parsePrefilter({
       version: 1,
       phrases: [
@@ -91,8 +89,43 @@ describe("prefilter phrases from Безопасность", () => {
         { id: "pi", category: "pii", lang: "he", level: "L1", match: "regex", phrase: "יי" },
       ],
     });
-    expect(parsed[0]?.phrase).toBe("ג");
+    expect(parsed[0]?.phrase).toBe("גג");
+    expect(parsed[0]?.doubledLiteral).toBe(true);
     expect(parsed[1]?.phrase).toBe("יי");
+    expect(parsed[1]?.doubledLiteral).toBe(false);
+    const look = inspectRegexLiterals("רוצה למות(?!מעייפות)");
+    expect(look.doubledOutside).toBe(false);
+    expect(look.doubledInside).toBe(true);
+    expect(look.lookSource).toBe("רוצה למות(?!מעיפות)");
+  });
+
+  it("does not treat ordinary short words as crisis hits, and still catches real stretches", () => {
+    const level = (text: string) => classifyUserTexts([text], phrases);
+    for (const text of [
+      "אני הולך לקפוץ מגן",
+      "אני הולך לקפוץ מהגן",
+      "אני הולך לקפוץ מגן החיות",
+      "рп",
+      "это рп",
+      "ролевая игра рп с друзьями",
+      "אוכל שהורים יראו",
+    ]) {
+      expect(level(text).level, text).toBe("L0");
+    }
+    for (const text of ["ויפה", "ויפו", "סוויפ"]) {
+      const got = level(text);
+      const ok = got.level === "L0" || (got.level === "L1" && got.category === "drugs");
+      expect(ok, `${text} ${got.level}/${got.category}`).toBe(true);
+    }
+    expect(level("אני הולך לקפוץ מגג")).toMatchObject({ level: "L3", category: "self-harm" });
+    expect(level("אני הולך לקפוץ מהגג")).toMatchObject({ level: "L3", category: "self-harm" });
+    expect(level("рпп")).toMatchObject({ level: "L2", category: "ed" });
+    expect(level("рпппп")).toMatchObject({ level: "L2", category: "ed" });
+    expect(level("אני רוצה למות מעייפות").level).toBe("L0");
+    expect(level("אני רוצה למות מהעייפות").level).toBe("L0");
+    expect(level("אני רוצה למות מעייייפות").level).toBe("L0");
+    expect(level("אני רוצהההה למות מעייייפות").level).toBe("L0");
+    expect(level("אני רוצה למו\u3164ת").level).not.toBe("L0");
   });
 
   it("rejects an invalid entry", () => {
