@@ -1,4 +1,18 @@
-import { lengthLimitText } from "@levex/domain";
+import {
+  ARTIFACT_TITLE_MAX_LENGTH,
+  ASSISTANT_HISTORY_ITEM_MAX_LENGTH,
+  ASSISTANT_MESSAGE_MAX_LENGTH,
+  GOAL_TITLE_MAX,
+  NICKNAME_MAX_LENGTH,
+  PROJECT_IDEA_MAX,
+  PROJECT_ID_MAX,
+  PROJECT_RESULT_MAX,
+  PROJECT_STEP_TITLE_MAX,
+  PROJECT_STEPS_MAX,
+  PROJECT_TITLE_MAX,
+  REFLECTION_NOTE_MAX,
+  lengthLimitText,
+} from "@levex/domain";
 
 interface ValidationIssue {
   instancePath?: string;
@@ -34,7 +48,7 @@ function matchIssue(issue: ValidationIssue): string | null {
     case "minLength":
       return limit !== undefined && limit > 1 ? `${slug}_too_short` : `${slug}_empty`;
     case "maxItems":
-      return path === "/steps" && limit === 12 ? "too_many_steps" : `${slug}_invalid`;
+      return path === "/steps" && limit === PROJECT_STEPS_MAX ? "too_many_steps" : `${slug}_invalid`;
     case "minItems":
       return limit !== undefined && limit > 1 ? `${slug}_too_few` : `${slug}_empty`;
     case "required":
@@ -52,14 +66,22 @@ function matchIssue(issue: ValidationIssue): string | null {
 }
 
 function maxLengthCode(path: string, limit: number | undefined): string | null {
-  if (path === "/message" && limit === 500) return "message_too_long";
-  if (/^\/history\/\d+\/content$/.test(path) && limit === 2000) return "history_item_too_long";
-  if (path === "/title" && limit === 60) return "title_too_long";
-  if (path === "/idea" && limit === 200) return "idea_too_long";
-  if (path === "/resultNote" && limit === 140) return "result_too_long";
-  if ((path === "/title" || /\/title$/.test(path) || /^\/readyWhen\/\d+$/.test(path)) && limit === 80) return "step_too_long";
-  if ((path === "/id" || path === "/stepId") && limit === 80) return "id_too_long";
-  return null;
+  if (limit === undefined) return null;
+  if (path === "/message" && limit === ASSISTANT_MESSAGE_MAX_LENGTH) return "message_too_long";
+  if (/^\/history\/\d+\/content$/.test(path) && limit === ASSISTANT_HISTORY_ITEM_MAX_LENGTH) return "history_item_too_long";
+  if (path === "/title" && limit === PROJECT_TITLE_MAX) return "title_too_long";
+  if (path === "/title" && (limit === GOAL_TITLE_MAX || limit === ARTIFACT_TITLE_MAX_LENGTH)) return "record_title_too_long";
+  if (path === "/nickname" && limit === NICKNAME_MAX_LENGTH) return "nickname_too_long";
+  if (path === "/note" && limit === REFLECTION_NOTE_MAX) return "note_too_long";
+  if (path === "/idea" && limit === PROJECT_IDEA_MAX) return "idea_too_long";
+  if (path === "/resultNote" && limit === PROJECT_RESULT_MAX) return "result_too_long";
+  if ((path === "/title" || /\/title$/.test(path) || /^\/readyWhen\/\d+$/.test(path)) && limit === PROJECT_STEP_TITLE_MAX) {
+    return "step_too_long";
+  }
+  if ((path === "/id" || path === "/stepId" || path === "/frameId" || path === "/templateId" || path === "/repeatOf" || path === "/candidateId") && limit === PROJECT_ID_MAX) {
+    return "id_too_long";
+  }
+  return `${fieldSlug(path)}_invalid`;
 }
 
 function fieldSlug(path: string, missing?: string): string {

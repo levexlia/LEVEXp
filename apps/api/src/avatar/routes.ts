@@ -1,3 +1,4 @@
+import { PROJECT_ID_MAX } from "@levex/domain";
 import type { FastifyInstance } from "fastify";
 import {
   AvatarCandidateNotFound,
@@ -80,7 +81,7 @@ export function registerAvatarRoutes(
         required: ["candidateId"],
         additionalProperties: false,
         properties: {
-          candidateId: { type: "string", minLength: 1, maxLength: 80 },
+          candidateId: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
         },
       },
     },

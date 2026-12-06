@@ -86,7 +86,7 @@ describe("player profile", () => {
       payload: { nickname: "ValidName", title: "   " },
     });
     expect(patched.statusCode).toBe(400);
-    expect(patched.json()).toEqual({ error: `title must be 1-${TITLE_MAX_LENGTH} characters` });
+    expect(patched.json()).toEqual({ error: "title_length", message: `Можно записать от 1 до ${TITLE_MAX_LENGTH} знаков.` });
     expect((await a.inject({ method: "GET", url: "/player" })).json().nickname).toBe(before.nickname);
   });
 

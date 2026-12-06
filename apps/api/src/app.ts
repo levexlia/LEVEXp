@@ -18,6 +18,8 @@ import {
   getLifeSphere,
   LIFE_SPHERE_IDS,
   listLifeSpheres,
+  GOAL_TITLE_MAX,
+  PROJECT_ID_MAX,
   NICKNAME_MAX_LENGTH,
   REFLECTION_FEELINGS,
   REFLECTION_NOTE_MAX,
@@ -72,6 +74,7 @@ import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
 import { apiLoggerOptions, type LogStream } from "./logger.js";
 import { registerProjectRoutes } from "./projectRoutes.js";
+import { fastifyClientError, normalize4xx } from "./clientError.js";
 import { lengthLimitFromValidation } from "./lengthLimits.js";
 
 export function buildApp(opts: {
@@ -79,6 +82,8 @@ export function buildApp(opts: {
   logger?: boolean | { stream?: LogStream };
   uploadsDir?: string;
   maxUploadBytes?: number;
+  /** Fastify body limit. Tests pass a small value to reach 413. */
+  bodyLimit?: number;
   avatarGenerator?: AvatarGenerator;
   avatarDailyLimit?: number;
   avatarCandidateCount?: number;
@@ -95,6 +100,7 @@ export function buildApp(opts: {
       onMaxParamLength: longIdOr414,
       onBadUrl: badUrl,
     },
+    ...(opts.bodyLimit ? { bodyLimit: opts.bodyLimit } : {}),
   });
   const maxUploadBytes = opts.maxUploadBytes ?? UPLOAD_MAX_BYTES;
   // fastify-plugin: the multipart parser is visible to the routes on this instance.
@@ -115,10 +121,30 @@ export function buildApp(opts: {
   registerAssistantRoutes(app, opts.assistant);
   registerProjectRoutes(app);
 
+  app.addHook("preValidation", async (req) => {
+    trimKnownText(req.body);
+  });
+
   app.setErrorHandler((error, _req, reply) => {
     const limit = lengthLimitFromValidation(error);
     if (limit) return reply.code(400).send(limit);
+    const mapped = fastifyClientError(error);
+    if (mapped) return reply.code(mapped.status).send(mapped.body);
     return reply.send(error);
+  });
+
+  app.addHook("onSend", async (_req, reply, payload) => {
+    const status = reply.statusCode;
+    if (status < 400 || status >= 500 || typeof payload !== "string" || !payload.startsWith("{")) return payload;
+    try {
+      const next = normalize4xx(status, JSON.parse(payload) as unknown);
+      if (!next) return payload;
+      const body = JSON.stringify(next);
+      reply.header("content-length", Buffer.byteLength(body));
+      return body;
+    } catch {
+      return payload;
+    }
   });
 
   // The default 404 copies method and URL into `message`. A phrase in the path must not come back.
@@ -180,10 +206,10 @@ export function buildApp(opts: {
         // A new mission needs a title; a repeat or a template copy takes it from its source.
         anyOf: [{ required: ["title"] }, { required: ["repeatOf"] }, { required: ["templateId"] }],
         properties: {
-          title: { type: "string", minLength: 1, maxLength: 200 },
+          title: { type: "string", minLength: 1, maxLength: GOAL_TITLE_MAX },
           sphere: { type: "string", enum: [...LIFE_SPHERE_IDS] },
-          templateId: { type: "string", minLength: 1, maxLength: 80 },
-          repeatOf: { type: "string", minLength: 1, maxLength: 80 },
+          templateId: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
+          repeatOf: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
           forTomorrow: { type: "boolean" },
         },
       },
@@ -428,6 +454,25 @@ function longIdOr414(path: string, _req: IncomingMessage, res: ServerResponse): 
 /** A broken percent-encoding is a 400. The raw path is not repeated. */
 function badUrl(_path: string, _req: IncomingMessage, res: ServerResponse): void {
   sendBare(res, 400, { error: "bad_url", message: ROUTE_TEXT.bad_url });
+}
+
+/** Spaces do not count toward a length limit. Ids and links are left as sent. */
+function trimKnownText(value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) trimKnownText(item);
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of ["title", "idea", "resultNote", "nickname", "note", "message", "content"]) {
+    if (typeof record[key] !== "string") continue;
+    const trimmed = record[key].trim();
+    // A blank string stays blank so a nullable field is not turned into null by Ajv.
+    if (trimmed.length > 0) record[key] = trimmed;
+  }
+  for (const key of Object.keys(record)) {
+    if (record[key] && typeof record[key] === "object") trimKnownText(record[key]);
+  }
 }
 
 function sendBare(res: ServerResponse, status: number, payload: { error: string; message: string }): void {

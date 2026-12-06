@@ -49,7 +49,7 @@ describe("goals + XP", () => {
         payload: { title: "Huge", xpReward },
       });
       expect(rejected.statusCode).toBe(400);
-      expect(rejected.json()).toEqual({ error: "xpReward is set by the server" });
+      expect(rejected.json()).toEqual({ error: "xp_reward_fixed", message: "Награду ставит сервер." });
     }
     expect((await a.inject({ method: "GET", url: "/goals" })).json()).toHaveLength(0);
 

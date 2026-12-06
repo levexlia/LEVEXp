@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LENGTH_LIMIT_TEXT, lengthLimitText } from "@levex/domain";
-import { ApiError, createProject, finishProject } from "./api";
+import { ApiError, createGoal, createProject, finishProject } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,5 +27,17 @@ describe("length limit replies", () => {
     expect((err as ApiError).code).toBe("result_empty");
     expect((err as ApiError).message).toBe(lengthLimitText("result_empty"));
     expect((err as ApiError).message).not.toMatch(/must NOT|fewer than|characters/);
+  });
+
+  it("never shows a raw error code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      error: "sphere_not_found",
+      message: "Такой сферы нет.",
+    }), { status: 404, headers: { "content-type": "application/json" } })));
+    const err = await createGoal("Прогулка").catch((caught: unknown) => caught);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toBe("Такой сферы нет.");
+    expect((err as ApiError).message).not.toBe("sphere_not_found");
+    expect((err as ApiError).code).toBe("sphere_not_found");
   });
 });

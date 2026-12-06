@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import {
   formatThingsFile,
   LIFE_SPHERE_IDS,
+  PROJECT_ID_MAX,
   PROJECT_IDEA_MAX,
   PROJECT_RESULT_MAX,
   PROJECT_STEP_TITLE_MAX,
@@ -40,7 +41,7 @@ const stepBody = {
 } as const;
 
 /** UUID-sized ids. Longer values are a 400 from the schema, not a 414 from the URL. */
-const ID_MAX = 80;
+const ID_MAX = PROJECT_ID_MAX;
 const paramsId = {
   type: "object",
   additionalProperties: false,
@@ -99,7 +100,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
             items: { type: "string", minLength: 1, maxLength: PROJECT_STEP_TITLE_MAX },
           },
           criteriaMet: { type: "array", maxItems: READY_WHEN_MAX, items: { type: "boolean" } },
-          frameId: { type: "string", minLength: 1, maxLength: 80 },
+          frameId: { type: "string", minLength: 1, maxLength: PROJECT_ID_MAX },
         },
       },
     },

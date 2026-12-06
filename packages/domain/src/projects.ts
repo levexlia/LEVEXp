@@ -10,6 +10,8 @@ export const PROJECT_IDEA_MAX = 200;
 export const PROJECT_RESULT_MAX = 140;
 export const PROJECT_STEP_TITLE_MAX = 80;
 export const PROJECT_STEPS_MAX = 12;
+/** Route ids. Shared by the schema and the error mapper. */
+export const PROJECT_ID_MAX = 80;
 export const PROJECTS_MAX = 100;
 export const READY_WHEN_MAX = 3;
 /** Places on the first shelf board. A 7th thing opens another board. */

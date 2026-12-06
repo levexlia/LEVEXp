@@ -172,7 +172,7 @@ describe("«Отменить» today's record (scene18)", () => {
     at("2026-11-24T22:10:00.000Z"); // 00:10 in Israel, 25.11: a new player day
     const res = await undo(walk);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toBe("only today's record can be undone");
+    expect(res.json().message).toBe("Отменить можно запись этого дня.");
     expect(listGoals().find((goal) => goal.id === walk)).toMatchObject({ status: "done", xpGranted: 10 });
     expect((await state()).xp).toBe(10);
     expect((await undo(seedId("seed-read"))).statusCode).toBe(409);

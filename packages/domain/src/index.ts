@@ -103,6 +103,8 @@ export function xpGrantedForGoal(input: GoalXpInput & { xpReward: number }): num
 }
 
 export const ARTIFACT_TITLE_MAX_LENGTH = 200;
+/** Goal title on POST /goals. Same ceiling as an artifact title, separate name so the schema and the error mapper share it. */
+export const GOAL_TITLE_MAX = 200;
 export const ARTIFACT_IMAGE_URL_MAX_LENGTH = 2048;
 
 /**
@@ -323,6 +325,7 @@ export { MAP_NODES, mapNodeStates } from "./map.js";
 export type { MapNode, MapNodeId, MapNodeState } from "./map.js";
 export {
   PROJECTS_MAX,
+  PROJECT_ID_MAX,
   PROJECT_IDEA_MAX,
   PROJECT_RESULT_MAX,
   PROJECT_STEP_TITLE_MAX,

@@ -24,7 +24,7 @@ describe("life spheres", () => {
   it("404 for an unknown or differently cased id", async () => {
     const unknown = await app().inject({ method: "GET", url: "/spheres/nope" });
     expect(unknown.statusCode).toBe(404);
-    expect(unknown.json()).toEqual({ error: "sphere not found" });
+    expect(unknown.json()).toEqual({ error: "sphere_not_found", message: "Такой сферы нет." });
     const cased = await app().inject({ method: "GET", url: "/spheres/Health" });
     expect(cased.statusCode).toBe(404);
   });

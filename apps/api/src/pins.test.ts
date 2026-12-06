@@ -92,13 +92,13 @@ describe("pin limits and validation", () => {
     await complete(done);
     const res = await pin(done);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toBe("only an open mission can be pinned");
+    expect(res.json().message).toBe("«Главное» можно отметить только у открытой миссии.");
     // «Повторить завтра» copy: for tomorrow, not pinnable today.
     const copy = await post("/goals", { repeatOf: done, forTomorrow: true });
     expect(copy.statusCode).toBe(201);
     const later = await pin(copy.json().id);
     expect(later.statusCode).toBe(409);
-    expect(later.json().error).toBe("this mission is for a later day");
+    expect(later.json().message).toBe("Эту миссию можно отметить в её день.");
     // Tomorrow it can be pinned.
     now = new Date("2026-11-25T08:00:00.000Z");
     expect((await pin(copy.json().id)).statusCode).toBe(200);
@@ -116,7 +116,7 @@ describe("pin limits and validation", () => {
     openStore(file);
     const res = await pin("old-open");
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toBe("this mission's place is locked");
+    expect(res.json().message).toBe("Это место пока закрыто.");
   });
 });
 
