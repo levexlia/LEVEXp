@@ -18,12 +18,25 @@ export interface JournalEntry {
   place: string | null;
   /** Today's record: «Отменить» is allowed (R: current player day only). */
   undoable: boolean;
+  /** Why «Отменить» is off for a project step. */
+  undoHint?: string;
   /** Taken back today: «запись отменена» + «Вернуть». */
   undone: boolean;
 }
 
-function entry(goal: Goal, now: Date): JournalEntry {
+function projectUndoHint(goal: Goal, goals: readonly Goal[]): string | null {
+  if (!goal.projectId || goal.status !== "done") return null;
+  const siblings = goals.filter((item) => item.projectId === goal.projectId);
+  if (siblings.some((item) => item.status === "open")) return "Следующий шаг уже начат. Этот шаг можно отменить, когда на столе снова один шаг.";
+  const done = siblings.filter((item) => item.status === "done");
+  const last = [...done].sort((a, b) => (a.completedAt ?? "").localeCompare(b.completedAt ?? "")).at(-1);
+  if (last && last.id !== goal.id) return "Отменить можно последний сделанный шаг.";
+  return null;
+}
+
+function entry(goal: Goal, goals: readonly Goal[], now: Date): JournalEntry {
   const row = missionRow(goal, playerDay(now));
+  const undoHint = projectUndoHint(goal, goals);
   return {
     id: goal.id,
     title: goal.title,
@@ -31,7 +44,8 @@ function entry(goal: Goal, now: Date): JournalEntry {
     where: rowWhere(row),
     sphereName: row.sphereName,
     place: row.place,
-    undoable: canUndo(goal, now),
+    undoable: canUndo(goal, now) && undoHint === null,
+    undoHint: undoHint ?? undefined,
     undone: goal.status === "open" && playerDayOf(goal.undoneAt) === playerDay(now),
   };
 }
@@ -53,7 +67,7 @@ export function todayEntries(goals: readonly Goal[], now: Date): JournalEntry[] 
   const today = playerDay(now);
   const done = goals.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today).sort(byTimeDesc((goal) => goal.completedAt));
   const undone = goals.filter((goal) => goal.status === "open" && playerDayOf(goal.undoneAt) === today).sort(byTimeDesc((goal) => goal.undoneAt));
-  return [...done, ...undone].map((goal) => entry(goal, now));
+  return [...done, ...undone].map((goal) => entry(goal, goals, now));
 }
 
 /** Records of one past day: shown as they are, without a button. */
@@ -61,7 +75,7 @@ export function dayEntries(goals: readonly Goal[], day: string, now: Date): Jour
   return goals
     .filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === day)
     .sort(byTimeDesc((goal) => goal.completedAt))
-    .map((goal) => ({ ...entry(goal, now), undoable: false, undone: false }));
+    .map((goal) => ({ ...entry(goal, goals, now), undoable: false, undone: false, undoHint: undefined }));
 }
 
 // scene19: no caps here (caps only for labels of up to 2 words): «вт 1», «30 нояб.», «30 ноября — 6 декабря».

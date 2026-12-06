@@ -1,4 +1,4 @@
-import { PROJECT_ERRORS, ROUTE_TEXT, lengthLimitText } from "@levex/domain";
+import { PROJECT_ERRORS, ROUTE_TEXT, WORK_TEXT, lengthLimitText } from "@levex/domain";
 
 export interface ClientError {
   error: string;
@@ -19,6 +19,11 @@ const SENTENCE_CODE: Record<string, string> = {
   [PROJECT_ERRORS.steps]: "project_steps",
   [PROJECT_ERRORS.stepTitle]: "project_step_title",
   [PROJECT_ERRORS.noSlot]: "no_slot",
+  [WORK_TEXT.steps_left]: "steps_left",
+  [WORK_TEXT.need_two_steps]: "need_two_steps",
+  [WORK_TEXT.project_parked]: "project_parked",
+  [WORK_TEXT.undo_not_last]: "undo_not_last",
+  [WORK_TEXT.undo_next_started]: "undo_next_started",
   [PROJECT_ERRORS.alreadyDoing]: "step_already_doing",
   [PROJECT_ERRORS.stepNotTodo]: "step_not_todo",
   [PROJECT_ERRORS.lastStep]: "last_step",

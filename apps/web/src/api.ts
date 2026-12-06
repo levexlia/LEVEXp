@@ -12,6 +12,10 @@ export interface Player {
   avatarConfig?: AvatarConfig;
   /** Today's XP count by the daily rules (player day in Asia/Jerusalem). */
   today?: TodayAwards;
+  /** Player days that stay marked after a done mission is deleted. */
+  keptMarks?: string[];
+  /** Bench slots already opened. Does not fall when a finished thing is deleted. */
+  slotsOpened?: number;
   progress: {
     xp: number;
     level: number;
@@ -101,6 +105,8 @@ export interface RoomData {
   goals: Goal[];
   placements: Placement[];
   projects: Project[];
+  /** Set when /projects could not be read. The map still loads. */
+  projectsNote?: string;
 }
 
 export interface AvatarCandidate {
@@ -175,19 +181,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function loadProjectsQuiet(): Promise<Project[]> {
+async function loadProjectsQuiet(): Promise<{ projects: Project[]; note?: string }> {
   try {
     const data = await getJson<Project[]>("/projects");
-    return Array.isArray(data) ? data : [];
+    if (!Array.isArray(data)) return { projects: [], note: "Верстак сейчас не открывается. Остальное на месте." };
+    return { projects: data };
   } catch (err) {
-    // Older mocks and a missing route: the bench is simply empty. A real outage still fails the room load.
-    if (err instanceof ApiError && err.status === 404) return [];
-    throw err;
+    // A missing route (older mocks) is an empty bench. Any other failure stays off the map.
+    if (err instanceof ApiError && err.status === 404) return { projects: [] };
+    return { projects: [], note: "Верстак сейчас не открывается. Остальное на месте." };
   }
 }
 
 export async function loadRoom(): Promise<RoomData> {
-  const [player, goals, room, projects] = await Promise.all([
+  const [player, goals, room, loadedProjects] = await Promise.all([
     getJson<Player>("/player"),
     getJson<Goal[]>("/goals"),
     getJson<{ placements: Placement[] }>("/room"),
@@ -197,7 +204,13 @@ export async function loadRoom(): Promise<RoomData> {
   if (!isRecord(player) || !isRecord(player.progress) || !Array.isArray(goals) || !isRecord(room) || !Array.isArray(room.placements)) {
     throw new ApiError(BAD_ANSWER, 200);
   }
-  return { player, goals, placements: room.placements, projects };
+  return {
+    player,
+    goals,
+    placements: room.placements,
+    projects: loadedProjects.projects,
+    ...(loadedProjects.note ? { projectsNote: loadedProjects.note } : {}),
+  };
 }
 
 export function createProject(input: {

@@ -41,6 +41,10 @@ function Entry({ item, past, pending, busy, onUndo, onRedo }: { item: JournalEnt
         <button type="button" className="lx-undo-hit" disabled={busy} onClick={onRedo} aria-label={fill(t.journal.redoAria, { title }, locale)}>
           <span className="lx-undo"><span className="lx-undo__in"><img className="lx-flip-rtl" src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />{t.journal.redo}</span></span>
         </button>
+      ) : item.undoHint ? (
+        <button type="button" className="lx-undo-hit" disabled title={item.undoHint} aria-label={item.undoHint}>
+          <span className="lx-undo"><span className="lx-undo__in"><img className="lx-flip-rtl" src={UNDO_ICON_OFF} alt="" />{t.journal.undo}</span></span>
+        </button>
       ) : item.undoable ? (
         <button type="button" className="lx-undo-hit" disabled={busy} onClick={onUndo} aria-label={fill(t.journal.undoAria, { title }, locale)}>
           <span className="lx-undo"><span className="lx-undo__in"><img className="lx-flip-rtl" src={pending ? UNDO_ICON_OFF : UNDO_ICON} alt="" />{t.journal.undo}</span></span>

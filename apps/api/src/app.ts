@@ -55,6 +55,7 @@ import {
   NotPinnable,
   NotYetAvailable,
   PlaceLocked,
+  ProjectRejected,
   saveReflection,
   setAvatarConfig,
   updatePlayer,
@@ -295,6 +296,9 @@ export function buildApp(opts: {
         ownAwardCap: result.today.ownAwardCap,
       };
     } catch (err) {
+      if (err instanceof ProjectRejected) {
+        return reply.code(err.statusCode).send({ error: err.code ?? "rejected", message: err.message });
+      }
       if (err instanceof NotYetAvailable) {
         return reply.code(409).send({ error: "not_yet", message: err.message, availableFrom: err.availableFrom });
       }
@@ -321,6 +325,9 @@ export function buildApp(opts: {
         ownAwardCap: result.today.ownAwardCap,
       };
     } catch (err) {
+      if (err instanceof ProjectRejected) {
+        return reply.code(err.statusCode).send({ error: err.code ?? "rejected", message: err.message });
+      }
       if (err instanceof GoalNotDone || err instanceof UndoPastDay) return reply.code(409).send({ error: err.message });
       throw err;
     }

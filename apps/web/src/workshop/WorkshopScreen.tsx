@@ -44,6 +44,8 @@ export function WorkshopScreen({
   onComplete,
   onQuickProof,
   capLedger,
+  projectsNote,
+  slotsOpened,
 }: {
   projects: readonly Project[];
   goals: readonly Goal[];
@@ -59,6 +61,8 @@ export function WorkshopScreen({
   onQuickProof: () => void;
   /** Server cap, merged so a deleted goal cannot make the card promise XP again. */
   capLedger?: DailyLedger;
+  projectsNote?: string | null;
+  slotsOpened?: number;
 }) {
   const [view, setView] = useState<View>("bench");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -90,6 +94,7 @@ export function WorkshopScreen({
         </button>
         <h2>{view === "shelf" ? WS.shelf : view === "parked" ? WS.aside : view === "export" ? WS.take : "Верстак"}</h2>
       </header>
+      {projectsNote ? <p role="status" className="ws-step__meta">{projectsNote}</p> : null}
       {error ? <p role="status" className="ws-step__meta">{error}</p> : null}
       {view === "bench" ? (
         current ? (
@@ -158,7 +163,7 @@ export function WorkshopScreen({
           projects={parked}
           goals={goals}
           activeCount={active.length}
-          doneCount={done.length}
+          slotsOpened={slotsOpened ?? done.length}
           confirmId={confirmId}
           onAsk={setConfirmId}
           onReturn={(id) => void run(async () => { await updateProject(id, { status: "active" }); setView("bench"); setFocusId(id); })}
@@ -250,8 +255,13 @@ function Bench({
   const index = doing ? project.steps.findIndex((step) => step.id === doing.id) + 1 : project.steps.length;
   const goal = doing ? goals.find((item) => item.stepId === doing.id && item.status === "open") : undefined;
   const xp = stepXpLabel(goal, goals, now, capLedger);
-  const visible = project.steps.slice(0, 4);
-  const rest = project.steps.length - visible.length;
+  const stepsDone = project.steps.filter((step) => step.status === "done").length;
+  const allDone = project.steps.every((step) => step.status === "done");
+  const canClose = allDone && stepsDone >= 2;
+  const focusAt = doing ? project.steps.findIndex((step) => step.id === doing.id) : 0;
+  const windowStart = Math.max(0, Math.min(focusAt, project.steps.length - 4));
+  const visible = project.steps.slice(windowStart, windowStart + 4);
+  const hiddenBefore = windowStart;
 
   async function ensureGoal(): Promise<Goal | undefined> {
     if (!doing) return undefined;
@@ -294,17 +304,21 @@ function Bench({
             <button type="button" className="lx-btn lx-btn--primary" disabled={busy} onClick={() => void ensureGoal().then((next) => { if (next) onComplete(next.id); }).catch((err: unknown) => onError(errorMessage(err)))}>{WS.done}</button>
           </div>
         </article>
+      ) : canClose ? (
+        <button type="button" className="lx-btn lx-btn--primary" disabled={busy} onClick={onFinish}>{WS.toShelf}</button>
       ) : (
-        <p className="ws-step__meta">Все шаги отмечены. Можно закончить проект.</p>
+        <p className="ws-step__meta">{stepsDone < 2 ? WS.needTwo : WS.allDone}</p>
       )}
+      {!allDone && doing ? <p className="ws-step__meta">{WS.stepsLeft}</p> : null}
       <ul className="ws-steps">
-        {visible.map((step, position) => (
+        {hiddenBefore > 0 ? <li className="ws-steps__more">{WS.moreSteps(hiddenBefore)}</li> : null}
+        {visible.map((step) => (
           <li key={step.id} className={step.status === "done" ? "is-done" : step.id === doing?.id ? "is-current" : undefined}>
-            <i>{step.status === "done" ? "✓" : position + 1}</i>
+            <i>{step.status === "done" ? "✓" : step.status === "skipped" ? "·" : project.steps.indexOf(step) + 1}</i>
             {step.title}
           </li>
         ))}
-        {rest > 0 ? <li className="ws-steps__more">{WS.moreSteps(rest)}</li> : null}
+        {windowStart + visible.length < project.steps.length ? <li className="ws-steps__more">{WS.moreSteps(project.steps.length - windowStart - visible.length)}</li> : null}
       </ul>
       <div className="ws-foot">
         <button type="button" className="lx-btn lx-btn--secondary" aria-expanded={menu} aria-label={WS.more} onClick={() => onMenu(!menu)}>⋯</button>
@@ -448,7 +462,7 @@ function ResultForm({
             </label>
           ))}
         </fieldset>
-      ) : <p className="ws-step__meta">{WS.resultHint}</p>}
+      ) : <p className="ws-step__meta">{WS.resultPlain}</p>}
       <button type="submit" className="lx-btn lx-btn--primary" disabled={busy}>{WS.toShelf}</button>
     </form>
   );
@@ -479,6 +493,7 @@ function Shelf({
   const heading = shelfHeading(projects.length);
   return (
     <div data-workshop-view="shelf">
+      {projects.length === 0 ? <p className="ws-step__meta" role="status">{WS.shelfEmpty}</p> : null}
       {heading ? <h3>{heading}</h3> : null}
       {boards.map((board, index) => (
         <ul key={index} className="ws-board" data-board={index + 1}>
@@ -519,7 +534,7 @@ function Parked({
   projects,
   goals,
   activeCount,
-  doneCount,
+  slotsOpened,
   confirmId,
   onAsk,
   onReturn,
@@ -528,13 +543,13 @@ function Parked({
   projects: readonly Project[];
   goals: readonly Goal[];
   activeCount: number;
-  doneCount: number;
+  slotsOpened: number;
   confirmId: string | null;
   onAsk: (id: string | null) => void;
   onReturn: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
-  const limit = doneCount >= 3 ? 3 : doneCount >= 1 ? 2 : 1;
+  const limit = slotsOpened >= 3 ? 3 : slotsOpened >= 1 ? 2 : 1;
   const free = activeCount < limit;
   return (
     <ul data-workshop-view="parked">
@@ -545,7 +560,7 @@ function Parked({
             <ItemArt stage={drawnStage(project)} suffix={`park-${project.id}`} label={project.title} />
             <div>
               <p className="ws-thing__title">{project.title}</p>
-              <p className="ws-thing__meta">Стадия {drawnStage(project)} · выполнено {doneSteps} из {project.steps.length}</p>
+              <p className="ws-thing__meta">выполнено {doneSteps} из {project.steps.length}</p>
               <p className="ws-thing__meta">{projectMinutes(project, goals) > 0 ? WS.minutes(projectMinutes(project, goals)) : ""}</p>
               <button type="button" className="lx-btn lx-btn--primary lx-btn--sm" disabled={!free} onClick={() => onReturn(project.id)}>{WS.return}</button>
               {!free ? <p className="ws-step__meta">{WS.noSlot}</p> : null}

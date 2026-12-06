@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { App } from "../App";
+import { setLocale } from "../i18n/useI18n";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -17,6 +18,7 @@ describe("workshop place stays open onto the bench", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    setLocale("ru");
   });
 
   it("a done Workshop still has «Войти», and it opens the active project", async () => {
@@ -76,5 +78,34 @@ describe("workshop place stays open onto the bench", () => {
     fireEvent.click(screen.getByRole("button", { name: "Войти" }));
     const bench = await screen.findByText("Фонарь");
     expect(bench.closest("[data-workshop-view='bench']")?.textContent).toContain("Второй");
+  });
+
+  it("hebrew opens Proof and does not mount the bench", async () => {
+    setLocale("he");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/player") {
+        return json({
+          id: "p1",
+          nickname: "Игрок",
+          avatarConfig: DEFAULT_AVATAR_CONFIG,
+          progress: { xp: 0, level: 1, xpBySphere: {} },
+          today: { day: "2026-12-06", awarded: 0, awardCap: 5, ownAwarded: 0, ownAwardCap: 3 },
+        });
+      }
+      if (url === "/goals") return json([]);
+      if (url === "/room") return json({ placements: [] });
+      if (url === "/projects") return json([]);
+      return json({ error: "not found" }, 404);
+    }));
+    const view = render(<App />);
+    await screen.findByText(/מתוך 7|из 7/);
+    fireEvent.click(view.container.querySelector('.map-node[data-node="workshop"]')!);
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "להתחיל" }));
+    expect(view.container.querySelector("[data-workshop]")).toBeNull();
+    expect(sheet.textContent).not.toContain("Верстак");
+    expect(document.body.textContent).toMatch(/Proof/);
+    setLocale("ru");
   });
 });

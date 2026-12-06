@@ -95,6 +95,7 @@ export function App() {
   const [player, setPlayer] = useState<Player | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsNote, setProjectsNote] = useState<string | null>(null);
   const [bench, setBench] = useState(false);
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [tab, setTab] = useState<Tab>("map");
@@ -161,6 +162,7 @@ export function App() {
     setGoals(data.goals);
     setPlacements(data.placements);
     setProjects(data.projects);
+    setProjectsNote(data.projectsNote ?? null);
     if (data.player.avatarConfig) setDraft(data.player.avatarConfig);
     return data;
   }
@@ -257,6 +259,12 @@ export function App() {
   function enterPlace(id: MapNodeId) {
     if (id === "workshop") {
       setNodeId(null);
+      // Hebrew stays on the old Proof until a native speaker reviews the bench.
+      if (locale === "he") {
+        setBench(false);
+        setProof({ goal: null });
+        return;
+      }
       setBench(true);
       return;
     }
@@ -536,7 +544,7 @@ export function App() {
 
   /** Until the first /player answer: the header shows placeholders (scene19 / P3). */
   const loading = player === null;
-  const marks = player ? markWindow(goals.map((goal) => goal.completedAt), now) : null;
+  const marks = player ? markWindow([...goals.map((goal) => goal.completedAt), ...(player.keptMarks ?? [])], now) : null;
 
   if (helpOpen) {
     return <HelpScreen onBack={() => setHelpOpen(false)} russian={locale === "ru"} />;
@@ -670,9 +678,11 @@ export function App() {
             </Suspense>
           </section>
         ) : null}
-        {!loading && !building && tab === "map" && bench ? (
+        {!loading && !building && tab === "map" && bench && locale !== "he" ? (
           <WorkshopScreen
             projects={projects}
+            projectsNote={projectsNote}
+            slotsOpened={player?.slotsOpened}
             goals={shownGoals}
             level={level}
             now={new Date()}
@@ -767,7 +777,7 @@ export function App() {
             journal={
               <Suspense fallback={<ScreenFallback />}>
                 <TodayRecords goals={goals} now={new Date()} busy={busy} pendingId={pendingUndo} onUndo={(goal) => void undoRecord(goal)} onRedo={(goal) => void redoRecord(goal)} />
-                <WeekJournal goals={goals} now={new Date()} onNotice={say} />
+                <WeekJournal goals={shownGoals} now={new Date()} onNotice={say} />
               </Suspense>
             }
             onEdit={() => { setDraft(config); setBuilding(true); }}

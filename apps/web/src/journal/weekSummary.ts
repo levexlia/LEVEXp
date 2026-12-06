@@ -60,6 +60,11 @@ export function weekSummary(goals: readonly Goal[], offset: number, now: Date, o
   if (week.focusMinutes > 0) lines.push("", `Фокус за неделю: ${focusLabel(week.focusMinutes)}`);
 
   const records = weekRecords(goals, week);
+  const bench = records.filter((goal) => goal.benchLabel);
+  if (bench.length > 0) {
+    lines.push("", "Верстак");
+    for (const goal of bench) lines.push(`• ${goal.benchLabel}: «${goal.title}»`);
+  }
   const pinned = records.filter((goal) => goal.pinnedWhenDone === true);
   if (pinned.length > 0) {
     lines.push("", "Выполненное «Главное»");

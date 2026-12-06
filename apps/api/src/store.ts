@@ -19,6 +19,7 @@ import {
   noXpMessage,
   placeLockedMessage,
   playerDay,
+  playerDayOf,
   shiftDay,
   templateKeyOf,
   OWN_TEMPLATE_PREFIX,
@@ -57,9 +58,13 @@ import {
   checkResultNote,
   checkStepTitle,
   checkStepsInput,
+  doneProjectCount,
+  finishBlockCode,
   hasFreeSlot,
   nextStage,
+  projectUndoCode,
   PROJECT_ERRORS,
+  WORK_TEXT,
   PROJECTS_MAX,
   type Player,
   type PlayerProgress,
@@ -232,6 +237,11 @@ export function undoGoal(id: string): UndoResult | undefined {
   if (!goal) return undefined;
   if (goal.status !== "done") throw new GoalNotDone();
   if (!canUndo(goal, clock())) throw new UndoPastDay();
+  if (goal.projectId && goal.stepId) {
+    const project = projects.find((item) => item.id === goal.projectId);
+    const block = project ? projectUndoCode(project, goal.stepId) : null;
+    if (block) throw new ProjectRejected(WORK_TEXT[block], 409, block);
+  }
   const removedXp = grantedXp(goal);
   const next = cloneState();
   const nextGoal = next.goals.get(id)!;
@@ -353,6 +363,10 @@ interface StoreFile {
    * Deleting a goal or a project does not.
    */
   awards?: XpAward[];
+  /** Opened bench slots. Does not fall when a finished thing is deleted. Missing: seeded from finished things, not written on read. */
+  slotsOpened?: number;
+  /** Player days that stay marked after a done mission is deleted. */
+  keptMarks?: string[];
   /** Present after the first avatar generation. Older files omit it. */
   avatar?: {
     usage: { day: string; count: number };
@@ -368,6 +382,8 @@ interface MemoryState {
   avatar: AvatarBook;
   projects: Project[];
   awards: XpAward[];
+  slotsOpened: number;
+  keptMarks: string[];
 }
 
 // Single player, goals, and the virtual room. Null dataFile means in-memory (tests).
@@ -380,6 +396,8 @@ let player: Player = makePlayer();
 let avatar: AvatarBook = emptyAvatar();
 let projects: Project[] = [];
 let awards: XpAward[] = [];
+let slotsOpened = 0;
+let keptMarks: string[] = [];
 
 let clock: () => Date = () => new Date();
 
@@ -453,6 +471,8 @@ export function openStore(filePath: string | null): void {
         avatar: loaded.avatar,
         projects: loaded.projects,
         awards: loaded.awards,
+        slotsOpened: loaded.slotsOpened,
+        keptMarks: loaded.keptMarks,
       });
     } catch (err) {
       dataFile = previous;
@@ -468,6 +488,8 @@ export function openStore(filePath: string | null): void {
   avatar = loaded.avatar;
   projects = loaded.projects;
   awards = loaded.awards;
+  slotsOpened = loaded.slotsOpened;
+  keptMarks = loaded.keptMarks;
 }
 
 /** Replace memory with a new player and, when `seed` is true, the demo goals. Persists when a file is open. */
@@ -863,6 +885,8 @@ function freshState(seedGoals: boolean): MemoryState {
     avatar: emptyAvatar(),
     projects: [],
     awards: [],
+    slotsOpened: 0,
+    keptMarks: [],
   };
   if (seedGoals) {
     for (const demo of DEMO_GOALS) {
@@ -917,6 +941,8 @@ function cloneState(): MemoryState {
     },
     projects: projects.map(cloneProject),
     awards: awards.map((award) => ({ ...award })),
+    slotsOpened,
+    keptMarks: [...keptMarks],
   };
 }
 
@@ -931,6 +957,8 @@ function commitState(next: MemoryState): void {
   avatar = next.avatar;
   projects = next.projects;
   awards = next.awards;
+  slotsOpened = next.slotsOpened;
+  keptMarks = next.keptMarks;
 }
 
 function cloneGoal(goal: Goal): Goal {
@@ -997,7 +1025,7 @@ function storedPlayer(): Player {
 }
 
 function snapshot(): StoreFile {
-  return snapshotFrom({ player, goals, artifacts, room, avatar, projects, awards });
+  return snapshotFrom({ player, goals, artifacts, room, avatar, projects, awards, slotsOpened, keptMarks });
 }
 
 function snapshotFrom(state: MemoryState): StoreFile {
@@ -1022,6 +1050,8 @@ function snapshotFrom(state: MemoryState): StoreFile {
     room: { placements: state.room.placements.map((placement) => ({ ...placement })) },
     ...(state.projects.length > 0 ? { projects: state.projects.map(cloneProject) } : {}),
     ...(state.awards.length > 0 ? { awards: state.awards.map((award) => ({ ...award })) } : {}),
+    ...(state.slotsOpened > 0 ? { slotsOpened: state.slotsOpened } : {}),
+    ...(state.keptMarks.length > 0 ? { keptMarks: [...state.keptMarks] } : {}),
     ...(state.avatar.usageCount > 0 || state.avatar.candidates.length > 0
       ? {
         avatar: {
@@ -1075,6 +1105,8 @@ function readState(file: string): {
   avatar: AvatarBook;
   projects: Project[];
   awards: XpAward[];
+  slotsOpened: number;
+  keptMarks: string[];
   seededPlayer: boolean;
   migrated: boolean;
 } {
@@ -1106,6 +1138,12 @@ function readState(file: string): {
   const loadedAvatar = parseAvatar(file, data.avatar);
   const loadedProjects = parseProjects(file, data.projects);
   const loadedAwards = parseAwards(file, data.awards, loadedGoals);
+  const loadedSlots = typeof data.slotsOpened === "number" && Number.isFinite(data.slotsOpened)
+    ? Math.max(0, Math.floor(data.slotsOpened))
+    : doneProjectCount(loadedProjects);
+  const loadedMarks = Array.isArray(data.keptMarks)
+    ? data.keptMarks.filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day))
+    : [];
 
   let migrated = false;
   for (const goal of loadedGoals.values()) {
@@ -1125,6 +1163,8 @@ function readState(file: string): {
       avatar: loadedAvatar,
       projects: loadedProjects,
       awards: loadedAwards,
+      slotsOpened: loadedSlots,
+      keptMarks: loadedMarks,
       seededPlayer: true,
       migrated,
     };
@@ -1142,6 +1182,8 @@ function readState(file: string): {
     avatar: loadedAvatar,
     projects: loadedProjects,
     awards: loadedAwards,
+    slotsOpened: loadedSlots,
+    keptMarks: loadedMarks,
     seededPlayer: false,
     migrated,
   };
@@ -1420,10 +1462,12 @@ function cloneProject(project: Project): Project {
 /** A project rule failed. `statusCode` is 400 or 409. The message is the Russian text the UI shows. */
 export class ProjectRejected extends Error {
   readonly statusCode: 400 | 409;
-  constructor(message: string, statusCode: 400 | 409 = 400) {
+  readonly code?: string;
+  constructor(message: string, statusCode: 400 | 409 = 400, code?: string) {
     super(message);
     this.name = "ProjectRejected";
     this.statusCode = statusCode;
+    this.code = code;
   }
 }
 
@@ -1433,10 +1477,30 @@ function findProject(state: MemoryState, id: string): Project | undefined {
   return state.projects.find((project) => project.id === id);
 }
 
+function rejectIfParked(project: Project): void {
+  if (project.status === "parked") throw new ProjectRejected(WORK_TEXT.project_parked, 409, "project_parked");
+}
+
+function rememberMark(state: MemoryState, goal: Goal): void {
+  if (goal.status !== "done") return;
+  const day = playerDayOf(goal.completedAt);
+  if (!day || state.keptMarks.includes(day)) return;
+  state.keptMarks = [...state.keptMarks, day];
+}
+
+export function listKeptMarks(): readonly string[] {
+  return keptMarks;
+}
+
+export function slotsOpenedCount(): number {
+  return slotsOpened;
+}
+
 function applyStepDone(state: MemoryState, goal: Goal): void {
   if (!goal.projectId || !goal.stepId) return;
   const project = findProject(state, goal.projectId);
   if (!project || project.status === "done") return;
+  rejectIfParked(project);
   const step = project.steps.find((item) => item.id === goal.stepId);
   if (!step) return;
   step.status = "done";
@@ -1449,12 +1513,6 @@ function applyStepUndo(state: MemoryState, goal: Goal): void {
   if (!goal.projectId || !goal.stepId) return;
   const project = findProject(state, goal.projectId);
   if (!project || project.status === "done") return;
-  for (const other of project.steps) {
-    if (other.id === goal.stepId || other.status !== "doing") continue;
-    other.status = "todo";
-    if (other.goalId) state.goals.delete(other.goalId);
-    delete other.goalId;
-  }
   const step = project.steps.find((item) => item.id === goal.stepId);
   if (!step) return;
   step.status = "doing";
@@ -1474,7 +1532,7 @@ function applyStepDeleted(state: MemoryState, goal: Goal): void {
 }
 
 function assertSlot(state: MemoryState): void {
-  if (!hasFreeSlot(state.projects)) throw new ProjectRejected(PROJECT_ERRORS.noSlot, 409);
+  if (!hasFreeSlot(state.projects, state.slotsOpened)) throw new ProjectRejected(PROJECT_ERRORS.noSlot, 409, "no_slot");
 }
 
 function assertOwnRoom(state: MemoryState): void {
@@ -1571,6 +1629,12 @@ export function updateProject(id: string, patch: { title?: string; idea?: string
     else delete project.criteriaMet;
   }
   if (patch.status === "parked" && project.status === "active") {
+    for (const step of project.steps) {
+      if (step.status !== "doing") continue;
+      if (step.goalId) next.goals.delete(step.goalId);
+      step.status = "todo";
+      delete step.goalId;
+    }
     project.status = "parked";
     project.parkedAt = clock().toISOString();
   }
@@ -1590,6 +1654,7 @@ export function addProjectStep(id: string, title: string): Project | undefined {
   const next = cloneState();
   const project = findProject(next, id)!;
   if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  rejectIfParked(project);
   if (project.steps.length >= 12) throw new ProjectRejected(PROJECT_ERRORS.steps);
   project.steps.push({ id: randomUUID(), title: checked.value, status: "todo" });
   project.stage = nextStage(project.stage, project.steps);
@@ -1603,6 +1668,7 @@ export function renameProjectStep(id: string, stepId: string, title: string): Pr
   if (!projects.some((project) => project.id === id)) return undefined;
   const next = cloneState();
   const project = findProject(next, id)!;
+  rejectIfParked(project);
   const step = project.steps.find((item) => item.id === stepId);
   if (!step) return undefined;
   if (step.status !== "todo") throw new ProjectRejected(PROJECT_ERRORS.stepNotTodo);
@@ -1615,6 +1681,7 @@ export function removeProjectStep(id: string, stepId: string): Project | undefin
   if (!projects.some((project) => project.id === id)) return undefined;
   const next = cloneState();
   const project = findProject(next, id)!;
+  rejectIfParked(project);
   const step = project.steps.find((item) => item.id === stepId);
   if (!step) return undefined;
   if (step.status !== "todo") throw new ProjectRejected(PROJECT_ERRORS.stepNotTodo);
@@ -1631,6 +1698,7 @@ export function startProjectStep(id: string, stepId: string): { project: Project
   const next = cloneState();
   const project = findProject(next, id)!;
   if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  rejectIfParked(project);
   const step = project.steps.find((item) => item.id === stepId);
   if (!step) return undefined;
   if (project.steps.some((item) => item.status === "doing")) throw new ProjectRejected(PROJECT_ERRORS.alreadyDoing, 409);
@@ -1652,18 +1720,14 @@ export function finishProject(id: string, input: { resultNote: string; criteriaM
   const next = cloneState();
   const project = findProject(next, id)!;
   if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
-  if (!project.steps.some((step) => step.status === "done")) throw new ProjectRejected(PROJECT_ERRORS.noDoneStep);
-  for (const step of project.steps) {
-    if (step.status === "done") continue;
-    if (step.goalId) next.goals.delete(step.goalId);
-    step.status = "skipped";
-    delete step.goalId;
-    delete step.doneAt;
-  }
+  rejectIfParked(project);
+  const block = finishBlockCode(project.steps);
+  if (block) throw new ProjectRejected(WORK_TEXT[block], 400, block);
   project.status = "done";
   project.finishedAt = clock().toISOString();
   project.resultNote = note.value;
   project.stage = 4;
+  next.slotsOpened = Math.max(next.slotsOpened, doneProjectCount(next.projects));
   if (input.criteriaMet !== undefined) {
     const marks = readCriteria(input.criteriaMet);
     if (marks) project.criteriaMet = marks;
@@ -1684,6 +1748,7 @@ export function deleteProject(id: string): boolean {
   const removedGoals = new Set<string>();
   for (const goal of [...next.goals.values()]) {
     if (goal.projectId === id || (goal.stepId !== undefined && stepIds.has(goal.stepId))) {
+      rememberMark(next, goal);
       removedGoals.add(goal.id);
       next.goals.delete(goal.id);
     }

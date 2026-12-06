@@ -334,6 +334,7 @@ export {
   READY_WHEN_MAX,
   SHELF_SLOTS,
   PROJECT_ERRORS,
+  WORK_TEXT,
   activeProjectCount,
   checkIdea,
   checkProjectTitle,
@@ -346,8 +347,10 @@ export {
   doneProjectCount,
   THINGS_FILENAME,
   exportThings,
+  finishBlockCode,
   formatThingsFile,
   hasFreeSlot,
+  projectUndoCode,
   nextStage,
   publishedFrames,
   shelfBoards,
@@ -365,6 +368,7 @@ export type {
   ProjectStep,
   StepStatus,
   ThingsExport,
+  WorkCode,
 } from "./projects.js";
 export * from "./assistant.js";
 export * from "./daily.js";

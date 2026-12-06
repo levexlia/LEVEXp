@@ -1,5 +1,5 @@
 import { photosEnabled } from "./photos.js";
-import { todayAwards, type PlayerView } from "./store.js";
+import { listKeptMarks, slotsOpenedCount, todayAwards, type PlayerView } from "./store.js";
 
 export type PlayerAnswer = PlayerView & {
   /** Today's XP count by the daily rules (R-XP-6/7), player day in Asia/Jerusalem. */
@@ -9,6 +9,8 @@ export type PlayerAnswer = PlayerView & {
    * Missing or false means the teen default: those controls stay hidden.
    */
   photos: boolean;
+  keptMarks: string[];
+  slotsOpened: number;
 };
 
 /**
@@ -20,5 +22,7 @@ export function playerView(player: PlayerView): PlayerAnswer {
     ...player,
     today: todayAwards(),
     photos: photosEnabled(),
+    keptMarks: [...listKeptMarks()],
+    slotsOpened: slotsOpenedCount(),
   };
 }
