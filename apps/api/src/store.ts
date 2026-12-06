@@ -7,9 +7,10 @@ import {
   activeOwnCount,
   activeOwnLimitMessage,
   ACTIVE_OWN_MISSIONS_MAX,
+  awardsFromGoals,
   awardDecision,
   canUndo,
-  dailyLedger,
+  ledgerFromAwards,
   grantedXp,
   getLifeSphere,
   builtInTemplate,
@@ -66,6 +67,7 @@ import {
   type ProjectStage,
   type ProjectStep,
   type Room,
+  type XpAward,
 } from "@levex/domain";
 
 export const DEFAULT_DATA_FILE = "./data/levexp.json";
@@ -219,8 +221,9 @@ export interface UndoResult {
 
 /**
  * scene18 «Отменить»: takes back today's record of a goal. The goal is open again (`undoneAt`), the XP it
- * granted leaves totalXp / xpBySphere / level, and — since the daily ledger is derived from
- * today's done goals — its cap slot (5 a day, own 3) and its template-once-a-day mark come back.
+ * granted leaves totalXp / xpBySphere / level, and that goal's award is removed from the persisted
+ * ledger, so its cap slot (5 a day, own 3) and its template-once-a-day mark come back.
+ * Deleting the goal does not remove the award.
  * «Вернуть» is a plain new completion (POST /goals/:id/complete) under R-XP-5…10. Photos stay linked.
  */
 export function undoGoal(id: string): UndoResult | undefined {
@@ -240,7 +243,11 @@ export function undoGoal(id: string): UndoResult | undefined {
   delete nextGoal.focusMinutes;
   // P8: the «Главное» mark of the record leaves with it too.
   delete nextGoal.pinnedWhenDone;
-  if (removedXp > 0) next.player = playerWithXp(next.player, -removedXp, nextGoal.sphere);
+  if (removedXp > 0) {
+    next.player = playerWithXp(next.player, -removedXp, nextGoal.sphere);
+    const day = playerDay(clock());
+    next.awards = next.awards.filter((award) => !(award.goalId === id && award.day === day));
+  }
   applyStepUndo(next, nextGoal);
   commitState(next);
   return { goal: goals.get(id)!, progress: getProgress(), removedXp, today: todayAwards() };
@@ -339,6 +346,12 @@ interface StoreFile {
    * Reading does not write the key back. A later save omits it while the list is empty.
    */
   projects?: Project[];
+  /**
+   * XP awards for the cap. Optional. A file without the key is seeded once from today's goals.
+   * After that the cap is this list, not a fresh count of goals. «Отменить» drops that goal's award.
+   * Deleting a goal or a project does not.
+   */
+  awards?: XpAward[];
   /** Present after the first avatar generation. Older files omit it. */
   avatar?: {
     usage: { day: string; count: number };
@@ -353,6 +366,7 @@ interface MemoryState {
   room: Room;
   avatar: AvatarBook;
   projects: Project[];
+  awards: XpAward[];
 }
 
 // Single player, goals, and the virtual room. Null dataFile means in-memory (tests).
@@ -364,6 +378,7 @@ let room: Room = { placements: [] };
 let player: Player = makePlayer();
 let avatar: AvatarBook = emptyAvatar();
 let projects: Project[] = [];
+let awards: XpAward[] = [];
 
 let clock: () => Date = () => new Date();
 
@@ -436,6 +451,7 @@ export function openStore(filePath: string | null): void {
         room: loaded.room,
         avatar: loaded.avatar,
         projects: loaded.projects,
+        awards: loaded.awards,
       });
     } catch (err) {
       dataFile = previous;
@@ -450,6 +466,7 @@ export function openStore(filePath: string | null): void {
   room = loaded.room;
   avatar = loaded.avatar;
   projects = loaded.projects;
+  awards = loaded.awards;
 }
 
 /** Replace memory with a new player and, when `seed` is true, the demo goals. Persists when a file is open. */
@@ -651,7 +668,7 @@ function templateSource(id: string): { title: string; sphere?: LifeSphereId } | 
 
 /** Today's XP count for this player (R-XP-6/7), for GET /player and the complete answer. */
 export function todayAwards(): { day: string; awarded: number; awardCap: number; ownAwarded: number; ownAwardCap: number } {
-  return publicLedger(dailyLedger(listGoals(), clock()));
+  return publicLedger(ledgerFromAwards(awards, clock()));
 }
 
 function publicLedger(ledger: DailyLedger) {
@@ -721,7 +738,7 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
   let awarded = false;
   let reason: NoXpReason | undefined;
   if (first) {
-    const decision = awardDecision(nextGoal, dailyLedger([...next.goals.values()], clock()));
+    const decision = awardDecision(nextGoal, ledgerFromAwards(next.awards, clock()));
     const wasPinned = isPinnedOn(nextGoal, playerDay(clock()));
     nextGoal.status = "done";
     nextGoal.completedAt = clock().toISOString();
@@ -746,6 +763,12 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
       nextGoal.xpReward = amount;
       nextGoal.xpGranted = amount;
       next.player = playerWithXp(next.player, amount, nextGoal.sphere);
+      next.awards = [...next.awards, {
+        goalId: nextGoal.id,
+        day: playerDay(clock()),
+        xp: amount,
+        templateKey: templateKeyOf(nextGoal),
+      }];
       awarded = true;
     } else {
       // R-XP-6/7/10: recorded as done (journal, a mark for the day), totalXp / xpBySphere / level unchanged.
@@ -838,6 +861,7 @@ function freshState(seedGoals: boolean): MemoryState {
     room: { placements: [] },
     avatar: emptyAvatar(),
     projects: [],
+    awards: [],
   };
   if (seedGoals) {
     for (const demo of DEMO_GOALS) {
@@ -891,6 +915,7 @@ function cloneState(): MemoryState {
       candidates: avatar.candidates.map((candidate) => ({ ...candidate })),
     },
     projects: projects.map(cloneProject),
+    awards: awards.map((award) => ({ ...award })),
   };
 }
 
@@ -903,6 +928,7 @@ function commitState(next: MemoryState): void {
   room = next.room;
   avatar = next.avatar;
   projects = next.projects;
+  awards = next.awards;
 }
 
 function cloneGoal(goal: Goal): Goal {
@@ -969,7 +995,7 @@ function storedPlayer(): Player {
 }
 
 function snapshot(): StoreFile {
-  return snapshotFrom({ player, goals, artifacts, room, avatar, projects });
+  return snapshotFrom({ player, goals, artifacts, room, avatar, projects, awards });
 }
 
 function snapshotFrom(state: MemoryState): StoreFile {
@@ -993,6 +1019,7 @@ function snapshotFrom(state: MemoryState): StoreFile {
     artifacts: [...state.artifacts.values()].map((artifact) => ({ ...artifact })),
     room: { placements: state.room.placements.map((placement) => ({ ...placement })) },
     ...(state.projects.length > 0 ? { projects: state.projects.map(cloneProject) } : {}),
+    ...(state.awards.length > 0 ? { awards: state.awards.map((award) => ({ ...award })) } : {}),
     ...(state.avatar.usageCount > 0 || state.avatar.candidates.length > 0
       ? {
         avatar: {
@@ -1045,6 +1072,7 @@ function readState(file: string): {
   room: Room;
   avatar: AvatarBook;
   projects: Project[];
+  awards: XpAward[];
   seededPlayer: boolean;
   migrated: boolean;
 } {
@@ -1075,6 +1103,7 @@ function readState(file: string): {
   const loadedRoom = parseRoom(file, data.room, loadedArtifacts);
   const loadedAvatar = parseAvatar(file, data.avatar);
   const loadedProjects = parseProjects(file, data.projects);
+  const loadedAwards = parseAwards(file, data.awards, loadedGoals);
 
   let migrated = false;
   for (const goal of loadedGoals.values()) {
@@ -1093,6 +1122,7 @@ function readState(file: string): {
       room: loadedRoom,
       avatar: loadedAvatar,
       projects: loadedProjects,
+      awards: loadedAwards,
       seededPlayer: true,
       migrated,
     };
@@ -1109,6 +1139,7 @@ function readState(file: string): {
     room: loadedRoom,
     avatar: loadedAvatar,
     projects: loadedProjects,
+    awards: loadedAwards,
     seededPlayer: false,
     migrated,
   };
@@ -1648,12 +1679,34 @@ export function deleteProject(id: string): boolean {
   const next = cloneState();
   const project = findProject(next, id)!;
   const stepIds = new Set(project.steps.map((step) => step.id));
+  const removedGoals = new Set<string>();
   for (const goal of [...next.goals.values()]) {
-    if (goal.projectId === id || (goal.stepId !== undefined && stepIds.has(goal.stepId))) next.goals.delete(goal.id);
+    if (goal.projectId === id || (goal.stepId !== undefined && stepIds.has(goal.stepId))) {
+      removedGoals.add(goal.id);
+      next.goals.delete(goal.id);
+    }
+  }
+  for (const artifact of next.artifacts.values()) {
+    if (artifact.goalId !== undefined && removedGoals.has(artifact.goalId)) delete artifact.goalId;
   }
   next.projects = next.projects.filter((item) => item.id !== id);
   commitState(next);
   return true;
+}
+
+function parseAwards(file: string, value: unknown, loadedGoals: Map<string, Goal>): XpAward[] {
+  // Missing key: seed once from the goals that are still done today. A present key, even [], is kept as stored.
+  if (value === undefined) return awardsFromGoals([...loadedGoals.values()], clock());
+  if (!Array.isArray(value)) throw storeError(file, "awards must be an array");
+  return value.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw storeError(file, `invalid award at ${index}`);
+    const raw = entry as Record<string, unknown>;
+    if (typeof raw.goalId !== "string" || raw.goalId.length === 0) throw storeError(file, `award ${index} missing goalId`);
+    if (typeof raw.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.day)) throw storeError(file, `award ${index} has invalid day`);
+    if (typeof raw.xp !== "number" || !Number.isFinite(raw.xp) || raw.xp <= 0) throw storeError(file, `award ${index} has invalid xp`);
+    if (raw.templateKey !== null && typeof raw.templateKey !== "string") throw storeError(file, `award ${index} has invalid templateKey`);
+    return { goalId: raw.goalId, day: raw.day, xp: raw.xp, templateKey: typeof raw.templateKey === "string" ? raw.templateKey : null };
+  });
 }
 
 function parseProjects(file: string, value: unknown): Project[] {

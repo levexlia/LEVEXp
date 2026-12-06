@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { exportThings, LIFE_SPHERE_IDS, PROJECT_STEP_TITLE_MAX, READY_WHEN_MAX } from "@levex/domain";
+import { formatThingsFile, LIFE_SPHERE_IDS, PROJECT_STEP_TITLE_MAX, READY_WHEN_MAX, THINGS_FILENAME } from "@levex/domain";
 import {
   GoalLimitReached,
   PlaceLocked,
@@ -17,8 +17,8 @@ import {
   type NewProjectInput,
 } from "./store.js";
 
-/** File name for the device download. Never includes a nickname. */
-export const EXPORT_FILENAME = "levex-verstak.json";
+/** Same file the browser writes. Never includes a nickname. */
+export const EXPORT_FILENAME = THINGS_FILENAME;
 
 const stepBody = {
   type: "object",
@@ -41,10 +41,11 @@ export function registerProjectRoutes(app: FastifyInstance): void {
 
   // Registered before /projects/:id so "export" is not read as an id.
   app.get("/projects/export", async (_req, reply) => {
-    const body = exportThings(listProjects(), listGoals());
+    const body = formatThingsFile(listProjects(), listGoals());
     return reply
       .header("content-disposition", `attachment; filename="${EXPORT_FILENAME}"`)
       .header("cache-control", "no-store")
+      .type("text/plain; charset=utf-8")
       .send(body);
   });
 

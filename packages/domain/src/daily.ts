@@ -259,7 +259,57 @@ export interface DailyLedger {
   goalIds: Set<string>;
 }
 
-/** What today (player day of `now`) has already granted. */
+/**
+ * One XP award that already happened. The cap is counted from these records, not by
+ * scanning whichever goals are still in the file. Deleting a goal does not delete its award.
+ * «Отменить» removes the award for that goal on purpose (the XP is taken back).
+ */
+export interface XpAward {
+  goalId: string;
+  /** Player day `YYYY-MM-DD` (Asia/Jerusalem). */
+  day: string;
+  /** XP granted. Always greater than 0. A completion without XP is not an award. */
+  xp: number;
+  /** Template key, or null when the mission is the player's own. */
+  templateKey: string | null;
+}
+
+/** Awards implied by goals that are still done today. Used once, when an old file has no `awards` key. */
+export function awardsFromGoals(goals: readonly DailyGoal[], now: Date): XpAward[] {
+  const day = playerDay(now);
+  const awards: XpAward[] = [];
+  for (const goal of goals) {
+    if (goal.status !== "done" || playerDayOf(goal.completedAt) !== day) continue;
+    const xp = grantedXp(goal);
+    if (xp <= 0) continue;
+    awards.push({ goalId: goal.id, day, xp, templateKey: templateKeyOf(goal) });
+  }
+  return awards;
+}
+
+/** Cap for `now`, counted only from persisted awards. Goals are not read. */
+export function ledgerFromAwards(awards: readonly XpAward[], now: Date): DailyLedger {
+  const day = playerDay(now);
+  const ledger: DailyLedger = {
+    day,
+    awarded: 0,
+    ownAwarded: 0,
+    awardCap: DAILY_AWARD_CAP,
+    ownAwardCap: DAILY_OWN_AWARD_CAP,
+    templates: new Set(),
+    goalIds: new Set(),
+  };
+  for (const award of awards) {
+    if (award.day !== day || award.xp <= 0) continue;
+    ledger.awarded += 1;
+    ledger.goalIds.add(award.goalId);
+    if (award.templateKey) ledger.templates.add(award.templateKey);
+    else ledger.ownAwarded += 1;
+  }
+  return ledger;
+}
+
+/** What today (player day of `now`) has already granted. Derived from goals; the server cap does not use this. */
 export function dailyLedger(goals: readonly DailyGoal[], now: Date): DailyLedger {
   const day = playerDay(now);
   const ledger: DailyLedger = {

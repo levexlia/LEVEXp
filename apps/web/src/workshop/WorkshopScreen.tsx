@@ -17,6 +17,7 @@ import {
   buildThingsFile,
   downloadText,
   drawnStage,
+  forgetReadyMoment,
   projectMinutes,
   shelfBoards,
   shelfDate,
@@ -25,6 +26,7 @@ import {
   stepXpLabel,
   takeReadyMoment,
 } from "./model";
+import type { DailyLedger } from "@levex/domain";
 
 type View = "bench" | "new" | "edit" | "add" | "result" | "shelf" | "parked" | "export";
 
@@ -41,6 +43,7 @@ export function WorkshopScreen({
   onActivity,
   onComplete,
   onQuickProof,
+  capLedger,
 }: {
   projects: readonly Project[];
   goals: readonly Goal[];
@@ -54,6 +57,8 @@ export function WorkshopScreen({
   onActivity: (goal: Goal) => void;
   onComplete: (goalId: string) => void;
   onQuickProof: () => void;
+  /** Server cap, merged so a deleted goal cannot make the card promise XP again. */
+  capLedger?: DailyLedger;
 }) {
   const [view, setView] = useState<View>("bench");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -107,6 +112,7 @@ export function WorkshopScreen({
             onFinish={() => { setMenu(false); setView("result"); }}
             onError={setError}
             doneCount={done.length}
+            capLedger={capLedger}
           />
         ) : (
           <Empty onCreate={() => setView("new")} onShelf={() => setView("shelf")} onQuickProof={onQuickProof} doneCount={done.length} />
@@ -142,7 +148,7 @@ export function WorkshopScreen({
           parkedCount={parked.length}
           confirmId={confirmId}
           onAsk={setConfirmId}
-          onDelete={(id) => void run(async () => { await deleteProject(id); setConfirmId(null); })}
+          onDelete={(id) => void run(async () => { await deleteProject(id); forgetReadyMoment(id, safeStorage()); setConfirmId(null); })}
         />
       ) : null}
       {view === "parked" ? (
@@ -154,7 +160,7 @@ export function WorkshopScreen({
           confirmId={confirmId}
           onAsk={setConfirmId}
           onReturn={(id) => void run(async () => { await updateProject(id, { status: "active" }); setView("bench"); setFocusId(id); })}
-          onDelete={(id) => void run(async () => { await deleteProject(id); setConfirmId(null); })}
+          onDelete={(id) => void run(async () => { await deleteProject(id); forgetReadyMoment(id, safeStorage()); setConfirmId(null); })}
         />
       ) : null}
       {view === "export" ? <ExportPanel projects={projects} goals={goals} /> : null}
@@ -208,6 +214,7 @@ function Bench({
   onFinish,
   onError,
   doneCount,
+  capLedger,
 }: {
   project: Project;
   projects: readonly Project[];
@@ -227,6 +234,7 @@ function Bench({
   onFinish: () => void;
   onError: (message: string) => void;
   doneCount: number;
+  capLedger?: DailyLedger;
 }) {
   const stage = drawnStage(project);
   const benchStage = (stage > 3 ? 3 : stage) as 0 | 1 | 2 | 3;
@@ -235,7 +243,7 @@ function Bench({
   const doing = project.steps.find((step) => step.status === "doing") ?? project.steps.find((step) => step.status === "todo");
   const index = doing ? project.steps.findIndex((step) => step.id === doing.id) + 1 : project.steps.length;
   const goal = doing ? goals.find((item) => item.stepId === doing.id && item.status === "open") : undefined;
-  const xp = stepXpLabel(goal, goals, now);
+  const xp = stepXpLabel(goal, goals, now, capLedger);
   const visible = project.steps.slice(0, 4);
   const rest = project.steps.length - visible.length;
 

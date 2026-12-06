@@ -57,6 +57,7 @@ import { HintBubble, hintRobotSrc } from "./assistant/HintBubble";
 import { Check, PhotoPick, Toast } from "./Controls";
 import { HomeMap, mapStates } from "./HomeMap";
 import { WorkshopScreen } from "./workshop/WorkshopScreen";
+import { mergeCapLedger } from "./workshop/model";
 import { EmptyState, MissionsView, TodayPanel, type MissionActions } from "./Missions";
 import { AfterMission, type AfterMissionInfo } from "./daily/AfterMission";
 import { availableOn, planChips, placeForSphere, pinnedToday, todayBoard, xpHint, type MissionFilter, type PlanChip } from "./map/missions";
@@ -683,6 +684,7 @@ export function App() {
             onActivity={setActivity}
             onComplete={(id) => void finish(id)}
             onQuickProof={() => setProof({ goal: null })}
+            capLedger={mergeCapLedger(shownGoals, new Date(), player?.today)}
           />
         ) : null}
         {!loading && !building && tab === "map" && !bench ? (

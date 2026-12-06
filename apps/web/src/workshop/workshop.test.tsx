@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@levex/domain";
+import type { DailyLedger, Project } from "@levex/domain";
 import type { Goal } from "../api";
-import { ReadyMoment, ShowLive } from "./moments";
+import { ReadyMoment } from "./moments";
 import { WorkshopScreen } from "./WorkshopScreen";
 import { WS } from "./copy";
 import { HE_WORKSHOP_DRAFT, HEBREW_DRAFT_STATUS } from "./he-draft";
-import { THINGS_FILENAME, buildThingsFile, stepXpLabel } from "./model";
+import { READY_SEEN_KEY, THINGS_FILENAME, buildThingsFile, stepXpLabel } from "./model";
 
 const now = new Date("2026-12-06T10:00:00.000Z");
 
@@ -27,7 +27,7 @@ function goal(patch: Partial<Goal> = {}): Goal {
   return { id: "g1", title: "Сложить бумагу", sphere: "creativity", xpReward: 10, status: "open", projectId: "p1", stepId: "s1", ...patch };
 }
 
-function screenOf(projects: Project[], goals: Goal[] = [goal()]) {
+function screenOf(projects: Project[], goals: Goal[] = [goal()], capLedger?: DailyLedger) {
   return render(
     <WorkshopScreen
       projects={projects}
@@ -42,6 +42,7 @@ function screenOf(projects: Project[], goals: Goal[] = [goal()]) {
       onActivity={() => undefined}
       onComplete={() => undefined}
       onQuickProof={() => undefined}
+      capLedger={capLedger}
     />,
   );
 }
@@ -126,7 +127,7 @@ describe("workbench screens", () => {
     opener.remove();
   });
 
-  it("opening and closing «Показать вживую» sends no request and writes nothing", () => {
+  it("opening and closing «Показать вживую» from the shelf sends no request and writes nothing", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const before = JSON.stringify(localStorage);
@@ -138,13 +139,50 @@ describe("workbench screens", () => {
       finishedAt: "2026-12-06T09:00:00.000Z",
       steps: [{ id: "s1", title: "Сложить", status: "done" }],
     });
-    const { unmount } = render(<ShowLive project={done} minutes={12} onClose={() => undefined} />);
+    screenOf([done], []);
+    fireEvent.click(screen.getByRole("button", { name: /Полка/ }));
+    fireEvent.click(screen.getByRole("button", { name: WS.show }));
     expect(screen.getByText(WS.showNote)).toBeTruthy();
     expect(screen.queryByText(/мам|поделиться|qr/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: WS.close }));
-    unmount();
+    expect(screen.queryByText(WS.showNote)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(JSON.stringify(localStorage)).toBe(before);
+  });
+
+  it("an open step says «без XP» when the cap is already used, even if those goals are gone", () => {
+    const ledger: DailyLedger = {
+      day: "2026-12-06",
+      awarded: 3,
+      ownAwarded: 3,
+      awardCap: 5,
+      ownAwardCap: 3,
+      templates: new Set(),
+      goalIds: new Set(["gone-1", "gone-2", "gone-3"]),
+    };
+    const view = screenOf([project({ id: "p1", status: "active", stage: 1 })], [goal()], ledger);
+    expect(view.container.querySelector("[data-xp]")?.textContent).toBe("без XP");
+    expect(view.container.querySelector("[data-xp]")?.className).toContain("is-quiet");
+  });
+
+  it("deleting a thing drops its ready-moment mark", async () => {
+    localStorage.setItem(READY_SEEN_KEY, JSON.stringify(["p1", "keep"]));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/projects/p1" && init?.method === "DELETE") return new Response(null, { status: 204 });
+      return new Response("no", { status: 500 });
+    }));
+    const done = project({
+      id: "p1",
+      status: "done",
+      stage: 4,
+      finishedAt: "2026-12-06T09:00:00.000Z",
+      steps: [{ id: "s1", title: "Сложить", status: "done" }],
+    });
+    screenOf([done], []);
+    fireEvent.click(screen.getByRole("button", { name: /Полка/ }));
+    fireEvent.click(screen.getByRole("button", { name: WS.remove }));
+    fireEvent.click(screen.getByRole("button", { name: WS.yesDelete }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(READY_SEEN_KEY) ?? "[]")).toEqual(["keep"]));
   });
 
   it("the device file has the thing and not the nickname, player id, notes or chat", () => {

@@ -2,6 +2,7 @@
  * «Первый верстак» (core-v1, шаг 1). Pure rules. XP is not decided here:
  * a step is an ordinary own mission, and these functions never touch it.
  */
+import { playerDdMm } from "./daily.js";
 import type { LifeSphereId } from "./index.js";
 
 export const PROJECT_TITLE_MAX = 60;
@@ -230,9 +231,30 @@ export interface ExportedProject {
   steps: ExportedStep[];
 }
 
-/** Device file. No player id, nickname, reflection notes, or assistant chat. */
+/** Device file. No player id, nickname, reflection notes, or assistant chat. `idea` is included when the player wrote one. */
 export interface ThingsExport {
   projects: ExportedProject[];
+}
+
+/** One file for the device and for `GET /projects/export`. Readable lines, then JSON. */
+export const THINGS_FILENAME = "levex-verstak.txt";
+
+export function formatThingsFile(projects: readonly Project[], goals: readonly ExportGoal[]): string {
+  const data = exportThings(projects, goals);
+  const lines = ["Вещи с верстака", ""];
+  data.projects.forEach((project, index) => {
+    lines.push(`${index + 1}. ${project.title}`);
+    if (project.idea) lines.push(`Что хочу получить: ${project.idea}`);
+    if (project.finishedAt) lines.push(`Готово: ${playerDdMm(project.finishedAt) ?? ""}`);
+    else lines.push(`Создано: ${playerDdMm(project.createdAt) ?? ""}`);
+    const minutes = project.minutes ?? 0;
+    lines.push(`Шагов ${project.steps.length}${minutes > 0 ? `, минут ${minutes}` : ""}`);
+    if (project.resultNote) lines.push(`Результат: ${project.resultNote}`);
+    if (project.readyWhen) lines.push(`Признаки: ${project.readyWhen.join("; ")}`);
+    lines.push("");
+  });
+  lines.push("---", JSON.stringify(data, null, 2));
+  return lines.join("\n");
 }
 
 export interface ExportGoal {

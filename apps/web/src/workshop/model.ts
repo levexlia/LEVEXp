@@ -2,18 +2,19 @@ import {
   awardDecision,
   dailyLedger,
   displayStage,
-  exportThings,
+  formatThingsFile,
   playerDdMm,
   shelfBoards,
   shelfHeading,
-  type ExportGoal,
+  THINGS_FILENAME,
+  type DailyLedger,
   type LifeSphereId,
   type Project,
   type ProjectStage,
 } from "@levex/domain";
 import type { Goal } from "../api";
 
-export const THINGS_FILENAME = "levex-verstak.txt";
+export { THINGS_FILENAME };
 export const READY_SEEN_KEY = "levex.workshop.ready";
 
 /** One silhouette. The sphere only changes the tint token. */
@@ -41,6 +42,7 @@ export function stepXpLabel(
   goal: Pick<Goal, "id" | "title" | "sphere" | "status" | "xpReward" | "xpGranted" | "templateId" | "completedAt"> | undefined,
   goals: readonly Goal[],
   now: Date,
+  ledger?: DailyLedger,
 ): { text: "+10 XP" | "без XP"; quiet: boolean } {
   if (goal && goal.status === "done") {
     const granted = goal.xpGranted ?? 0;
@@ -53,8 +55,34 @@ export function stepXpLabel(
     status: "open" as const,
     xpReward: 10,
   };
-  const decision = awardDecision(probe, dailyLedger(goals, now));
+  const decision = awardDecision(probe, ledger ?? dailyLedger(goals, now));
   return decision.award ? { text: "+10 XP", quiet: false } : { text: "без XP", quiet: true };
+}
+
+/**
+ * Cap the screen may show. Counts already stored on the server are kept even when the goals
+ * that earned them were deleted. Goal rows can only add a count, never lower the server's.
+ */
+export function mergeCapLedger(
+  goals: readonly Goal[],
+  now: Date,
+  today?: { awarded: number; awardCap: number; ownAwarded: number; ownAwardCap: number; templates?: readonly string[]; goalIds?: readonly string[] } | null,
+): DailyLedger {
+  const fromGoals = dailyLedger(goals, now);
+  if (!today) return fromGoals;
+  const templates = new Set(fromGoals.templates);
+  for (const key of today.templates ?? []) templates.add(key);
+  const goalIds = new Set(fromGoals.goalIds);
+  for (const id of today.goalIds ?? []) goalIds.add(id);
+  return {
+    day: fromGoals.day,
+    awarded: Math.max(fromGoals.awarded, today.awarded),
+    ownAwarded: Math.max(fromGoals.ownAwarded, today.ownAwarded),
+    awardCap: today.awardCap || fromGoals.awardCap,
+    ownAwardCap: today.ownAwardCap || fromGoals.ownAwardCap,
+    templates,
+    goalIds,
+  };
 }
 
 export function projectMinutes(project: Project, goals: readonly Goal[]): number {
@@ -73,21 +101,25 @@ export function shelfDate(iso: string | undefined): string {
 export { shelfBoards, shelfHeading };
 
 export function buildThingsFile(projects: readonly Project[], goals: readonly Goal[]): { filename: string; text: string } {
-  const data = exportThings(projects, goals as readonly ExportGoal[]);
-  const lines = ["Вещи с верстака", ""];
-  data.projects.forEach((project, index) => {
-    lines.push(`${index + 1}. ${project.title}`);
-    if (project.finishedAt) lines.push(`Готово: ${shelfDate(project.finishedAt)}`);
-    else lines.push(`Создано: ${shelfDate(project.createdAt)}`);
-    const steps = project.steps.length;
-    const minutes = project.minutes ?? 0;
-    lines.push(`Шагов ${steps}${minutes > 0 ? `, минут ${minutes}` : ""}`);
-    if (project.resultNote) lines.push(`Результат: ${project.resultNote}`);
-    if (project.readyWhen) lines.push(`Признаки: ${project.readyWhen.join("; ")}`);
-    lines.push("");
-  });
-  lines.push("---", JSON.stringify(data, null, 2));
-  return { filename: THINGS_FILENAME, text: lines.join("\n") };
+  return { filename: THINGS_FILENAME, text: formatThingsFile(projects, goals) };
+}
+
+/** Drop one project from the «ready moment was shown» list. Other ids stay. */
+export function forgetReadyMoment(projectId: string, store: Pick<Storage, "getItem" | "setItem"> | null): void {
+  if (!store) return;
+  let seen: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(store.getItem(READY_SEEN_KEY) ?? "[]");
+    if (Array.isArray(parsed)) seen = parsed.filter((item): item is string => typeof item === "string");
+  } catch {
+    seen = [];
+  }
+  if (!seen.includes(projectId)) return;
+  try {
+    store.setItem(READY_SEEN_KEY, JSON.stringify(seen.filter((id) => id !== projectId)));
+  } catch {
+    // The thing is still deleted on the server. The moment may show once more on this device.
+  }
 }
 
 /** True the first time this project is finished on this device. No nickname in the key. */

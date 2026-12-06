@@ -2,13 +2,13 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CARD_L3 } from "@levex/domain";
+import { CARD_L3, formatThingsFile } from "@levex/domain";
 import { buildApp } from "./app.js";
 import { systemPrompt } from "./assistant/prompt.js";
 import { readPlayerContext } from "./assistant/context.js";
 import { EXPORT_FILENAME } from "./projectRoutes.js";
 import * as prefilter from "./safety/prefilter.js";
-import { getPlayer, getProgress, listGoals, openStore, resetStore, setClockForTests, updatePlayer } from "./store.js";
+import { getPlayer, getProgress, listArtifacts, listGoals, openStore, resetStore, setClockForTests, updatePlayer } from "./store.js";
 
 const app = () => buildApp({ logger: false });
 type Res = Awaited<ReturnType<ReturnType<typeof buildApp>["inject"]>>;
@@ -289,10 +289,17 @@ describe("projects", () => {
     expect(EXPORT_FILENAME).not.toContain("Лия");
     expect(readdirSync(dir).sort()).toEqual(before);
     expect(readFileSync(file, "utf8")).toBe(beforeBody);
-    const body = res.json();
+    const bodyText = res.body;
+    expect(bodyText).toBe(formatThingsFile(
+      (await app().inject({ method: "GET", url: "/projects" })).json(),
+      listGoals(),
+    ));
+    expect(bodyText).toContain("Что хочу получить: Хочу свет");
+    const body = JSON.parse(bodyText.slice(bodyText.lastIndexOf("\n---\n") + "\n---\n".length)) as { projects: Array<Record<string, unknown>> };
     const dumped = JSON.stringify(body);
     expect(body.projects[0]).toMatchObject({
       title: "Фонарь",
+      idea: "Хочу свет",
       resultNote: "Свет есть",
       readyWhen: ["Светит"],
       criteriaMet: [true],
@@ -303,9 +310,9 @@ describe("projects", () => {
     expect(dumped).not.toContain("nickname");
     expect(dumped).not.toContain("reflection");
     await app().inject({ method: "DELETE", url: `/projects/${created.id}` });
-    const afterDelete = (await app().inject({ method: "GET", url: "/projects/export" })).json();
-    expect(afterDelete.projects).toEqual([]);
-    expect(JSON.stringify(afterDelete)).not.toContain("Фонарь");
+    const afterDelete = (await app().inject({ method: "GET", url: "/projects/export" })).body;
+    expect(afterDelete).toContain("\"projects\": []");
+    expect(afterDelete).not.toContain("Фонарь");
   });
 
   it("stores no role, link, photo or contact fields", async () => {
@@ -328,5 +335,123 @@ describe("projects", () => {
     const back = await app().inject({ method: "PATCH", url: `/projects/${project.id}`, payload: { status: "active" } });
     expect(back.statusCode).toBe(409);
     expect(back.json().error).toMatch(/место/);
+  });
+
+  async function checkThree(titles = ["А", "Б", "В", "Г"]) {
+    const created = (await post("/projects", { title: `Вещь ${titles.join("")}${Math.random()}`, steps: titles.map((title) => ({ title })) })).json() as {
+      id: string;
+      steps: Array<{ id: string }>;
+    };
+    const granted: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const goal = listGoals().find((item) => item.projectId === created.id && item.status === "open");
+      expect(goal).toBeTruthy();
+      const done = await post(`/goals/${goal!.id}/complete`);
+      granted.push(done.json().goal.xpGranted as number);
+      if (index < 2) {
+        const next = created.steps[index + 1]!;
+        expect((await post(`/projects/${created.id}/steps/${next.id}/start`)).statusCode).toBe(201);
+      }
+    }
+    return { id: created.id, granted };
+  }
+
+  it("deleting a project does not refill the own cap, the next day does", async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const { id, granted } = await checkThree([`А${round}`, `Б${round}`, `В${round}`, `Г${round}`]);
+      expect(granted).toEqual(round === 0 ? [10, 10, 10] : [0, 0, 0]);
+      expect((await app().inject({ method: "DELETE", url: `/projects/${id}` })).statusCode).toBe(204);
+      expect(getProgress().xp).toBe(30);
+      expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(3);
+    }
+    setClockForTests(() => new Date("2026-12-07T08:00:00.000Z"));
+    const next = await checkThree(["День", "Два", "Три", "Четыре"]);
+    expect(next.granted).toEqual([10, 10, 10]);
+    expect(getProgress().xp).toBe(60);
+  });
+
+  it("deleting one mission at a time and uncheck/recheck stay inside the cap", async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const created = (await post("/projects", { title: `Одна ${round}`, steps: [{ title: "Шаг" }] })).json();
+      const goal = listGoals().find((item) => item.projectId === created.id && item.status === "open")!;
+      const done = await post(`/goals/${goal.id}/complete`);
+      expect(done.json().goal.xpGranted).toBe(round < 3 ? 10 : 0);
+      expect((await app().inject({ method: "DELETE", url: `/goals/${goal.id}` })).statusCode).toBe(409);
+      expect((await app().inject({ method: "DELETE", url: `/projects/${created.id}` })).statusCode).toBe(204);
+      expect(getProgress().xp).toBe(Math.min(30, (round + 1) * 10));
+    }
+    expect(getProgress().xp).toBe(30);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(3);
+
+    const own: string[] = [];
+    for (const title of ["1", "2", "3", "4"]) {
+      const res = await post("/goals", { title, sphere: "health" });
+      own.push(res.json().id as string);
+    }
+    for (const id of own.slice(0, 3)) expect((await post(`/goals/${id}/complete`)).json().goal.xpGranted).toBe(0);
+    for (let round = 0; round < 6; round += 1) {
+      for (const id of own.slice(0, 3)) {
+        expect((await post(`/goals/${id}/undo`)).json().removedXp).toBe(0);
+        expect((await post(`/goals/${id}/complete`)).json().goal.xpGranted).toBe(0);
+      }
+      expect(getProgress().xp).toBe(30);
+    }
+  });
+
+  it("seeds today's awards from an old file once and does not seed again when the key is present", async () => {
+    const file = tempFile();
+    const goals = [1, 2, 3].map((n) => ({
+      id: `g${n}`,
+      title: `Дело ${n}`,
+      sphere: "health",
+      xpReward: 10,
+      xpGranted: 10,
+      status: "done",
+      completedAt: "2026-12-06T08:00:00.000Z",
+    }));
+    writeFileSync(file, `${JSON.stringify({
+      version: 1,
+      player: { id: "p", nickname: "Игрок", createdAt: "2026-12-01T00:00:00.000Z", progression: { level: 1, totalXp: 30, xpBySphere: { health: 30 } } },
+      goals,
+      artifacts: [],
+      room: { placements: [] },
+    }, null, 2)}\n`);
+    const before = readFileSync(file, "utf8");
+    openStore(file);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(3);
+    expect(readFileSync(file, "utf8")).toBe(before);
+    expect((await post("/goals", { title: "Новая", sphere: "health" })).statusCode).toBe(201);
+    const saved = JSON.parse(readFileSync(file, "utf8")) as { awards: Array<{ goalId: string }> };
+    expect(saved.awards.map((award) => award.goalId).sort()).toEqual(["g1", "g2", "g3"]);
+
+    const empty = tempFile();
+    writeFileSync(empty, JSON.stringify({
+      version: 1,
+      awards: [],
+      player: { id: "p2", nickname: "Игрок", createdAt: "2026-12-01T00:00:00.000Z", progression: { level: 1, totalXp: 10, xpBySphere: { health: 10 } } },
+      goals: [{ id: "old", title: "Старое", sphere: "health", xpReward: 10, xpGranted: 10, status: "done", completedAt: "2026-12-06T08:00:00.000Z" }],
+      artifacts: [],
+      room: { placements: [] },
+    }));
+    openStore(empty);
+    expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(0);
+  });
+
+  it("deleting a project clears a linked photo and keeps the award", async () => {
+    process.env.LEVEX_PHOTOS = "1";
+    try {
+      const project = (await create(["Сложить"])).json();
+      const goal = listGoals().find((item) => item.projectId === project.id)!;
+      await post(`/goals/${goal.id}/complete`);
+      const photo = await post("/artifacts", { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: goal.id });
+      expect(photo.statusCode).toBe(201);
+      const xp = getProgress().xp;
+      expect((await app().inject({ method: "DELETE", url: `/projects/${project.id}` })).statusCode).toBe(204);
+      expect(getProgress().xp).toBe(xp);
+      expect(listArtifacts()[0]?.goalId).toBeUndefined();
+      expect((await app().inject({ method: "GET", url: "/player" })).json().today.ownAwarded).toBe(1);
+    } finally {
+      delete process.env.LEVEX_PHOTOS;
+    }
   });
 });
