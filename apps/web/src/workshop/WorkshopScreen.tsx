@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { LIFE_SPHERES, lockedPlaceFor, type LifeSphereId, type Project } from "@levex/domain";
+import { LIFE_SPHERES, lockedPlaceFor, slotLimit, type LifeSphereId, type Project } from "@levex/domain";
 import {
   addProjectStep,
   createProject,
   deleteProject,
+  deleteProjectStep,
   errorMessage,
   finishProject,
   startProjectStep,
@@ -115,6 +116,7 @@ export function WorkshopScreen({
             onEdit={() => setView("edit")}
             onPark={() => void run(async () => { await updateProject(current.id, { status: "parked" }); setMenu(false); })}
             onFinish={() => { setMenu(false); setView("result"); }}
+            onRemoveStep={(stepId) => void run(async () => { await deleteProjectStep(current.id, stepId); })}
             onError={setError}
             doneCount={done.length}
             parkedCount={parked.length}
@@ -219,6 +221,7 @@ function Bench({
   onEdit,
   onPark,
   onFinish,
+  onRemoveStep,
   onError,
   doneCount,
   parkedCount,
@@ -241,6 +244,7 @@ function Bench({
   onEdit: () => void;
   onPark: () => void;
   onFinish: () => void;
+  onRemoveStep: (stepId: string) => void;
   onError: (message: string) => void;
   doneCount: number;
   parkedCount: number;
@@ -258,6 +262,8 @@ function Bench({
   const stepsDone = project.steps.filter((step) => step.status === "done").length;
   const allDone = project.steps.every((step) => step.status === "done");
   const canClose = allDone && stepsDone >= 2;
+  const closeHint = canClose ? null : !allDone ? WS.stepsLeft : WS.needTwo;
+  const [dropId, setDropId] = useState<string | null>(null);
   const focusAt = doing ? project.steps.findIndex((step) => step.id === doing.id) : 0;
   const windowStart = Math.max(0, Math.min(focusAt, project.steps.length - 4));
   const visible = project.steps.slice(windowStart, windowStart + 4);
@@ -316,6 +322,17 @@ function Bench({
           <li key={step.id} className={step.status === "done" ? "is-done" : step.id === doing?.id ? "is-current" : undefined}>
             <i>{step.status === "done" ? "✓" : step.status === "skipped" ? "·" : project.steps.indexOf(step) + 1}</i>
             {step.title}
+            {step.status === "todo" && project.steps.length > 1 ? (
+              dropId === step.id ? (
+                <div role="group" aria-label={WS.confirmStep} onKeyDown={(event) => { if (event.key === "Escape") setDropId(null); }}>
+                  <p>{WS.confirmStep}</p>
+                  <button type="button" onClick={() => setDropId(null)}>{WS.keep}</button>
+                  <button type="button" onClick={() => { setDropId(null); onRemoveStep(step.id); }}>{WS.yesRemove}</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setDropId(step.id)}>{WS.removeStep}</button>
+              )
+            ) : null}
           </li>
         ))}
         {windowStart + visible.length < project.steps.length ? <li className="ws-steps__more">{WS.moreSteps(project.steps.length - windowStart - visible.length)}</li> : null}
@@ -323,11 +340,20 @@ function Bench({
       <div className="ws-foot">
         <button type="button" className="lx-btn lx-btn--secondary" aria-expanded={menu} aria-label={WS.more} onClick={() => onMenu(!menu)}>⋯</button>
         {menu ? (
-          <div role="menu">
+          <div role="menu" onKeyDown={(event) => { if (event.key === "Escape") onMenu(false); }}>
             <button type="button" role="menuitem" onClick={onAdd}>{WS.addStep}</button>
             <button type="button" role="menuitem" onClick={onEdit}>{WS.edit}</button>
             <button type="button" role="menuitem" onClick={onPark}>{WS.park}</button>
-            <button type="button" role="menuitem" onClick={onFinish}>{WS.finish}</button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={closeHint ? true : undefined}
+              aria-describedby={closeHint ? "ws-close-hint" : undefined}
+              onClick={() => { if (!closeHint) onFinish(); }}
+            >
+              {WS.finish}
+            </button>
+            {closeHint ? <p id="ws-close-hint">{closeHint}</p> : null}
           </div>
         ) : null}
       </div>
@@ -549,8 +575,7 @@ function Parked({
   onReturn: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
-  const limit = slotsOpened >= 3 ? 3 : slotsOpened >= 1 ? 2 : 1;
-  const free = activeCount < limit;
+  const free = activeCount < slotLimit(slotsOpened);
   return (
     <ul data-workshop-view="parked">
       {projects.map((project) => {

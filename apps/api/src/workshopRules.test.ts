@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WORK_TEXT } from "@levex/domain";
 import { buildApp } from "./app.js";
-import { listGoals, openStore, resetStore, setClockForTests } from "./store.js";
+import { getProgress, listGoals, openStore, resetStore, setClockForTests } from "./store.js";
 
 describe("workbench rules", () => {
   const temps: string[] = [];
@@ -103,6 +103,26 @@ describe("workbench rules", () => {
     expect((await app().inject({ method: "POST", url: `/goals/${second.id}/undo` })).statusCode).toBe(200);
   });
 
+  it("undo after the thing is on the shelf is refused and changes nothing", async () => {
+    const project = await twoSteps();
+    const first = listGoals().find((item) => item.projectId === project.id)!;
+    await app().inject({ method: "POST", url: `/goals/${first.id}/complete` });
+    await app().inject({ method: "POST", url: `/projects/${project.id}/steps/${project.steps[1].id}/start` });
+    const second = listGoals().find((item) => item.stepId === project.steps[1].id)!;
+    await app().inject({ method: "POST", url: `/goals/${second.id}/complete` });
+    expect((await app().inject({ method: "POST", url: `/projects/${project.id}/finish`, payload: { resultNote: "Готово" } })).statusCode).toBe(200);
+    const xp = getProgress().xp;
+    const undo = await app().inject({ method: "POST", url: `/goals/${second.id}/undo` });
+    expect(undo.statusCode).toBe(409);
+    expect(undo.json()).toEqual({ error: "undo_project_done", message: WORK_TEXT.undo_project_done });
+    expect(getProgress().xp).toBe(xp);
+    expect(listGoals().find((item) => item.id === first.id)?.status).toBe("done");
+    expect(listGoals().find((item) => item.id === second.id)?.status).toBe("done");
+    const stored = (await app().inject({ method: "GET", url: "/projects" })).json() as Array<{ status: string; steps: Array<{ status: string }> }>;
+    expect(stored[0]?.status).toBe("done");
+    expect(stored[0]?.steps.map((step) => step.status)).toEqual(["done", "done"]);
+  });
+
   it("an already closed project with skipped steps is left as stored", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "levexp-old-"));
     temps.push(dir);
@@ -135,6 +155,44 @@ describe("workbench rules", () => {
     expect(list[0].status).toBe("done");
     expect(list[0].steps[1].status).toBe("skipped");
     expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  it("an old parked thing with an open mission is settled, and a clean file is not rewritten", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "levexp-park-"));
+    temps.push(dir);
+    const file = path.join(dir, "levexp.json");
+    const body = {
+      version: 1,
+      player: { id: "p", nickname: "Игрок", createdAt: "2026-12-01T00:00:00.000Z", progression: { level: 1, totalXp: 0, xpBySphere: {} } },
+      goals: [{ id: "g-open", title: "Второй", sphere: "creativity", xpReward: 10, status: "open", projectId: "old", stepId: "s2" }],
+      projects: [{
+        id: "old",
+        title: "Отложенное",
+        sphere: "creativity",
+        status: "parked",
+        stage: 0,
+        createdAt: "2026-12-01T08:00:00.000Z",
+        parkedAt: "2026-12-02T08:00:00.000Z",
+        steps: [
+          { id: "s1", title: "Первый", status: "todo" },
+          { id: "s2", title: "Второй", status: "doing", goalId: "g-open" },
+        ],
+      }],
+      artifacts: [],
+      awards: [],
+      room: { placements: [] },
+    };
+    writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
+    openStore(file);
+    const list = (await app().inject({ method: "GET", url: "/projects" })).json() as Array<{ steps: Array<{ status: string; goalId?: string }> }>;
+    expect(list[0]?.steps[1]?.status).toBe("todo");
+    expect(list[0]?.steps[1]?.goalId).toBeUndefined();
+    expect((await app().inject({ method: "GET", url: "/goals" })).json()).toEqual([]);
+    const settled = readFileSync(file, "utf8");
+    expect(settled).not.toContain("g-open");
+    expect(settled).toContain("\"status\": \"todo\"");
+    openStore(file);
+    expect(readFileSync(file, "utf8")).toBe(settled);
   });
 
   it("deleting a finished thing keeps today's header mark", async () => {

@@ -70,6 +70,7 @@ export function TodayRecords({
   pendingId,
   onUndo,
   onRedo,
+  projects = [],
 }: {
   goals: readonly Goal[];
   now: Date;
@@ -77,11 +78,12 @@ export function TodayRecords({
   pendingId: string | null;
   onUndo: (goal: Goal) => void;
   onRedo: (goal: Goal) => void;
+  projects?: readonly { id: string; status: string }[];
 }) {
   const { locale, t } = useI18n();
   const today = playerDay(now);
   const yesterday = shiftDay(today, -1);
-  const entries = todayEntries(goals, now);
+  const entries = todayEntries(goals, now, projects);
   const past = dayEntries(goals, yesterday, now);
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
   return (

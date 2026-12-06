@@ -2,7 +2,7 @@
 /** scene18: today's records with «Отменить» / «Вернуть» and «Журнал недели» in Профиль. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_AVATAR_CONFIG, canUndo } from "@levex/domain";
+import { DEFAULT_AVATAR_CONFIG, WORK_TEXT, canUndo } from "@levex/domain";
 import { App } from "../App";
 import type { Goal } from "../api";
 import { WeekJournal } from "./Journal";
@@ -54,6 +54,13 @@ describe("journal (pure)", () => {
     ]);
     expect(canUndo(goals[0]!, NOW)).toBe(false);
     expect(canUndo(goals[1]!, NOW)).toBe(true);
+  });
+
+  it("a step of a thing already on the shelf cannot be undone", () => {
+    const goals: Goal[] = [done("t", "creativity", "2026-11-24T08:00:00.000Z", { projectId: "pr", stepId: "s1" })];
+    const row = todayEntries(goals, NOW, [{ id: "pr", status: "done" }])[0]!;
+    expect(row.undoable).toBe(false);
+    expect(row.undoHint).toBe(WORK_TEXT.undo_project_done);
   });
 });
 

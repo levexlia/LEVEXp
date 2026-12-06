@@ -3,7 +3,7 @@
  * journal in Профиль. Pure: it only reads goals the API sent. Days are player days (Asia/Jerusalem).
  * No bars, no percentages, no «из N», no red: a day is its marks or «Без отметок».
  */
-import { canUndo, getLifeSphere, isFocusMinutes, playerDay, playerDayOf, shiftDay } from "@levex/domain";
+import { WORK_TEXT, canUndo, getLifeSphere, isFocusMinutes, playerDay, playerDayOf, shiftDay } from "@levex/domain";
 import { SPHERE_IDS_IN_DISPLAY_ORDER, sphereLabel } from "../map/spheres";
 import type { Goal } from "../api";
 import { missionRow, rowWhere } from "../map/missions";
@@ -24,8 +24,9 @@ export interface JournalEntry {
   undone: boolean;
 }
 
-function projectUndoHint(goal: Goal, goals: readonly Goal[]): string | null {
+function projectUndoHint(goal: Goal, goals: readonly Goal[], projects: readonly { id: string; status: string }[]): string | null {
   if (!goal.projectId || goal.status !== "done") return null;
+  if (projects.some((project) => project.id === goal.projectId && project.status === "done")) return WORK_TEXT.undo_project_done;
   const siblings = goals.filter((item) => item.projectId === goal.projectId);
   if (siblings.some((item) => item.status === "open")) return "Следующий шаг уже начат. Этот шаг можно отменить, когда на столе снова один шаг.";
   const done = siblings.filter((item) => item.status === "done");
@@ -34,9 +35,9 @@ function projectUndoHint(goal: Goal, goals: readonly Goal[]): string | null {
   return null;
 }
 
-function entry(goal: Goal, goals: readonly Goal[], now: Date): JournalEntry {
+function entry(goal: Goal, goals: readonly Goal[], now: Date, projects: readonly { id: string; status: string }[] = []): JournalEntry {
   const row = missionRow(goal, playerDay(now));
-  const undoHint = projectUndoHint(goal, goals);
+  const undoHint = projectUndoHint(goal, goals, projects);
   return {
     id: goal.id,
     title: goal.title,
@@ -63,11 +64,11 @@ export function focusLabel(minutes: number): string {
 const byTimeDesc = (key: (goal: Goal) => string | undefined) => (a: Goal, b: Goal) => (key(b) ?? "").localeCompare(key(a) ?? "");
 
 /** «Записи за сегодня»: today's records (newest first), then the ones taken back today. */
-export function todayEntries(goals: readonly Goal[], now: Date): JournalEntry[] {
+export function todayEntries(goals: readonly Goal[], now: Date, projects: readonly { id: string; status: string }[] = []): JournalEntry[] {
   const today = playerDay(now);
   const done = goals.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today).sort(byTimeDesc((goal) => goal.completedAt));
   const undone = goals.filter((goal) => goal.status === "open" && playerDayOf(goal.undoneAt) === today).sort(byTimeDesc((goal) => goal.undoneAt));
-  return [...done, ...undone].map((goal) => entry(goal, goals, now));
+  return [...done, ...undone].map((goal) => entry(goal, goals, now, projects));
 }
 
 /** Records of one past day: shown as they are, without a button. */

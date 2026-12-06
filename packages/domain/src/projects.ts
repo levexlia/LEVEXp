@@ -76,6 +76,7 @@ export const WORK_TEXT = {
   project_parked: "Вещь отложена. Её можно вернуть на верстак, чтобы продолжить.",
   undo_not_last: "Отменить можно последний сделанный шаг.",
   undo_next_started: "Следующий шаг уже начат. Этот шаг можно отменить, когда на столе снова один шаг.",
+  undo_project_done: "Вещь уже на полке. Этот шаг остаётся сделанным.",
   projects_unreadable: "Верстак сейчас не открывается. Остальное на месте.",
 } as const;
 
@@ -88,8 +89,9 @@ export function finishBlockCode(steps: readonly Pick<ProjectStep, "status">[]): 
   return null;
 }
 
-/** «Отменить» only the latest done step, and never while another step is on the bench. */
-export function projectUndoCode(project: Pick<Project, "steps">, stepId: string): WorkCode | null {
+/** «Отменить» only the latest done step of a thing still on the bench. A thing on the shelf stays finished. */
+export function projectUndoCode(project: Pick<Project, "status" | "steps">, stepId: string): WorkCode | null {
+  if (project.status === "done") return "undo_project_done";
   if (project.steps.some((step) => step.status === "doing")) return "undo_next_started";
   const done = project.steps.filter((step) => step.status === "done");
   if (done.length === 0) return null;

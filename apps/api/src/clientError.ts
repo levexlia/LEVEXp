@@ -24,6 +24,7 @@ const SENTENCE_CODE: Record<string, string> = {
   [WORK_TEXT.project_parked]: "project_parked",
   [WORK_TEXT.undo_not_last]: "undo_not_last",
   [WORK_TEXT.undo_next_started]: "undo_next_started",
+  [WORK_TEXT.undo_project_done]: "undo_project_done",
   [PROJECT_ERRORS.alreadyDoing]: "step_already_doing",
   [PROJECT_ERRORS.stepNotTodo]: "step_not_todo",
   [PROJECT_ERRORS.lastStep]: "last_step",

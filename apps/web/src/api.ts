@@ -235,6 +235,10 @@ export function addProjectStep(id: string, title: string): Promise<Project> {
   return sendJson<Project>(`/projects/${id}/steps`, { title });
 }
 
+export function deleteProjectStep(id: string, stepId: string): Promise<Project> {
+  return request<Project>(`/projects/${id}/steps/${stepId}`, { method: "DELETE" });
+}
+
 export function startProjectStep(id: string, stepId: string): Promise<{ project: Project; goal: Goal }> {
   return sendJson(`/projects/${id}/steps/${stepId}/start`);
 }

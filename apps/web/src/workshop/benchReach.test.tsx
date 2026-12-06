@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** After the first creativity step is done, the place is «пройдено» and the bench must still open. */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { App } from "../App";
@@ -106,6 +106,50 @@ describe("workshop place stays open onto the bench", () => {
     expect(view.container.querySelector("[data-workshop]")).toBeNull();
     expect(sheet.textContent).not.toContain("Верстак");
     expect(document.body.textContent).toMatch(/Proof/);
+    setLocale("ru");
+  });
+
+  it("switching to hebrew from the bench opens Proof and keeps the map", async () => {
+    setLocale("ru");
+    const projects = [{
+      id: "pr1",
+      title: "Фонарь",
+      sphere: "creativity",
+      status: "active",
+      stage: 0,
+      createdAt: "2026-12-06T07:00:00.000Z",
+      steps: [{ id: "s1", title: "Первый", status: "doing" }],
+    }];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/player") {
+        return json({
+          id: "p1",
+          nickname: "Игрок",
+          avatarConfig: DEFAULT_AVATAR_CONFIG,
+          progress: { xp: 0, level: 1, xpBySphere: {} },
+          today: { day: "2026-12-06", awarded: 0, awardCap: 5, ownAwarded: 0, ownAwardCap: 3 },
+        });
+      }
+      if (url === "/goals") return json([]);
+      if (url === "/room") return json({ placements: [] });
+      if (url === "/projects") return json(projects);
+      return json({ error: "not found" }, 404);
+    }));
+    const view = render(<App />);
+    await screen.findByText(/с отметками из 7/);
+    fireEvent.click(view.container.querySelector('.map-node[data-node="workshop"]')!);
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Начать" }));
+    expect(await screen.findByText("Фонарь")).toBeTruthy();
+    expect(view.container.querySelector("[data-workshop]")).not.toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Язык" }), { target: { value: "he" } });
+    await waitFor(() => {
+      expect(view.container.querySelector("[data-workshop]")).toBeNull();
+      expect(document.body.textContent).toMatch(/Proof/);
+    });
+    expect(view.container.querySelector(".map-wrap")).not.toBeNull();
+    expect(view.container.querySelector("main")?.textContent?.trim().length).toBeGreaterThan(0);
     setLocale("ru");
   });
 });

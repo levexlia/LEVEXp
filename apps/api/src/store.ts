@@ -1145,7 +1145,7 @@ function readState(file: string): {
     ? data.keptMarks.filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day))
     : [];
 
-  let migrated = false;
+  let migrated = settleParkedSteps(loadedProjects, loadedGoals);
   for (const goal of loadedGoals.values()) {
     const title = LEGACY_SEED_TEXT.goals.get(goal.title);
     if (title) {
@@ -1775,6 +1775,31 @@ function parseAwards(file: string, value: unknown, loadedGoals: Map<string, Goal
     return { goalId: raw.goalId, day: raw.day, xp: raw.xp, templateKey: typeof raw.templateKey === "string" ? raw.templateKey : null };
   });
   return pruneAwards(parsed, clock());
+}
+
+/**
+ * An old file can hold a parked thing whose step is still `doing` and whose mission is still open.
+ * Bring it to the same shape as «Отложить» now: the open mission leaves, the step is `todo`.
+ * A done mission is left alone. The caller writes the file only when this changes something.
+ */
+function settleParkedSteps(loadedProjects: Project[], loadedGoals: Map<string, Goal>): boolean {
+  let changed = false;
+  for (const project of loadedProjects) {
+    if (project.status !== "parked") continue;
+    for (const step of project.steps) {
+      if (step.status !== "doing") continue;
+      const linked = step.goalId ? loadedGoals.get(step.goalId) : undefined;
+      if (linked && linked.status !== "open") continue;
+      if (step.goalId) loadedGoals.delete(step.goalId);
+      for (const goal of [...loadedGoals.values()]) {
+        if (goal.status === "open" && goal.projectId === project.id && goal.stepId === step.id) loadedGoals.delete(goal.id);
+      }
+      step.status = "todo";
+      delete step.goalId;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 function parseProjects(file: string, value: unknown): Project[] {
