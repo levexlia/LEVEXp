@@ -9,6 +9,7 @@ import { DEFAULT_AVATAR_CONFIG } from "@levex/domain";
 import { App } from "../App";
 import { journalWeek } from "./journal";
 import { COPY_DONE, COPY_FAILED } from "./copyText";
+import { weekHe, weekRu } from "../i18n/cycleText";
 import { WEEK_SUMMARY_EMPTY, WEEK_SUMMARY_XP_NOTE, marksWord, weekSummary } from "./weekSummary";
 import type { Goal } from "../api";
 const NOW = new Date("2026-12-01T12:00:00.000Z"); // вт 1 декабря, 14:00 в Израиле
@@ -157,7 +158,67 @@ function server(goals: Goal[]) {
   return calls;
 }
 
-const CAPTION = "Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке. Заметки после миссий попадают в текст, только если отмечено «Включить заметки».";
+const CAPTION = "Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке. Названия вещей Верстака входят в текст; вещи сферы „здоровье“ пишутся как „одна вещь“. Заметки после миссий — только если отмечено „Включить заметки“.";
+
+describe("workshop lines in the week summary", () => {
+  const done = (id: string, projectId: string, title: string, sphere: string, bench: string): Goal => ({
+    id,
+    title,
+    sphere,
+    projectId,
+    xpReward: 10,
+    status: "done",
+    completedAt: "2026-12-01T08:00:00.000Z",
+    benchLabel: `Верстак: ${bench}`,
+  });
+
+  function sample(): Goal[] {
+    return [
+      done("a", "thing", "Шаг раз", "creativity", "Тестовая вещь"),
+      done("b", "thing", "Шаг два", "creativity", "Тестовая вещь"),
+      done("c", "quiet", "Тихий вечер", "health", "Тихий вечер"),
+    ];
+  }
+
+  function benchBlock(text: string): string {
+    const start = text.indexOf("\nВерстак\n");
+    const he = text.indexOf("\nמשטח עבודה\n");
+    const at = start >= 0 ? start : he;
+    const rest = text.slice(at + 1);
+    const next = rest.indexOf("\n\n");
+    return next >= 0 ? rest.slice(0, next) : rest;
+  }
+
+  it("collapses steps, hides a health thing's name, and ignores notes", () => {
+    const plain = weekSummary(sample(), 0, NOW);
+    const noted = weekSummary(sample(), 0, NOW, { notes: true });
+    expect(benchBlock(plain)).toBe(benchBlock(noted));
+    const block = benchBlock(plain);
+    expect(block.match(/Тестовая вещь/g)).toHaveLength(1);
+    expect(block).toContain("одна вещь");
+    expect(block).not.toContain("Шаг раз");
+    expect(block).not.toContain("Шаг два");
+    expect(block).not.toContain("Тихий вечер");
+    expect(plain).toContain("По сферам");
+    expect(plain).toContain("Здоровье");
+    expect(plain).not.toContain("idea");
+    expect(plain).not.toContain("resultNote");
+  });
+
+  it("uses the Hebrew bench labels the same way", () => {
+    const labels = { heading: weekHe.bench, name: weekHe.bench, oneThing: weekHe.oneThing };
+    const plain = weekSummary(sample(), 0, NOW, { bench: labels });
+    const noted = weekSummary(sample(), 0, NOW, { notes: true, bench: labels });
+    expect(benchBlock(plain)).toBe(benchBlock(noted));
+    const block = benchBlock(plain);
+    expect(block.match(/Тестовая вещь/g)).toHaveLength(1);
+    expect(block).toContain(weekHe.oneThing);
+    expect(block).not.toContain("Шаг раз");
+    expect(block).not.toContain("Тихий вечер");
+    expect(plain).toContain("Здоровье");
+    expect(weekRu.oneThing).toBe("одна вещь");
+  });
+});
 
 describe("«Итог недели» and «Скопировать» in Профиль", () => {
   beforeEach(() => {

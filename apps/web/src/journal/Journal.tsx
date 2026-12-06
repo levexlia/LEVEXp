@@ -126,11 +126,15 @@ export function TodayRecords({
  * The confirmation goes through the app's one live region (`onNotice` → toast), not a region of its own.
  */
 function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[]; offset: number; now: Date; onNotice?: (text: string) => void }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   // Notes after missions are private: off every time the summary is opened (not remembered).
   const [withNotes, setWithNotes] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const text = open ? weekSummary(goals, offset, now, { notes: withNotes }) : "";
+  const text = open ? weekSummary(goals, offset, now, {
+    notes: withNotes,
+    bench: { heading: t.week.bench, name: t.week.bench, oneThing: t.week.oneThing },
+  }) : "";
   // P4 fix: long lines wrap (most at phone width), so `rows` alone can fall short and clip the last lines.
   // Grow the field to its content after layout (and on resize); the 390px CSS adds one more row on top.
   useLayoutEffect(() => {
@@ -165,7 +169,7 @@ function WeekSummary({ goals, offset, now, onNotice }: { goals: readonly Goal[];
           </label>
           <label className="journal-label" htmlFor="week-summary-text">Текст итога</label>
           <textarea id="week-summary-text" ref={field} className="lx-week__summary-text" readOnly value={text} rows={Math.min(30, text.split("\n").length + 1)} />
-          <p className="journal-note" id="week-summary-note">Текст собирается на этом устройстве и никуда не отправляется. Скопировать — только по кнопке. Заметки после миссий попадают в текст, только если отмечено «Включить заметки».</p>
+          <p className="journal-note" id="week-summary-note">{t.week.caption}</p>
           <button type="button" className="lx-btn lx-btn--primary lx-week__copy" onClick={() => void copy()}>
             <span className="lx-btn__in">Скопировать</span>
           </button>

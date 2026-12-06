@@ -2,7 +2,7 @@
  * Russian UI copy for the header, the tab bar, the map and «Сегодня».
  * These strings are the ones on screen today. Do not edit them to “improve” the wording.
  */
-import { cycleRu, playerRu } from "./cycleText";
+import { cycleRu, playerRu, weekRu } from "./cycleText";
 import type { Widen } from "./types";
 import { workshopRu } from "./workshopText";
 
@@ -237,6 +237,7 @@ export const ru = {
   workshop: workshopRu,
   cycle: cycleRu,
   player: playerRu,
+  week: weekRu,
 } as const;
 
 export type Catalog = Widen<typeof ru>;

@@ -29,6 +29,7 @@ export const HE_STATUS = {
   workshop: "draft",
   cycle: "draft",
   player: "draft",
+  week: "draft",
 } as const satisfies Record<keyof Catalog, HeMark>;
 
 export function sectionSha256(value: unknown): string {
