@@ -132,10 +132,10 @@ export function rowWhere(row: Pick<MissionRow, "place" | "placeName" | "sphereNa
 }
 
 /** Open missions first (in API order), then done ones, newest first. `place` filters by map place or «Где угодно». */
-export function missionBoard(goals: readonly Goal[], place: MissionFilter = null, now = new Date()): MissionBoard {
+export function missionBoard(goals: readonly Goal[], place: MissionFilter = null, now = new Date(), cap?: DailyLedger): MissionBoard {
   const today = playerDay(now);
-  // Same rules as the server (domain daily.ts), so «+10 XP» is not promised when it would be 0.
-  const ledger = dailyLedger(goals, now);
+  // Same rules as the server (domain daily.ts). `cap` is the awards ledger, so a deleted goal still counts.
+  const ledger = cap ?? dailyLedger(goals, now);
   const rows = goals.map((goal) => missionRow(goal, today, ledger));
   const shown = place === ANYWHERE ? rows.filter((row) => row.place === null) : place ? rows.filter((row) => row.place === place) : rows;
   const completedAt = new Map(goals.map((goal) => [goal.id, goal.completedAt ?? ""]));
@@ -187,9 +187,10 @@ export function todayBoard(
   goals: readonly Goal[],
   now: Date,
   limit = 3,
+  cap?: DailyLedger,
 ): { open: MissionRow[]; pinned: number; openTotal: number; doneToday: number; later: MissionRow[] } {
   const today = playerDay(now);
-  const board = missionBoard(goals, null, now);
+  const board = missionBoard(goals, null, now, cap);
   const doneToday = goals.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today).length;
   // P7: today's «Главное» first (in the usual order among themselves), then the rest; the 3 rows stay 3.
   const ordered = todayOrder(board.open, goals);
@@ -221,9 +222,9 @@ export function isOwnMission(goal: Goal): boolean {
  * counts them. `repeats`: open «Повторить завтра» copies of own missions, shown in the list but not in the
  * limit (P1, S-3: the line under the counter explains why the counter can be 0 next to a row).
  */
-export function ownBoard(goals: readonly Goal[], now = new Date()): { rows: MissionRow[]; count: number; repeats: number } {
+export function ownBoard(goals: readonly Goal[], now = new Date(), cap?: DailyLedger): { rows: MissionRow[]; count: number; repeats: number } {
   const today = playerDay(now);
-  const ledger = dailyLedger(goals, now);
+  const ledger = cap ?? dailyLedger(goals, now);
   const own = goals.filter(isOwnMission);
   const open = own.filter((goal) => goal.status === "open");
   const doneToday = own.filter((goal) => goal.status === "done" && playerDayOf(goal.completedAt) === today);
@@ -258,9 +259,9 @@ export interface SphereTemplateRow {
 }
 
 /** «Без места на карте» in the Миссии tab: the 3 placeless spheres with their 3 templates each. */
-export function placelessBoard(goals: readonly Goal[], now = new Date()): Array<{ sphere: PlacelessSphere; name: string; rows: SphereTemplateRow[] }> {
+export function placelessBoard(goals: readonly Goal[], now = new Date(), cap?: DailyLedger): Array<{ sphere: PlacelessSphere; name: string; rows: SphereTemplateRow[] }> {
   const today = playerDay(now);
-  const ledger = dailyLedger(goals, now);
+  const ledger = cap ?? dailyLedger(goals, now);
   const open = new Set(goals.filter((goal) => goal.status === "open" && availableOn(goal, today)).map(templateKeyOf).filter(Boolean) as string[]);
   return PLACELESS_SPHERES.map((sphere) => ({
     sphere,
@@ -295,9 +296,10 @@ export function planChips(
   now = new Date(),
   xpBySphere: Partial<Record<string, number>> = {},
   max = PLAN_MAX,
+  cap?: DailyLedger,
 ): PlanChip[] {
   const openKeys = new Set(goals.filter((goal) => goal.status === "open").map(templateKeyOf).filter(Boolean) as string[]);
-  const ledger = dailyLedger(goals, now);
+  const ledger = cap ?? dailyLedger(goals, now);
   // Newest done goal per template: the «done before» source.
   const lastDone = new Map<string, Goal>();
   for (const goal of goals) {

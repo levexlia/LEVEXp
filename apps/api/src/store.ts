@@ -11,6 +11,7 @@ import {
   awardDecision,
   canUndo,
   ledgerFromAwards,
+  pruneAwards,
   grantedXp,
   getLifeSphere,
   builtInTemplate,
@@ -921,6 +922,7 @@ function cloneState(): MemoryState {
 
 /** Write `next` first. Memory is replaced only after that write returns. */
 function commitState(next: MemoryState): void {
+  next.awards = pruneAwards(next.awards, clock());
   writeState(snapshotFrom(next));
   player = next.player;
   goals = next.goals;
@@ -1698,7 +1700,7 @@ function parseAwards(file: string, value: unknown, loadedGoals: Map<string, Goal
   // Missing key: seed once from the goals that are still done today. A present key, even [], is kept as stored.
   if (value === undefined) return awardsFromGoals([...loadedGoals.values()], clock());
   if (!Array.isArray(value)) throw storeError(file, "awards must be an array");
-  return value.map((entry, index) => {
+  const parsed = value.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw storeError(file, `invalid award at ${index}`);
     const raw = entry as Record<string, unknown>;
     if (typeof raw.goalId !== "string" || raw.goalId.length === 0) throw storeError(file, `award ${index} missing goalId`);
@@ -1707,6 +1709,7 @@ function parseAwards(file: string, value: unknown, loadedGoals: Map<string, Goal
     if (raw.templateKey !== null && typeof raw.templateKey !== "string") throw storeError(file, `award ${index} has invalid templateKey`);
     return { goalId: raw.goalId, day: raw.day, xp: raw.xp, templateKey: typeof raw.templateKey === "string" ? raw.templateKey : null };
   });
+  return pruneAwards(parsed, clock());
 }
 
 function parseProjects(file: string, value: unknown): Project[] {

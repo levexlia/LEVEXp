@@ -1,4 +1,4 @@
-import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
+import { ACTIVE_OWN_MISSIONS_MAX, MAP_NODES, XP_REWARD_STANDARD, dailyLedger, activeOwnCount, activeOwnLimitMessage, type DailyLedger, type LifeSphereId, type MapNodeId, type MapNodeState } from "@levex/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Goal, TodayAwards } from "./api";
 import { MixedLine, RU_BLOCK, RussianBlock, chipTitle, dailyCap, displayTitle, fill, minutesMeta, sphereName, useBlockLocale, whereLine, xpDone, xpPromise } from "./i18n";
@@ -190,7 +190,7 @@ export function MissionItem({
           {waiting ? (own ? ` · с ${row.from}` : null) : (
             <>
               {" · "}
-              <MixedLine className="mission__xp" text={row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)} />
+              <MixedLine className={row.noXpToday ? "mission__xp is-quiet" : "mission__xp"} text={row.done ? xpDone(row.noXp ? 0 : row.xp, locale, t) : xpPromise(row.noXpToday, row.xp, locale, t)} />
             </>
           )}
         </span>
@@ -260,6 +260,7 @@ export function MissionsView({
   onTemplate,
   actions,
   reducedMotion,
+  ledger,
 }: {
   goals: readonly Goal[];
   states: ReadonlyMap<MapNodeId, MapNodeState>;
@@ -270,10 +271,13 @@ export function MissionsView({
   onTemplate?: (templateId: string) => void;
   actions: MissionActions;
   reducedMotion: boolean;
+  /** Awards ledger. Deleted goals still count, the same way the bench does. */
+  ledger?: DailyLedger;
 }) {
-  const board = missionBoard(goals, place);
+  const cap = ledger ?? dailyLedger(goals, new Date());
+  const board = missionBoard(goals, place, new Date(), cap);
   const placeLabel = place === ANYWHERE ? "Где угодно" : MAP_NODES.find((node) => node.id === place)?.name;
-  const own = ownBoard(goals);
+  const own = ownBoard(goals, new Date(), cap);
   return (
     <RussianBlock>
     <section className="panel missions-view" aria-labelledby="missions-title" {...RU_BLOCK}>
@@ -332,7 +336,7 @@ export function MissionsView({
         </>
       ) : null}
 
-      {(place === null || place === ANYWHERE) && onTemplate ? <Placeless goals={goals} busy={actions.busy} onTemplate={onTemplate} /> : null}
+      {(place === null || place === ANYWHERE) && onTemplate ? <Placeless goals={goals} busy={actions.busy} onTemplate={onTemplate} ledger={cap} /> : null}
       </div>
 
       <div className="missions-aside">
@@ -424,16 +428,10 @@ function OwnMissions({ rows, count, repeats, alsoIn, goals, actions, reducedMoti
  * «Без места на карте»: Карьера, Финансы, Отношения have no map place yet, so their missions are added
  * here, from level 1. Each gives +10 XP under the same daily rules (one award per template a day).
  */
-/** R-XP-6: today's 5/5 is used up (player day in Asia/Jerusalem). */
-function dailyLedgerCapped(goals: readonly Goal[], now = new Date()): boolean {
-  const ledger = dailyLedger(goals, now);
-  return ledger.awarded >= ledger.awardCap;
-}
-
-function Placeless({ goals, busy, onTemplate }: { goals: readonly Goal[]; busy: boolean; onTemplate: (templateId: string) => void }) {
+function Placeless({ goals, busy, onTemplate, ledger }: { goals: readonly Goal[]; busy: boolean; onTemplate: (templateId: string) => void; ledger: DailyLedger }) {
   const { locale, t } = useBlockLocale();
-  const groups = placelessBoard(goals);
-  const capped = dailyLedgerCapped(goals);
+  const groups = placelessBoard(goals, new Date(), ledger);
+  const capped = ledger.awarded >= ledger.awardCap;
   return (
     <section className="placeless" aria-labelledby="placeless-title">
       <h3 id="placeless-title">Без места на карте</h3>
@@ -606,6 +604,7 @@ export function TodayPanel({
   onAll,
   plan = [],
   today: awards,
+  ledger,
   onPlan,
 }: {
   goals: readonly Goal[];
@@ -617,10 +616,12 @@ export function TodayPanel({
   plan?: readonly PlanChip[];
   /** Today's XP count from the server, for the calm cap hint. */
   today?: TodayAwards;
+  /** Awards ledger shared with the bench, so a deleted goal still counts. */
+  ledger?: DailyLedger;
   onPlan?: (chip: PlanChip) => void;
 }) {
   const { locale, t } = useI18n();
-  const today = todayBoard(goals, now);
+  const today = todayBoard(goals, now, 3, ledger);
   const capped = awards ? awards.awarded >= awards.awardCap : false;
   return (
     <aside className="stage-side" aria-labelledby="today-title">

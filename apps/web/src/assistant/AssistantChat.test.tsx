@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ASSISTANT_MESSAGE_MAX_LENGTH, type AssistantReply } from "@levex/domain";
+import { ASSISTANT_MESSAGE_MAX_LENGTH, LENGTH_LIMIT_TEXT, type AssistantReply } from "@levex/domain";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantChat, historyFor, type AskFn, type ChatLine } from "./AssistantChat";
@@ -165,6 +165,19 @@ describe("AssistantChat", () => {
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
     expect(await screen.findByText("Теперь получилось")).toBeTruthy();
     expect(ask).toHaveBeenLastCalledWith("Привет", [], expect.any(AbortSignal));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a length rejection is a calm note, not a red alert", async () => {
+    const ask = vi.fn<AskFn>().mockRejectedValueOnce(new Error(LENGTH_LIMIT_TEXT.message_too_long));
+    const { box, send } = setup(ask);
+    fireEvent.change(box, { target: { value: "Привет" } });
+    fireEvent.click(send());
+    const note = await screen.findByText(LENGTH_LIMIT_TEXT.message_too_long);
+    const boxNote = note.closest(".chat-limit");
+    expect(boxNote).toBeTruthy();
+    expect(boxNote!.getAttribute("role")).toBe("status");
+    expect(boxNote!.className).not.toMatch(/chat-error|danger|red/i);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

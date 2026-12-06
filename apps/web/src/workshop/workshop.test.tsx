@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DailyLedger, Project } from "@levex/domain";
+import { LENGTH_LIMIT_TEXT, type DailyLedger, type Project } from "@levex/domain";
 import type { Goal } from "../api";
 import { ReadyMoment } from "./moments";
 import { WorkshopScreen } from "./WorkshopScreen";
 import { WS } from "./copy";
-import { HE_WORKSHOP_DRAFT, HEBREW_DRAFT_STATUS } from "./he-draft";
+import { HE_LIMIT_DRAFT, HE_WORKSHOP_DRAFT, HEBREW_DRAFT_STATUS } from "./he-draft";
 import { READY_SEEN_KEY, THINGS_FILENAME, buildThingsFile, stepXpLabel } from "./model";
 
 const now = new Date("2026-12-06T10:00:00.000Z");
@@ -227,6 +227,23 @@ describe("workbench screens", () => {
     expect(boards[0]?.textContent).toContain("Вещь 0");
     expect(boards[1]?.textContent).toContain("Вещь 6");
   });
+
+  it("a rejected title shows the calm length text, not an English or red error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      error: "title_too_long",
+      message: "body/title must NOT have more than 60 characters",
+    }), { status: 400, headers: { "content-type": "application/json" } })));
+    screenOf([]);
+    fireEvent.click(screen.getByRole("button", { name: "Своя идея" }));
+    fireEvent.change(screen.getByLabelText("Название"), { target: { value: "Фонарь" } });
+    fireEvent.change(screen.getByLabelText("Шаги 1"), { target: { value: "Сложить" } });
+    fireEvent.click(screen.getByRole("button", { name: "Начать проект" }));
+    const note = await screen.findByText(LENGTH_LIMIT_TEXT.title_too_long);
+    expect(note.getAttribute("role")).toBe("status");
+    expect(note.className).not.toMatch(/bad|danger|error|red/i);
+    expect(note.textContent).not.toMatch(/must NOT|Bad Request/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("workshop copy stays inside the rules", () => {
@@ -241,8 +258,12 @@ describe("workshop copy stays inside the rules", () => {
     expect(he).not.toContain("רעיון משלי");
     expect(he).not.toContain("מה בא לך להכין");
     expect(he).not.toContain("הצעד שעל השולחן");
+    expect(he).not.toContain(HE_LIMIT_DRAFT.message);
+    expect(he).not.toContain(HE_LIMIT_DRAFT.title);
     expect(screenSource).not.toContain("he-draft");
     expect(screenSource).not.toContain("רעיון");
+    expect(read("apps/web/src/api.ts")).not.toContain("he-draft");
+    expect(read("apps/web/src/assistant/AssistantChat.tsx")).not.toContain("he-draft");
   });
 
   it("has no share, prize, rank or decor, and «без XP» is not red", () => {
