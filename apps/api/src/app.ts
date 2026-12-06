@@ -68,6 +68,7 @@ import { registerAvatarRoutes } from "./avatar/routes.js";
 import type { AvatarGenerator } from "./avatar/generator.js";
 import { registerAssistantRoutes, type AssistantOptions } from "./assistant/routes.js";
 import { apiLoggerOptions, type LogStream } from "./logger.js";
+import { registerProjectRoutes } from "./projectRoutes.js";
 
 export function buildApp(opts: {
   /** `false` silences logs. An object supplies a stream (tests). Otherwise the API logger, which omits client IP. */
@@ -101,6 +102,7 @@ export function buildApp(opts: {
   });
 
   registerAssistantRoutes(app, opts.assistant);
+  registerProjectRoutes(app);
 
   app.get("/health", async () => ({ status: "ok", service: "levex-api" }));
 

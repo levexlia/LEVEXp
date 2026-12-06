@@ -49,9 +49,22 @@ import {
   type LifeSphereId,
   normalizeAvatarConfig,
   parseAvatarConfig,
+  checkIdea,
+  checkProjectTitle,
+  checkReadyWhen,
+  checkResultNote,
+  checkStepTitle,
+  checkStepsInput,
+  hasFreeSlot,
+  nextStage,
+  PROJECT_ERRORS,
+  PROJECTS_MAX,
   type Player,
   type PlayerProgress,
   type Progression,
+  type Project,
+  type ProjectStage,
+  type ProjectStep,
   type Room,
 } from "@levex/domain";
 
@@ -120,6 +133,7 @@ export function deleteGoal(id: string): boolean {
   for (const artifact of next.artifacts.values()) {
     if (artifact.goalId === id) delete artifact.goalId;
   }
+  applyStepDeleted(next, goal);
   commitState(next);
   return true;
 }
@@ -227,6 +241,7 @@ export function undoGoal(id: string): UndoResult | undefined {
   // P8: the «Главное» mark of the record leaves with it too.
   delete nextGoal.pinnedWhenDone;
   if (removedXp > 0) next.player = playerWithXp(next.player, -removedXp, nextGoal.sphere);
+  applyStepUndo(next, nextGoal);
   commitState(next);
   return { goal: goals.get(id)!, progress: getProgress(), removedXp, today: todayAwards() };
 }
@@ -319,6 +334,11 @@ interface StoreFile {
   goals: Goal[];
   artifacts: Artifact[];
   room: Room;
+  /**
+   * Optional. Older files omit it and are read as an empty list.
+   * Reading does not write the key back. A later save omits it while the list is empty.
+   */
+  projects?: Project[];
   /** Present after the first avatar generation. Older files omit it. */
   avatar?: {
     usage: { day: string; count: number };
@@ -332,6 +352,7 @@ interface MemoryState {
   artifacts: Map<string, Artifact>;
   room: Room;
   avatar: AvatarBook;
+  projects: Project[];
 }
 
 // Single player, goals, and the virtual room. Null dataFile means in-memory (tests).
@@ -342,6 +363,7 @@ let artifacts = new Map<string, Artifact>();
 let room: Room = { placements: [] };
 let player: Player = makePlayer();
 let avatar: AvatarBook = emptyAvatar();
+let projects: Project[] = [];
 
 let clock: () => Date = () => new Date();
 
@@ -413,6 +435,7 @@ export function openStore(filePath: string | null): void {
         artifacts: loaded.artifacts,
         room: loaded.room,
         avatar: loaded.avatar,
+        projects: loaded.projects,
       });
     } catch (err) {
       dataFile = previous;
@@ -426,6 +449,7 @@ export function openStore(filePath: string | null): void {
   artifacts = loaded.artifacts;
   room = loaded.room;
   avatar = loaded.avatar;
+  projects = loaded.projects;
 }
 
 /** Replace memory with a new player and, when `seed` is true, the demo goals. Persists when a file is open. */
@@ -733,6 +757,7 @@ export function completeGoal(id: string, artifactId?: string, focusMinutes?: num
   if (willLink && artifact) {
     next.artifacts.get(artifact.id)!.goalId = nextGoal.id;
   }
+  if (first) applyStepDone(next, nextGoal);
   commitState(next);
   const saved = goals.get(id)!;
   const result: CompleteResult = { goal: saved, progress: getProgress(), awarded, today: todayAwards() };
@@ -812,6 +837,7 @@ function freshState(seedGoals: boolean): MemoryState {
     artifacts: new Map(),
     room: { placements: [] },
     avatar: emptyAvatar(),
+    projects: [],
   };
   if (seedGoals) {
     for (const demo of DEMO_GOALS) {
@@ -828,6 +854,8 @@ function makeGoal(input: {
   templateId?: string;
   repeatOf?: string;
   availableFrom?: string;
+  projectId?: string;
+  stepId?: string;
 }): Goal {
   const goal: Goal = {
     id: randomUUID(),
@@ -839,6 +867,8 @@ function makeGoal(input: {
   if (input.templateId) goal.templateId = input.templateId;
   if (input.repeatOf) goal.repeatOf = input.repeatOf;
   if (input.availableFrom) goal.availableFrom = input.availableFrom;
+  if (input.projectId) goal.projectId = input.projectId;
+  if (input.stepId) goal.stepId = input.stepId;
   return goal;
 }
 
@@ -860,6 +890,7 @@ function cloneState(): MemoryState {
       usageCount: avatar.usageCount,
       candidates: avatar.candidates.map((candidate) => ({ ...candidate })),
     },
+    projects: projects.map(cloneProject),
   };
 }
 
@@ -871,6 +902,7 @@ function commitState(next: MemoryState): void {
   artifacts = next.artifacts;
   room = next.room;
   avatar = next.avatar;
+  projects = next.projects;
 }
 
 function cloneGoal(goal: Goal): Goal {
@@ -937,7 +969,7 @@ function storedPlayer(): Player {
 }
 
 function snapshot(): StoreFile {
-  return snapshotFrom({ player, goals, artifacts, room, avatar });
+  return snapshotFrom({ player, goals, artifacts, room, avatar, projects });
 }
 
 function snapshotFrom(state: MemoryState): StoreFile {
@@ -960,6 +992,7 @@ function snapshotFrom(state: MemoryState): StoreFile {
     goals: [...state.goals.values()].map(cloneGoal),
     artifacts: [...state.artifacts.values()].map((artifact) => ({ ...artifact })),
     room: { placements: state.room.placements.map((placement) => ({ ...placement })) },
+    ...(state.projects.length > 0 ? { projects: state.projects.map(cloneProject) } : {}),
     ...(state.avatar.usageCount > 0 || state.avatar.candidates.length > 0
       ? {
         avatar: {
@@ -1011,6 +1044,7 @@ function readState(file: string): {
   artifacts: Map<string, Artifact>;
   room: Room;
   avatar: AvatarBook;
+  projects: Project[];
   seededPlayer: boolean;
   migrated: boolean;
 } {
@@ -1040,6 +1074,7 @@ function readState(file: string): {
   const loadedArtifacts = parseArtifacts(file, data.artifacts, loadedGoals);
   const loadedRoom = parseRoom(file, data.room, loadedArtifacts);
   const loadedAvatar = parseAvatar(file, data.avatar);
+  const loadedProjects = parseProjects(file, data.projects);
 
   let migrated = false;
   for (const goal of loadedGoals.values()) {
@@ -1057,6 +1092,7 @@ function readState(file: string): {
       artifacts: loadedArtifacts,
       room: loadedRoom,
       avatar: loadedAvatar,
+      projects: loadedProjects,
       seededPlayer: true,
       migrated,
     };
@@ -1072,6 +1108,7 @@ function readState(file: string): {
     artifacts: loadedArtifacts,
     room: loadedRoom,
     avatar: loadedAvatar,
+    projects: loadedProjects,
     seededPlayer: false,
     migrated,
   };
@@ -1189,6 +1226,9 @@ function parseGoal(file: string, value: unknown, index: number): Goal {
   // P6 (01.12.2026): older files have no focusMinutes. A value that is not 1–240 whole minutes, or one on an
   // open goal, is dropped (not an error): the rest of the game must still load.
   if (raw.focusMinutes !== undefined && raw.status === "done" && isFocusMinutes(raw.focusMinutes)) goal.focusMinutes = raw.focusMinutes;
+  // A project step is an ordinary goal. A missing or unusable link is dropped; the rest of the goal stays.
+  if (typeof raw.projectId === "string" && raw.projectId.length > 0) goal.projectId = raw.projectId;
+  if (typeof raw.stepId === "string" && raw.stepId.length > 0) goal.stepId = raw.stepId;
   if (raw.reflection !== undefined) {
     const r = raw.reflection as Record<string, unknown> | null;
     if (!r || typeof r !== "object" || !(REFLECTION_FEELINGS as readonly unknown[]).includes(r.felt) || typeof r.at !== "string") {
@@ -1332,6 +1372,361 @@ function parseRoom(file: string, value: unknown, loadedArtifacts: Map<string, Ar
   });
   if (seen.size !== loadedArtifacts.size) throw storeError(file, "every artifact must be placed in the room");
   return { placements };
+}
+
+function cloneProject(project: Project): Project {
+  const copy: Project = {
+    ...project,
+    steps: project.steps.map((step) => ({ ...step })),
+  };
+  if (project.readyWhen) copy.readyWhen = [...project.readyWhen];
+  if (project.criteriaMet) copy.criteriaMet = [...project.criteriaMet];
+  return copy;
+}
+
+/** A project rule failed. `statusCode` is 400 or 409. The message is the Russian text the UI shows. */
+export class ProjectRejected extends Error {
+  readonly statusCode: 400 | 409;
+  constructor(message: string, statusCode: 400 | 409 = 400) {
+    super(message);
+    this.name = "ProjectRejected";
+    this.statusCode = statusCode;
+  }
+}
+
+export const listProjects = (): Project[] => projects.map(cloneProject);
+
+function findProject(state: MemoryState, id: string): Project | undefined {
+  return state.projects.find((project) => project.id === id);
+}
+
+function applyStepDone(state: MemoryState, goal: Goal): void {
+  if (!goal.projectId || !goal.stepId) return;
+  const project = findProject(state, goal.projectId);
+  if (!project || project.status === "done") return;
+  const step = project.steps.find((item) => item.id === goal.stepId);
+  if (!step) return;
+  step.status = "done";
+  step.goalId = goal.id;
+  if (goal.completedAt) step.doneAt = goal.completedAt;
+  project.stage = nextStage(project.stage, project.steps);
+}
+
+function applyStepUndo(state: MemoryState, goal: Goal): void {
+  if (!goal.projectId || !goal.stepId) return;
+  const project = findProject(state, goal.projectId);
+  if (!project || project.status === "done") return;
+  for (const other of project.steps) {
+    if (other.id === goal.stepId || other.status !== "doing") continue;
+    other.status = "todo";
+    if (other.goalId) state.goals.delete(other.goalId);
+    delete other.goalId;
+  }
+  const step = project.steps.find((item) => item.id === goal.stepId);
+  if (!step) return;
+  step.status = "doing";
+  step.goalId = goal.id;
+  delete step.doneAt;
+}
+
+function applyStepDeleted(state: MemoryState, goal: Goal): void {
+  if (!goal.stepId) return;
+  const project = state.projects.find((item) => item.id === goal.projectId || item.steps.some((step) => step.id === goal.stepId));
+  if (!project || project.status === "done") return;
+  const step = project.steps.find((item) => item.id === goal.stepId);
+  if (!step || step.status === "done") return;
+  step.status = "todo";
+  delete step.goalId;
+  delete step.doneAt;
+}
+
+function assertSlot(state: MemoryState): void {
+  if (!hasFreeSlot(state.projects)) throw new ProjectRejected(PROJECT_ERRORS.noSlot, 409);
+}
+
+function assertOwnRoom(state: MemoryState): void {
+  if (activeOwnCount([...state.goals.values()]) >= ACTIVE_OWN_MISSIONS_MAX) {
+    throw new GoalLimitReached(activeOwnLimitMessage());
+  }
+}
+
+function linkedGoal(state: MemoryState, project: Project, step: ProjectStep): Goal {
+  assertOwnRoom(state);
+  const goal = makeGoal({ title: step.title, sphere: project.sphere, projectId: project.id, stepId: step.id });
+  state.goals.set(goal.id, goal);
+  step.status = "doing";
+  step.goalId = goal.id;
+  return goal;
+}
+
+export interface NewProjectInput {
+  title: string;
+  idea?: string;
+  sphere?: LifeSphereId;
+  steps: Array<{ title: string }>;
+  readyWhen?: string[];
+  criteriaMet?: boolean[];
+  frameId?: string;
+}
+
+export function createProject(input: NewProjectInput): Project {
+  const title = checkProjectTitle(input.title);
+  if (!title.ok) throw new ProjectRejected(title.error);
+  const idea = checkIdea(input.idea);
+  if (!idea.ok) throw new ProjectRejected(idea.error);
+  const steps = checkStepsInput(input.steps);
+  if (!steps.ok) throw new ProjectRejected(steps.error);
+  const ready = checkReadyWhen(input.readyWhen);
+  if (!ready.ok) throw new ProjectRejected(ready.error);
+  const sphere = input.sphere ?? "creativity";
+  if (!getLifeSphere(sphere)) throw new ProjectRejected(PROJECT_ERRORS.sphere);
+  const locked = lockedPlaceFor(sphere, placeLevel(player.progression.totalXp));
+  if (locked) throw new PlaceLocked(placeLockedMessage(locked));
+  if (input.frameId !== undefined) throw new ProjectRejected(PROJECT_ERRORS.frame);
+  const next = cloneState();
+  if (next.projects.length >= PROJECTS_MAX) throw new ProjectRejected(PROJECT_ERRORS.tooMany, 409);
+  assertSlot(next);
+  const project: Project = {
+    id: randomUUID(),
+    title: title.value,
+    sphere,
+    status: "active",
+    stage: 0,
+    createdAt: clock().toISOString(),
+    steps: steps.titles.map((stepTitle) => ({ id: randomUUID(), title: stepTitle, status: "todo" as const })),
+  };
+  if (idea.value) project.idea = idea.value;
+  if (ready.value) project.readyWhen = ready.value;
+  const marks = readCriteria(input.criteriaMet);
+  if (marks) project.criteriaMet = marks;
+  next.projects.push(project);
+  linkedGoal(next, project, project.steps[0]!);
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === project.id)!);
+}
+
+function readCriteria(value: unknown): boolean[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 3 || value.some((item) => typeof item !== "boolean")) {
+    throw new ProjectRejected(PROJECT_ERRORS.readyWhen);
+  }
+  return value.length > 0 ? [...value] : undefined;
+}
+
+export function updateProject(id: string, patch: { title?: string; idea?: string; status?: "active" | "parked"; criteriaMet?: boolean[] }): Project | undefined {
+  const current = projects.find((project) => project.id === id);
+  if (!current) return undefined;
+  if (current.status === "done" && patch.status !== undefined) throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  if (patch.title !== undefined) {
+    if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+    const title = checkProjectTitle(patch.title);
+    if (!title.ok) throw new ProjectRejected(title.error);
+    project.title = title.value;
+  }
+  if (patch.idea !== undefined) {
+    if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+    const idea = checkIdea(patch.idea);
+    if (!idea.ok) throw new ProjectRejected(idea.error);
+    if (idea.value) project.idea = idea.value;
+    else delete project.idea;
+  }
+  if (patch.criteriaMet !== undefined) {
+    const marks = readCriteria(patch.criteriaMet);
+    if (marks) project.criteriaMet = marks;
+    else delete project.criteriaMet;
+  }
+  if (patch.status === "parked" && project.status === "active") {
+    project.status = "parked";
+    project.parkedAt = clock().toISOString();
+  }
+  if (patch.status === "active" && project.status === "parked") {
+    assertSlot(next);
+    project.status = "active";
+    delete project.parkedAt;
+  }
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === id)!);
+}
+
+export function addProjectStep(id: string, title: string): Project | undefined {
+  if (!projects.some((project) => project.id === id)) return undefined;
+  const checked = checkStepTitle(title);
+  if (!checked.ok) throw new ProjectRejected(checked.error);
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  if (project.steps.length >= 12) throw new ProjectRejected(PROJECT_ERRORS.steps);
+  project.steps.push({ id: randomUUID(), title: checked.value, status: "todo" });
+  project.stage = nextStage(project.stage, project.steps);
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === id)!);
+}
+
+export function renameProjectStep(id: string, stepId: string, title: string): Project | undefined {
+  const checked = checkStepTitle(title);
+  if (!checked.ok) throw new ProjectRejected(checked.error);
+  if (!projects.some((project) => project.id === id)) return undefined;
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  const step = project.steps.find((item) => item.id === stepId);
+  if (!step) return undefined;
+  if (step.status !== "todo") throw new ProjectRejected(PROJECT_ERRORS.stepNotTodo);
+  step.title = checked.value;
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === id)!);
+}
+
+export function removeProjectStep(id: string, stepId: string): Project | undefined {
+  if (!projects.some((project) => project.id === id)) return undefined;
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  const step = project.steps.find((item) => item.id === stepId);
+  if (!step) return undefined;
+  if (step.status !== "todo") throw new ProjectRejected(PROJECT_ERRORS.stepNotTodo);
+  if (project.steps.length <= 1) throw new ProjectRejected(PROJECT_ERRORS.lastStep);
+  project.steps = project.steps.filter((item) => item.id !== stepId);
+  project.stage = nextStage(project.stage, project.steps);
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === id)!);
+}
+
+/** Takes the step onto the bench and creates its mission. 409 when another step of this project is already there. */
+export function startProjectStep(id: string, stepId: string): { project: Project; goal: Goal } | undefined {
+  if (!projects.some((project) => project.id === id)) return undefined;
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  const step = project.steps.find((item) => item.id === stepId);
+  if (!step) return undefined;
+  if (project.steps.some((item) => item.status === "doing")) throw new ProjectRejected(PROJECT_ERRORS.alreadyDoing, 409);
+  if (step.status !== "todo") throw new ProjectRejected(PROJECT_ERRORS.stepNotTodo);
+  const locked = lockedPlaceFor(project.sphere, placeLevel(next.player.progression.totalXp));
+  if (locked) throw new PlaceLocked(placeLockedMessage(locked));
+  const goal = linkedGoal(next, project, step);
+  commitState(next);
+  return {
+    project: cloneProject(projects.find((item) => item.id === id)!),
+    goal: goals.get(goal.id)!,
+  };
+}
+
+export function finishProject(id: string, input: { resultNote: string; criteriaMet?: boolean[] }): Project | undefined {
+  if (!projects.some((project) => project.id === id)) return undefined;
+  const note = checkResultNote(input.resultNote);
+  if (!note.ok) throw new ProjectRejected(note.error);
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  if (project.status === "done") throw new ProjectRejected(PROJECT_ERRORS.doneFrozen);
+  if (!project.steps.some((step) => step.status === "done")) throw new ProjectRejected(PROJECT_ERRORS.noDoneStep);
+  for (const step of project.steps) {
+    if (step.status === "done") continue;
+    if (step.goalId) next.goals.delete(step.goalId);
+    step.status = "skipped";
+    delete step.goalId;
+    delete step.doneAt;
+  }
+  project.status = "done";
+  project.finishedAt = clock().toISOString();
+  project.resultNote = note.value;
+  project.stage = 4;
+  if (input.criteriaMet !== undefined) {
+    const marks = readCriteria(input.criteriaMet);
+    if (marks) project.criteriaMet = marks;
+  }
+  commitState(next);
+  return cloneProject(projects.find((item) => item.id === id)!);
+}
+
+/**
+ * Removes the project and every linked mission, open or done.
+ * XP already granted stays in totalXp. There is no trash copy.
+ */
+export function deleteProject(id: string): boolean {
+  if (!projects.some((project) => project.id === id)) return false;
+  const next = cloneState();
+  const project = findProject(next, id)!;
+  const stepIds = new Set(project.steps.map((step) => step.id));
+  for (const goal of [...next.goals.values()]) {
+    if (goal.projectId === id || (goal.stepId !== undefined && stepIds.has(goal.stepId))) next.goals.delete(goal.id);
+  }
+  next.projects = next.projects.filter((item) => item.id !== id);
+  commitState(next);
+  return true;
+}
+
+function parseProjects(file: string, value: unknown): Project[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw storeError(file, "projects must be an array");
+  if (value.length > PROJECTS_MAX) throw storeError(file, "too many projects");
+  const seen = new Set<string>();
+  return value.map((entry, index) => {
+    const project = parseProject(file, entry, index);
+    if (seen.has(project.id)) throw storeError(file, `duplicate project id ${project.id}`);
+    seen.add(project.id);
+    return project;
+  });
+}
+
+function parseProject(file: string, value: unknown, index: number): Project {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw storeError(file, `invalid project at ${index}`);
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.id !== "string" || raw.id.length === 0) throw storeError(file, `project ${index} missing id`);
+  if (typeof raw.title !== "string" || raw.title.trim().length === 0 || raw.title.trim().length > 60) {
+    throw storeError(file, `project ${index} has invalid title`);
+  }
+  if (typeof raw.sphere !== "string" || !getLifeSphere(raw.sphere)) throw storeError(file, `project ${index} has invalid sphere`);
+  if (raw.status !== "active" && raw.status !== "parked" && raw.status !== "done") {
+    throw storeError(file, `project ${index} has invalid status`);
+  }
+  if (raw.stage !== 0 && raw.stage !== 1 && raw.stage !== 2 && raw.stage !== 3 && raw.stage !== 4) {
+    throw storeError(file, `project ${index} has invalid stage`);
+  }
+  if (typeof raw.createdAt !== "string" || raw.createdAt.length === 0) throw storeError(file, `project ${index} missing createdAt`);
+  if (!Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 12) {
+    throw storeError(file, `project ${index} has invalid steps`);
+  }
+  const project: Project = {
+    id: raw.id,
+    title: raw.title.trim(),
+    sphere: raw.sphere as LifeSphereId,
+    status: raw.status,
+    stage: raw.stage as ProjectStage,
+    createdAt: raw.createdAt,
+    steps: raw.steps.map((step, stepIndex) => parseStep(file, step, index, stepIndex)),
+  };
+  if (typeof raw.idea === "string" && raw.idea.trim().length > 0 && raw.idea.trim().length <= 200) project.idea = raw.idea.trim();
+  if (typeof raw.parkedAt === "string" && raw.parkedAt.length > 0) project.parkedAt = raw.parkedAt;
+  if (typeof raw.finishedAt === "string" && raw.finishedAt.length > 0) project.finishedAt = raw.finishedAt;
+  if (typeof raw.resultNote === "string" && raw.resultNote.trim().length > 0 && raw.resultNote.trim().length <= 140) {
+    project.resultNote = raw.resultNote.trim();
+  }
+  if (typeof raw.frameId === "string" && raw.frameId.length > 0) project.frameId = raw.frameId;
+  if (Array.isArray(raw.readyWhen)) {
+    const lines = raw.readyWhen.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()).slice(0, 3);
+    if (lines.length > 0) project.readyWhen = lines;
+  }
+  if (Array.isArray(raw.criteriaMet) && raw.criteriaMet.every((item) => typeof item === "boolean")) {
+    project.criteriaMet = raw.criteriaMet.slice(0, 3);
+  }
+  return project;
+}
+
+function parseStep(file: string, value: unknown, projectIndex: number, index: number): ProjectStep {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw storeError(file, `project ${projectIndex} step ${index} invalid`);
+  }
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.id !== "string" || raw.id.length === 0) throw storeError(file, `project ${projectIndex} step ${index} missing id`);
+  if (typeof raw.title !== "string" || raw.title.trim().length === 0) throw storeError(file, `project ${projectIndex} step ${index} missing title`);
+  if (raw.status !== "todo" && raw.status !== "doing" && raw.status !== "done" && raw.status !== "skipped") {
+    throw storeError(file, `project ${projectIndex} step ${index} has invalid status`);
+  }
+  const step: ProjectStep = { id: raw.id, title: raw.title.trim(), status: raw.status };
+  if (typeof raw.goalId === "string" && raw.goalId.length > 0) step.goalId = raw.goalId;
+  if (typeof raw.doneAt === "string" && raw.doneAt.length > 0) step.doneAt = raw.doneAt;
+  return step;
 }
 
 /**

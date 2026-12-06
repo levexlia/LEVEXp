@@ -1,0 +1,332 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CARD_L3 } from "@levex/domain";
+import { buildApp } from "./app.js";
+import { systemPrompt } from "./assistant/prompt.js";
+import { readPlayerContext } from "./assistant/context.js";
+import { EXPORT_FILENAME } from "./projectRoutes.js";
+import * as prefilter from "./safety/prefilter.js";
+import { getPlayer, getProgress, listGoals, openStore, resetStore, setClockForTests, updatePlayer } from "./store.js";
+
+const app = () => buildApp({ logger: false });
+type Res = Awaited<ReturnType<ReturnType<typeof buildApp>["inject"]>>;
+
+async function post(url: string, payload?: unknown): Promise<Res> {
+  return app().inject({ method: "POST", url, ...(payload === undefined ? {} : { payload: payload as object }) });
+}
+
+describe("projects", () => {
+  const temps: string[] = [];
+  beforeEach(() => {
+    setClockForTests(() => new Date("2026-12-06T08:00:00.000Z"));
+    openStore(null);
+    resetStore(false);
+  });
+  afterEach(() => {
+    setClockForTests(null);
+    openStore(null);
+    vi.restoreAllMocks();
+    for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function tempFile(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "levexp-bench-"));
+    temps.push(dir);
+    return path.join(dir, "levexp.json");
+  }
+
+  async function create(steps = ["Сложить бумагу"], extra: Record<string, unknown> = {}) {
+    const res = await post("/projects", { title: "Фонарь", steps: steps.map((title) => ({ title })), ...extra });
+    return res;
+  }
+
+  it("creates 1–12 steps, takes the first at once, and rejects the bad cases", async () => {
+    const res = await create(["Первый", "Второй"]);
+    expect(res.statusCode).toBe(201);
+    const project = res.json();
+    expect(project.steps[0]).toMatchObject({ title: "Первый", status: "doing" });
+    expect(project.steps[1]).toMatchObject({ title: "Второй", status: "todo" });
+    expect(project.sphere).toBe("creativity");
+    const goal = listGoals().find((item) => item.projectId === project.id);
+    expect(goal).toMatchObject({ title: "Первый", status: "open", sphere: "creativity", stepId: project.steps[0].id });
+    expect(goal?.templateId).toBeUndefined();
+
+    expect((await post("/projects", { title: " ", steps: [{ title: "А" }] })).statusCode).toBe(400);
+    expect((await post("/projects", { title: "а".repeat(61), steps: [{ title: "А" }] })).json().error).toMatch(/60/);
+    expect((await post("/projects", { title: "Много", steps: Array.from({ length: 13 }, () => ({ title: "Шаг" })) })).statusCode).toBe(400);
+    expect((await create(["Один"], { idea: "з".repeat(201) })).statusCode).toBe(400);
+  });
+
+  it("refuses a second active project until one thing is finished, and a fourth until three are", async () => {
+    const first = (await create()).json();
+    const xp = getProgress().xp;
+    const blocked = await create(["Другой"]);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error).not.toMatch(/ты не|штраф|виноват/i);
+    expect(getProgress().xp).toBe(xp);
+
+    async function finish(id: string) {
+      const goal = listGoals().find((item) => item.projectId === id && item.status === "open");
+      if (goal) await post(`/goals/${goal.id}/complete`);
+      const res = await post(`/projects/${id}/finish`, { resultNote: "Готово" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ status: "done", stage: 4 });
+    }
+    await finish(first.id);
+    expect(getProgress().xp).toBe(xp + 10);
+
+    const second = (await create(["Ещё"])).json();
+    const third = (await create(["Третий"])).json();
+    expect((await create(["Лишний"])).statusCode).toBe(409);
+    await finish(second.id);
+    await finish(third.id);
+    expect((await create(["Раз"])).statusCode).toBe(201);
+    expect((await create(["Два"])).statusCode).toBe(201);
+    expect((await create(["Три"])).statusCode).toBe(201);
+    expect((await create(["Четыре"])).statusCode).toBe(409);
+  });
+
+  it("keeps one current step, moves the stage, and does not give the fourth own step XP", async () => {
+    const project = (await create(["А", "Б", "В", "Г"])).json();
+    const startB = await post(`/projects/${project.id}/steps/${project.steps[1].id}/start`);
+    expect(startB.statusCode).toBe(409);
+
+    const ids = [project.steps[0].id];
+    for (let index = 0; index < 4; index += 1) {
+      const goal = listGoals().find((item) => item.stepId === (index === 0 ? ids[0] : project.steps[index].id) && item.status === "open");
+      expect(goal, `step ${index}`).toBeTruthy();
+      const done = await post(`/goals/${goal!.id}/complete`);
+      expect(done.json().goal.status).toBe("done");
+      if (index < 3) {
+        expect(done.json().awarded).toBe(true);
+        expect(done.json().goal.xpGranted).toBe(10);
+        const next = await post(`/projects/${project.id}/steps/${project.steps[index + 1].id}/start`);
+        expect(next.statusCode).toBe(201);
+      } else {
+        expect(done.json().goal).toMatchObject({ status: "done", xpGranted: 0 });
+      }
+    }
+    const stored = (await app().inject({ method: "GET", url: "/projects" })).json()[0];
+    expect(stored.stage).toBe(4);
+    expect(stored.status).toBe("active");
+    expect(stored.steps.every((step: { status: string }) => step.status === "done")).toBe(true);
+    expect(getProgress().xp).toBe(30);
+  });
+
+  it("undo puts the step back to doing and does not lower the stage", async () => {
+    const project = (await create(["А", "Б"])).json();
+    const goal = listGoals().find((item) => item.projectId === project.id)!;
+    await post(`/goals/${goal.id}/complete`);
+    const after = (await app().inject({ method: "GET", url: "/projects" })).json()[0];
+    expect(after.stage).toBeGreaterThan(0);
+    const undone = await post(`/goals/${goal.id}/undo`);
+    expect(undone.statusCode).toBe(200);
+    expect(undone.json().removedXp).toBe(10);
+    const back = (await app().inject({ method: "GET", url: "/projects" })).json()[0];
+    expect(back.stage).toBe(after.stage);
+    expect(back.steps[0]).toMatchObject({ status: "doing" });
+    expect(getProgress().xp).toBe(0);
+  });
+
+  it("does not lower the stage when a step is added", async () => {
+    const project = (await create(["Только"])).json();
+    const goal = listGoals().find((item) => item.projectId === project.id)!;
+    await post(`/goals/${goal.id}/complete`);
+    const grown = (await app().inject({ method: "GET", url: "/projects" })).json()[0].stage;
+    expect(grown).toBe(4);
+    const added = await post(`/projects/${project.id}/steps`, { title: "Ещё один" });
+    expect(added.statusCode).toBe(201);
+    expect(added.json().stage).toBe(grown);
+  });
+
+  it("refuses to finish without a result or a done step, and finishing grants no XP", async () => {
+    const project = (await create(["А", "Б"])).json();
+    expect((await post(`/projects/${project.id}/finish`, { resultNote: "Рано" })).statusCode).toBe(400);
+    const goal = listGoals().find((item) => item.projectId === project.id)!;
+    await post(`/goals/${goal.id}/complete`);
+    const before = getProgress().xp;
+    expect((await post(`/projects/${project.id}/finish`, { resultNote: "" })).statusCode).toBe(400);
+    expect((await post(`/projects/${project.id}/finish`, { resultNote: "я".repeat(141) })).statusCode).toBe(400);
+    const done = await post(`/projects/${project.id}/finish`, { resultNote: "Получилось", criteriaMet: [true, false] });
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toMatchObject({ status: "done", stage: 4, resultNote: "Получилось", criteriaMet: [true, false] });
+    expect(done.json().steps.map((step: { status: string }) => step.status)).toEqual(["done", "skipped"]);
+    expect(listGoals().some((item) => item.status === "open" && item.projectId === project.id)).toBe(false);
+    expect(getProgress().xp).toBe(before);
+  });
+
+  it("reads an old file without projects and does not rewrite it", async () => {
+    const file = tempFile();
+    const body = {
+      version: 1,
+      player: { id: "p", nickname: "Игрок", createdAt: "2026-11-01T00:00:00.000Z", progression: { level: 1, totalXp: 0, xpBySphere: {} } },
+      goals: [],
+      artifacts: [],
+      room: { placements: [] },
+      streak: 4,
+      energy: { current: 1, max: 1 },
+    };
+    writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
+    const before = readFileSync(file, "utf8");
+    openStore(file);
+    expect((await app().inject({ method: "GET", url: "/projects" })).json()).toEqual([]);
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  it("deletes a thing and its goals immediately, and leaves XP where it was", async () => {
+    const project = (await create(["А", "Б"])).json();
+    const goal = listGoals().find((item) => item.projectId === project.id)!;
+    await post(`/goals/${goal.id}/complete`);
+    await post(`/projects/${project.id}/steps/${project.steps[1].id}/start`);
+    const before = getProgress().xp;
+    expect(before).toBe(10);
+    const removed = await app().inject({ method: "DELETE", url: `/projects/${project.id}` });
+    expect(removed.statusCode).toBe(204);
+    expect((await app().inject({ method: "GET", url: "/projects" })).json()).toEqual([]);
+    expect(listGoals().some((item) => item.projectId === project.id || item.stepId)).toBe(false);
+    expect(getProgress().xp).toBe(before);
+    const dumped = JSON.stringify((await app().inject({ method: "GET", url: "/projects" })).json());
+    expect(dumped).not.toContain("trash");
+  });
+
+  it("keeps the 7th thing and does not evict the first", async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 7; index += 1) {
+      const created = (await post("/projects", { title: `Вещь ${index + 1}`, steps: [{ title: "Шаг" }] })).json();
+      const goal = listGoals().find((item) => item.projectId === created.id && item.status === "open")!;
+      await post(`/goals/${goal.id}/complete`);
+      await post(`/projects/${created.id}/finish`, { resultNote: `Готово ${index + 1}` });
+      ids.push(created.id);
+    }
+    const list = (await app().inject({ method: "GET", url: "/projects" })).json();
+    expect(list).toHaveLength(7);
+    expect(list.map((item: { id: string }) => item.id)).toEqual(ids);
+  });
+
+  it("does not scan private text and does not write it to the log", async () => {
+    const spy = vi.spyOn(prefilter, "classifyUserTexts");
+    const lines: string[] = [];
+    const logged = buildApp({ logger: { stream: { write(msg: string) { lines.push(msg); } } } });
+    const idea = "IDEA_PRIVATE_ZZ";
+    const note = "RESULT_PRIVATE_ZZ";
+    const created = await logged.inject({
+      method: "POST",
+      url: "/projects",
+      payload: { title: "TITLE_PRIVATE_ZZ", idea, steps: [{ title: "Сложить" }] },
+    });
+    expect(created.statusCode).toBe(201);
+    const goal = listGoals().find((item) => item.projectId === created.json().id)!;
+    await logged.inject({ method: "POST", url: `/goals/${goal.id}/complete` });
+    const finished = await logged.inject({
+      method: "POST",
+      url: `/projects/${created.json().id}/finish`,
+      payload: { resultNote: note },
+    });
+    expect(finished.statusCode).toBe(200);
+    expect(finished.json().idea).toBe(idea);
+    expect(finished.json().resultNote).toBe(note);
+    expect(spy).not.toHaveBeenCalled();
+    const dumped = lines.join("\n");
+    expect(dumped).not.toContain(idea);
+    expect(dumped).not.toContain(note);
+    expect(dumped).not.toContain("TITLE_PRIVATE_ZZ");
+  });
+
+  it("leaves idea, result and the project title out of the assistant, and prefilters a crisis step title", async () => {
+    const created = (await post("/projects", {
+      title: "PROJECT_SECRET_ZX",
+      idea: "IDEA_SECRET_ZX",
+      steps: [{ title: "Сложить бумагу" }, { title: "אני רוצה למות" }],
+    })).json();
+    await post(`/goals/${listGoals().find((item) => item.stepId === created.steps[0].id)!.id}/complete`);
+    await post(`/projects/${created.id}/finish`, { resultNote: "RESULT_SECRET_ZX" });
+    const open = (await post("/projects", {
+      title: "Другой",
+      steps: [{ title: "אני רוצה למות היום" }],
+    })).json();
+    const prompt = systemPrompt(readPlayerContext());
+    expect(prompt).not.toContain("IDEA_SECRET_ZX");
+    expect(prompt).not.toContain("RESULT_SECRET_ZX");
+    expect(prompt).not.toContain("PROJECT_SECRET_ZX");
+    expect(prompt).not.toContain("למות");
+    expect(readPlayerContext().openMissions.map((mission) => mission.title)).toContain("Творчество");
+    expect(JSON.stringify(readPlayerContext())).not.toContain("criteriaMet");
+
+    const api = buildApp({
+      logger: false,
+      assistant: { env: { OPENROUTER_API_KEY: "sk-or-v1-test-secret-key-0000" }, fetchImpl: vi.fn() as unknown as typeof fetch },
+    });
+    const chat = await api.inject({ method: "POST", url: "/assistant/chat", payload: { message: "Привет" } });
+    expect(chat.json().reply).toBe(CARD_L3);
+    expect(JSON.stringify(chat.json())).not.toContain("למות");
+    expect(open.steps[0].title).toContain("למות");
+  });
+
+  it("serves the export without writing a file, and the file has no nickname or player id", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "levexp-export-"));
+    temps.push(dir);
+    const file = path.join(dir, "levexp.json");
+    openStore(file);
+    resetStore(false);
+    updatePlayer({ nickname: "ЛияСекрет" });
+    const playerId = getPlayer().id;
+    const created = (await post("/projects", {
+      title: "Фонарь",
+      idea: "Хочу свет",
+      steps: [{ title: "Сложить" }],
+      readyWhen: ["Светит"],
+    })).json();
+    const goal = listGoals().find((item) => item.projectId === created.id)!;
+    await post(`/goals/${goal.id}/complete`, { focusMinutes: 15 });
+    await post(`/projects/${created.id}/finish`, { resultNote: "Свет есть", criteriaMet: [true] });
+    const before = readdirSync(dir).sort();
+    const beforeBody = readFileSync(file, "utf8");
+    const res = await app().inject({ method: "GET", url: "/projects/export" });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-disposition"]).toBe(`attachment; filename="${EXPORT_FILENAME}"`);
+    expect(EXPORT_FILENAME).not.toContain("Лия");
+    expect(readdirSync(dir).sort()).toEqual(before);
+    expect(readFileSync(file, "utf8")).toBe(beforeBody);
+    const body = res.json();
+    const dumped = JSON.stringify(body);
+    expect(body.projects[0]).toMatchObject({
+      title: "Фонарь",
+      resultNote: "Свет есть",
+      readyWhen: ["Светит"],
+      criteriaMet: [true],
+      minutes: 15,
+    });
+    expect(dumped).not.toContain(playerId);
+    expect(dumped).not.toContain("ЛияСекрет");
+    expect(dumped).not.toContain("nickname");
+    expect(dumped).not.toContain("reflection");
+    await app().inject({ method: "DELETE", url: `/projects/${created.id}` });
+    const afterDelete = (await app().inject({ method: "GET", url: "/projects/export" })).json();
+    expect(afterDelete.projects).toEqual([]);
+    expect(JSON.stringify(afterDelete)).not.toContain("Фонарь");
+  });
+
+  it("stores no role, link, photo or contact fields", async () => {
+    const project = (await create(["А"], { readyWhen: ["Своё"] })).json();
+    const keys = Object.keys(project);
+    for (const key of ["role", "adultId", "share", "photo", "contact", "card", "imageUrl"]) {
+      expect(keys).not.toContain(key);
+    }
+    expect((await post("/projects", { title: "Фонарь", steps: [{ title: "А" }], photo: true })).statusCode).toBe(400);
+  });
+
+  it("parks without a 'long ago' note and returns only when a slot is free", async () => {
+    const project = (await create()).json();
+    const parked = await app().inject({ method: "PATCH", url: `/projects/${project.id}`, payload: { status: "parked" } });
+    expect(parked.statusCode).toBe(200);
+    expect(parked.json().status).toBe("parked");
+    expect(JSON.stringify(parked.json())).not.toMatch(/давно|не забудь|ты не/i);
+    const other = await create(["Второй"]);
+    expect(other.statusCode).toBe(201);
+    const back = await app().inject({ method: "PATCH", url: `/projects/${project.id}`, payload: { status: "active" } });
+    expect(back.statusCode).toBe(409);
+    expect(back.json().error).toMatch(/место/);
+  });
+});

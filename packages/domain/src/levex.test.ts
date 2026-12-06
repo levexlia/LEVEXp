@@ -17,7 +17,10 @@ import { mapNodeStates } from "./map.js";
 describe("map nodes", () => {
   it("unlocks by level and marks a sphere done only after a finished goal", () => {
     const fresh = mapNodeStates({ level: 1, doneSpheres: [] });
-    expect(fresh.map((node) => node.state)).toEqual(["current", "available", "locked", "locked", "locked"]);
+    // Мастерская is open from level 1; Парк stays locked until level 2.
+    expect(fresh.map((node) => node.state)).toEqual(["current", "available", "locked", "available", "locked"]);
+    expect(fresh.find((node) => node.id === "workshop")?.unlockLevel).toBe(1);
+    expect(fresh.find((node) => node.id === "park")?.unlockLevel).toBe(2);
 
     const studied = mapNodeStates({ level: 1, doneSpheres: ["health"] });
     expect(studied.find((node) => node.id === "home")?.state).toBe("done");

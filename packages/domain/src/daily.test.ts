@@ -95,13 +95,13 @@ describe("R-XP-10 one award per template per day", () => {
 });
 
 describe("R-XP-8 locked places", () => {
-  it("Мастерская and Парк are locked at level 1, spheres without a place never", () => {
-    expect(lockedPlaceFor("creativity", 1)?.name).toBe("Мастерская");
+  it("Парк is locked at level 1; Мастерская is already open", () => {
+    expect(lockedPlaceFor("creativity", 1)).toBeUndefined();
     expect(lockedPlaceFor("spirit", 1)?.name).toBe("Парк");
-    expect(lockedPlaceFor("creativity", 2)).toBeUndefined();
+    expect(lockedPlaceFor("spirit", 2)).toBeUndefined();
     expect(lockedPlaceFor("career", 1)).toBeUndefined();
     expect(lockedPlaceFor("health", 1)).toBeUndefined();
-    expect(placeLockedMessage({ name: "Мастерская", unlockLevel: 2 })).toBe("Место «Мастерская» откроется на уровне 2");
+    expect(placeLockedMessage({ name: "Парк", unlockLevel: 2 })).toBe("Место «Парк» откроется на уровне 2");
   });
 });
 

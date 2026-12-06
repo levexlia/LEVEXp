@@ -474,7 +474,7 @@ describe("C accessibility", () => {
     }
   });
 
-  it("19. aria-live=polite: «Уровень 02, открыто место Парк, открыто место Мастерская» while shown, empty after", async () => {
+  it("19. aria-live=polite: «Уровень 02, открыто место Парк» while shown, empty after", async () => {
     expect(milestoneLive(4)).toBe("Уровень 04, открыто место Центр LEVEX");
     server([walk(), readBook()], { xp: 90 });
     await renderApp();
@@ -482,7 +482,8 @@ describe("C accessibility", () => {
     expect(live.getAttribute("aria-live")).toBe("polite");
     expect(live.textContent).toBe("");
     await mark("Утренняя прогулка 20 мин");
-    expect(live.textContent).toBe("Уровень 02, открыто место Парк, открыто место Мастерская");
+    expect(live.textContent).toBe("Уровень 02, открыто место Парк");
+    expect(screen.getByRole("dialog", { name: "Новый уровень" }).textContent).not.toContain("Мастерская");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(live.textContent).toBe("");
   });
@@ -534,7 +535,7 @@ describe("level after «Отменить» (review fix)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Отменить запись: Утренняя прогулка 20 мин" }));
     await waitFor(() => expect(document.querySelector(".lvl-hex b")?.textContent).toBe("01"));
     expect(screen.getByText("Уровень 1")).toBeTruthy();
-    expect(document.body.textContent).toContain("Proof открывается вместе с Мастерской на уровне 2.");
+    expect(document.body.textContent).toContain("Proof — кнопка на карте.");
     expect(api.xp()).toBe(90);
   });
 });

@@ -87,15 +87,14 @@ describe("daily XP rules", () => {
     expect(await xp()).toBe(40);
   });
 
-  it("R-XP-8: no creativity mission, photo or completion while Мастерская is locked (map Proof hole)", async () => {
+  it("R-XP-8: Мастерская is open at level 1; Парк stays locked", async () => {
     const create = await post("/goals", { title: "Тёплый свет", sphere: "creativity" });
-    expect(create.statusCode).toBe(400);
-    expect(create.json().error).toBe("Место «Мастерская» откроется на уровне 2");
+    expect(create.statusCode).toBe(201);
     expect((await post("/goals", { title: "Медитация", sphere: "spirit" })).json().error).toBe("Место «Парк» откроется на уровне 2");
     expect(await xp()).toBe(0);
   });
 
-  it("R-XP-8: an old open creativity goal cannot be closed or get a photo while locked; done ones stay", async () => {
+  it("R-XP-8: an old open goal in a locked place cannot be closed; Мастерская at level 1 can", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "levexp-daily-"));
     temps.push(dir);
     const file = path.join(dir, "levexp.json");
@@ -103,22 +102,22 @@ describe("daily XP rules", () => {
       version: 1,
       player: { id: "p", nickname: "Игрок", createdAt: "2026-11-01T00:00:00.000Z", progression: { level: 1, totalXp: 35, xpBySphere: { creativity: 15, health: 20 } } },
       goals: [
-        { id: "old-open", title: "Скетч", sphere: "creativity", xpReward: 10, status: "open" },
+        { id: "old-open", title: "Тишина", sphere: "spirit", xpReward: 10, status: "open" },
         { id: "old-done", title: "Фото", sphere: "creativity", xpReward: 15, status: "done", completedAt: "2026-11-20T10:00:00.000Z" },
+        { id: "sketch", title: "Скетч", sphere: "creativity", xpReward: 10, status: "open" },
       ],
     }));
     openStore(file);
     const closing = await complete("old-open");
     expect(closing.statusCode).toBe(400);
-    expect(closing.json().error).toBe("Место «Мастерская» откроется на уровне 2");
-    const photo = await post("/artifacts", { title: "Свет", kind: "photo", goalId: "old-open" });
-    expect(photo.statusCode).toBe(400);
-    expect(photo.json().error).toBe("Место «Мастерская» откроется на уровне 2");
+    expect(closing.json().error).toBe("Место «Парк» откроется на уровне 2");
+    const photo = await post("/artifacts", { title: "Свет", kind: "photo", imageUrl: "https://example.com/a.png", goalId: "sketch" });
+    expect(photo.statusCode).toBe(201);
     expect((await complete("old-done")).statusCode).toBe(200);
-    // History is not recalculated (6.4): 35 XP and the creativity 15 stay.
-    expect((await app().inject({ method: "GET", url: "/progress" })).json()).toEqual({ xp: 35, level: 1, xpBySphere: { creativity: 15, health: 20 } });
+    expect((await complete("sketch")).statusCode).toBe(200);
+    // The locked goal stays open. The already-done creativity record is not recalculated.
     expect(listGoals().find((goal) => goal.id === "old-open")!.status).toBe("open");
-    expect(JSON.parse(readFileSync(file, "utf8")).player.progression.totalXp).toBe(35);
+    expect(listGoals().find((goal) => goal.id === "sketch")!.status).toBe("done");
   });
 
   it("Мастерская opens at level 2 (two capped days = 100 XP), then creativity + photo gives +15", async () => {
